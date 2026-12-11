@@ -98,11 +98,20 @@ export const portfolioRoutes:RouterRoutes={
          if(!row.values.Título?.trim())return error('Approved work needs title',400);
          if(row.values.Imagen&&!safeUrl(row.values.Imagen))return error('Approved photo URL must be public HTTPS',400);
          if(row.values.Video&&!safeUrl(row.values.Video))return error('Approved video URL must be public HTTPS',400);
+         const mediaId=row.values.MediaId||'',videoId=row.values.VideoId||'';
+         for(const [mediaKey,mimePrefix] of [[mediaId,'image/'],[videoId,'video/']]){
+           if(!mediaKey)continue;
+           if(!/^[0-9a-f]{64}$/.test(mediaKey))return error('Invalid media reference',400);
+           const [media]=await db.get<{owner:string;type:string}>('ugc_media_'+owner.replace(/[^a-zA-Z0-9]/g,''),[mediaKey],{consistent:true});
+           if(!media||media.owner!==owner||!media.type.startsWith(mimePrefix))return error('An approved item references missing private media',400);
+         }
          works.push({Título:row.values.Título,Descripción:row.values.Descripción||'',
-           Imagen:row.values.Imagen||'',Video:row.values.Video||'',Tipo:row.values.Tipo||''});
+           Imagen:row.values.Imagen||'',Video:row.values.Video||'',Tipo:row.values.Tipo||'',
+           MediaId:mediaId,VideoId:videoId,Orden:row.values.Orden||''});
        }
        nextToken=page.nextToken;
      }while(nextToken);
+     works.sort((a,b)=>(Number(a.Orden)||0)-(Number(b.Orden)||0));
      let slug=cfg.slug||crypto.randomUUID();
      const [old]=await db.get<PublicEntry>('ugc_public_portfolios',[slug],{consistent:true});
      if(old&&old.owner!==owner)return error('Slug unavailable',409);

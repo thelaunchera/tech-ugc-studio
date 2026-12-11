@@ -75,6 +75,80 @@ header .brand-logo{max-width:min(100%,260px)}
 .dark .portfolio-page>details{border-color:#55677e}
 @media(max-width:800px){.home-quick{grid-template-columns:1fr}.home-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.home-intro{padding:18px}.portfolio-tabs{top:0}#nav .nav-group{padding-top:12px}.portfolio-editor-actions{display:grid;grid-template-columns:1fr 1fr}}
 @media(max-width:370px){.portfolio-editor-actions{grid-template-columns:1fr}}
+
+/* Editorial creator workspace: ivory, soft blue, ink, quiet yellow. */
+:root{--ugc-ivory:#FAF8F3;--ugc-ink:#191919;--ugc-blue:#BED6EC;--ugc-yellow:#F2D85B;--ugc-paper:#fff;--ugc-border:#e6e6e2}
+body{background:var(--ugc-ivory);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:-.012em}
+body>header{background:var(--ugc-ivory);border-bottom:1px solid var(--ugc-border);padding-top:20px;padding-bottom:19px}
+body>header>small{font-weight:750;letter-spacing:.18em}
+body>main{max-width:none}
+body>main>p.muted{background:#edf4f8;border:1px solid #d9e8f2;color:#36516a;border-radius:12px;padding:11px 14px;max-width:950px;font-size:12px}
+#view>h2{font:normal clamp(25px,3vw,35px) Georgia,serif;letter-spacing:-.045em;margin:16px 0}
+#nav{background:#191919!important;border-color:#191919!important;box-shadow:none!important}
+#nav:before{color:#f2d85b!important;letter-spacing:.19em}
+#nav .nav-group{color:#aabed3!important;letter-spacing:.16em}
+#nav button{color:#f4f3f0!important;transition:background .16s,color .16s}
+#nav button.active{background:#BED6EC!important;border-color:#BED6EC!important;color:#171d23!important}
+#nav button:hover:not(.active){background:#303743!important}
+#nav button .nav-icon{background:#ecf2f6;border-radius:7px;padding:3px}
+header .header-actions button{border-radius:11px;border-color:#d1dfe7;background:#fff;color:#1e2d3a}
+.home-intro{background:#e8f2f8!important;border:1px solid #d6e8f2!important;box-shadow:none}
+.home-intro:after{content:'';display:block;width:46px;height:5px;background:var(--ugc-yellow);border-radius:99px;margin-top:19px}
+.home-intro h2{font-size:clamp(28px,3.4vw,42px);line-height:1.1}
+.home-quick button{border-radius:12px!important;font-weight:650}
+.home-quick button:first-child{background:var(--ugc-ink)!important;color:#fff!important}
+.home-summary>div{background:#fff;border-radius:12px;padding:18px}
+.home-summary strong{font:normal 30px Georgia,serif}
+#view input,#view textarea,#view select{border:1px solid #ccd4da;border-radius:10px;background:#fff;color:#1d2732;max-width:100%}
+#view input:focus-visible,#view select:focus-visible,#view textarea:focus-visible{outline:3px solid #bed6ec;outline-offset:1px}
+#view button{border-radius:10px}
+#view button:focus-visible{outline:3px solid #91bce2;outline-offset:2px}
+.portfolio-main{padding:clamp(14px,2.5vw,28px);background:#fff;box-shadow:0 5px 18px #182c4108}
+.portfolio-tabs{position:relative;flex-wrap:wrap;gap:7px;border-bottom:1px solid #e6ecf0;padding:3px 0 15px;background:#fff}
+.portfolio-tabs button{border-radius:100px!important;background:#f5f7f8;color:#243444;border-color:#e2e8ed;padding:10px 14px}
+.portfolio-tabs button[aria-current="page"]{background:#191919;color:#fff;border-color:#191919}
+.portfolio-save-status{background:#f5f9fa;border-left:3px solid #8ebecb;padding:8px 12px;border-radius:4px;margin:12px 0;color:#3c6174}
+.portfolio-page{max-width:1050px;margin:0 auto}
+.portfolio-page>h3{font:normal clamp(22px,2.7vw,29px) Georgia,serif}
+.portfolio-page label{font-weight:550;color:#293c4a}
+.portfolio-page label>input,.portfolio-page label>textarea{margin-top:6px}
+.portfolio-project-list>article{border:1px solid #e1e8ed;border-radius:17px;box-shadow:0 3px 14px #1d32420a;padding:clamp(15px,3vw,22px)}
+.portfolio-project-list>article>h3{font:normal 24px Georgia,serif;margin-bottom:13px}
+.ugc-upload{padding:16px;border:1.5px dashed #a9c5d8;border-radius:14px;background:#f2f7fa;margin:16px 0;min-width:0}
+.ugc-upload>strong{display:block;font-weight:750;color:#1d3d58}
+.ugc-upload>p{margin:7px 0;font-size:13px}
+.ugc-upload>input[type=file]{display:block;width:100%;padding:12px;border:1px solid #c6d9e6;border-radius:10px;background:#fff;font-size:14px;cursor:pointer}
+.ugc-upload-status{font-size:12px;color:#476479}
+.ugc-media-preview{display:grid;place-items:center;max-width:690px;margin:10px auto;overflow:hidden;border-radius:13px}
+.ugc-preview-object{display:block;width:100%;max-height:450px;object-fit:contain;background:#e6eff6;border-radius:13px}
+.ugc-media-preview video{aspect-ratio:16/9;background:#101b29}
+.ugc-media-preview img{max-width:100%;height:auto}
+.portfolio-editor-actions{margin:12px 0}
+.portfolio-editor-actions button{min-height:45px}
+.portfolio-design{background:#f8fafb;border:1px solid #e0e9ee}
+#view .portfolio-page input[type=color]{width:80px;height:54px;padding:4px;cursor:pointer}
+.dark{background:#131d2a!important;color:#f1f5f9!important}
+.dark body,.dark .portfolio-main,.dark .portfolio-page,.dark .portfolio-tabs{background:#1e2c3c!important;color:#f4f7fc!important}
+.dark header,.dark main,.dark section,.dark article,.dark form{background:#1e2c3c!important;color:#f4f7fc!important}
+.dark .home-intro{background:#263f56!important;border-color:#385875!important}
+.dark .home-quick button:first-child{background:#c5daec!important;color:#16202c!important}
+.dark #view input,.dark #view select,.dark #view textarea{background:#172536!important;color:#fff!important;border-color:#516a81!important}
+.dark .ugc-upload{background:#233b52!important;border-color:#688cad!important;color:#fff}
+.dark .ugc-upload>strong{color:#dcecf8!important}
+.dark .ugc-upload-status,.dark .portfolio-page label{color:#e5eef8!important}
+.dark .portfolio-tabs button{background:#30465c!important;color:#f5f7ff!important;border-color:#56738d!important}
+.dark .portfolio-tabs button[aria-current="page"]{background:#c5d9ed!important;color:#152334!important}
+.dark .portfolio-save-status{background:#30495e;color:#e1f2f9}
+.dark #nav button.active{background:#bed6ec!important;color:#162231!important}
+.dark body>main>p.muted{background:#293f53!important;color:#e4f1fb!important;border-color:#48647c!important}
+@media(max-width:800px){
+ #view>h2{font-size:26px;margin-top:8px}
+ .portfolio-main{padding:12px}
+ .portfolio-tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+ .portfolio-tabs button{flex:0 0 auto;min-height:42px;font-size:12px;padding:9px 12px}
+ .ugc-upload{padding:12px}
+ .home-intro h2{font-size:29px}
+}
 </style></head><body><header><small>CREATOR WORKSPACE · 2027</small><img class="brand-logo light-logo" src="./assets/brand/logo-claro.png" width="720" height="230" alt="Tech UGC Studio"><img class="brand-logo dark-logo" src="./assets/brand/logo-oscuro.png" width="720" height="230" alt="" aria-hidden="true"><h1 class="visually-hidden">Tech UGC Studio</h1><div>Making tech feel human.</div><div class="header-actions"><button id="nav-toggle" aria-controls="nav" aria-expanded="false" type="button">☰ Menú</button><button id="theme" type="button">◐ Apariencia</button></div></header><main><p class="muted">GitHub Studio · funciona sin AppDeploy. Los datos se guardan en este dispositivo, no en el repositorio. Usa Ajustes → Copias de seguridad antes de cambiar de teléfono.</p><nav id="nav"></nav><div id="view"></div></main><script type="module">
 import starter from "./starter-data.js";
 import plannedPrompts from "./planned-prompts.js";

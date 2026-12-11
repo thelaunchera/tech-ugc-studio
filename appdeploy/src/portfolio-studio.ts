@@ -1,4 +1,5 @@
 import { api } from '@appdeploy/client';
+import { videoSource } from './video-links';
 
 type Work=Record<string,string>;
 type Profile={
@@ -41,13 +42,14 @@ const publicHTML=(p:Profile,works:Work[],draft=false):string=>{
  const social=(['instagram','tiktok','youtube','linkedin'] as const)
   .filter(k=>url(p[k])).map(k=>'<a href="'+esc(url(p[k]))+'" rel="noopener noreferrer">'+k+'</a>').join(' ');
  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(p.name)+' | Tech UGC</title>'+
- '<style>body{margin:0;background:#faf8f3;color:#191919;font:16px system-ui}main{max-width:960px;margin:auto;padding:35px 20px}h1{font:clamp(38px,7vw,72px) Georgia;line-height:1.05}section{padding:25px 0;border-top:1px solid #ddd}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}article{background:white;padding:17px;border-radius:14px}img,video{width:100%;max-height:420px;object-fit:contain}p{white-space:pre-wrap}a{color:#315887;display:inline-block;padding:12px}header small{letter-spacing:.2em}</style><main>'+
+ '<style>body{margin:0;background:#faf8f3;color:#191919;font:16px system-ui}main{max-width:960px;margin:auto;padding:35px 20px}h1{font:clamp(38px,7vw,72px) Georgia;line-height:1.05}section{padding:25px 0;border-top:1px solid #ddd}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}article{background:white;padding:17px;border-radius:14px}.video-external iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:9px}img,video{width:100%;max-height:420px;object-fit:contain}p{white-space:pre-wrap}a{color:#315887;display:inline-block;padding:12px}header small{letter-spacing:.2em}</style><main>'+
  '<header><small>CREATIVE TECHNOLOGY · UGC</small><h1>'+esc(p.headline)+'</h1><h2>'+esc(p.name)+'</h2></header>'+
  (p.showAbout?'<section><h2>About</h2><p>'+esc(p.about)+'</p></section>':'')+
  (p.showServices?'<section><h2>Services</h2><p>'+esc(p.services)+'</p></section>':'')+
  (p.showWork?'<section><h2>Selected work</h2><div class="grid">'+safeWork.map(r=>'<article>'+
  (mediaUrl(r.Imagen||'')?'<img alt="'+esc(r.Título)+'" src="'+esc(mediaUrl(r.Imagen))+'">':'')+
  (mediaUrl(r.Video||'')?'<video playsinline controls preload="metadata" src="'+esc(mediaUrl(r.Video))+'"></video>':'')+
+ (videoSource(r['Video externo']||'')?'<div class="video-external"><iframe loading="lazy" title="'+esc(r.Título||'Video')+'" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="'+esc(videoSource(r['Video externo'])!.embed)+'"></iframe><p><a href="'+esc(videoSource(r['Video externo'])!.watch)+'" target="_blank" rel="noopener noreferrer">Watch on '+esc(videoSource(r['Video externo'])!.provider)+'</a></p></div>':'')+
  '<h3>'+esc(r.Título)+'</h3><p>'+esc(r.Descripción||'')+'</p></article>').join('')+'</div></section>':'')+
  (p.showMediaKit?'<section><h2>Media Kit</h2><h3>Formats</h3><p>'+esc(p.formats)+'</p>'+
  (p.showRates?'<h3>Rates</h3><p>'+esc(p.rates)+'</p>':'')+
@@ -102,7 +104,7 @@ export async function renderPortfolioStudio(root:HTMLElement,works:Work[]):Promi
     finally{save.disabled=false}};
   const preview=el('button','Vista previa del borrador');preview.type='button';
   const publicPreview=el('button','Vista previa pública');publicPreview.type='button';
-  const frame=el('iframe') as HTMLIFrameElement;frame.title='Vista previa del portfolio';frame.setAttribute('sandbox','');
+  const frame=el('iframe') as HTMLIFrameElement;frame.title='Vista previa del portfolio';frame.setAttribute('sandbox','allow-scripts allow-popups allow-presentation');
   frame.className='portfolio-frame';frame.hidden=true;
   preview.onclick=async()=>{notice.textContent='Preparando archivos privados…';frame.srcdoc=publicHTML(profile,await hydrate(works),true);frame.hidden=false;notice.textContent='Vista previa privada.'};
   publicPreview.onclick=async()=>{notice.textContent='Preparando vista pública…';frame.srcdoc=publicHTML(profile,await hydrate(works),false);frame.hidden=false;notice.textContent='Vista previa de muestras aprobadas.'};
@@ -129,7 +131,7 @@ export async function renderPublicPortfolio(root:HTMLElement,slug:string):Promis
   const response=await api.get('/api/public-portfolio/'+encodeURIComponent(slug));
   const data=response.data as {data:Profile;works:Work[]};
   const frame=el('iframe') as HTMLIFrameElement;
-  frame.title='Public portfolio';frame.className='public-portfolio-frame';frame.setAttribute('sandbox','allow-popups allow-popups-to-escape-sandbox');
+  frame.title='Public portfolio';frame.className='public-portfolio-frame';frame.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox allow-presentation');
   frame.srcdoc=publicHTML(data.data,await hydrate(data.works,slug),false);root.replaceChildren(frame);
   if(data.data.showInquiry){
     const section=el('section');section.className='inquiry-public';

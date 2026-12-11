@@ -33,7 +33,11 @@ export const mediaRoutes:RouterRoutes={
      Math.floor(input.base64.length*3/4)<input.size-2||Math.floor(input.base64.length*3/4)>input.size+2||
      !validBase64(input.base64,input.type))return error('Archivo no admitido, dañado o superior al límite técnico de 4 MB por carga',400);
    const owner=user!.userId;
-   const id=crypto.randomUUID();
+   const bytes=Uint8Array.from(atob(input.base64),c=>c.charCodeAt(0));
+   const digest=await crypto.subtle.digest('SHA-256',bytes);
+   const id=[...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+   const [previous]=await db.get<Media>(table(owner),[id],{consistent:true});
+   if(previous&&previous.owner===owner)return json({id,alreadyExists:true});
    const path='private/'+owner+'/'+id;
    const [written]=await storage.write([{path,content:input.base64,contentType:input.type}]);
    if(!written)return error('No se pudo almacenar el archivo',503);
@@ -46,6 +50,15 @@ export const mediaRoutes:RouterRoutes={
     await storage.delete([path]);
     return error('No se pudo registrar el archivo',503);
    }
+  }
+ ],
+ 'GET /api/media/:id/backup':[
+  requireAuth(),async({user,params})=>{
+   const [record]=await db.get<Media>(table(user!.userId),[params.id],{consistent:true});
+   if(!record||record.owner!==user!.userId)return error('No encontrado',404);
+   const [file]=await storage.read([record.path]);
+   if(!file?.content)return error('Archivo privado no disponible',404);
+   return json({name:record.name,type:record.type,size:record.size,base64:file.content});
   }
  ],
  'GET /api/media/:id':[

@@ -117,14 +117,27 @@ export async function renderPortfolioStudio(root:HTMLElement,works:Work[]):Promi
     try{const result=await api.post('/api/portfolio/publish',{});
       slug=result.data.slug;const publicLink=location.origin+location.pathname+'#portfolio/'+slug;
       notice.textContent='Versión pública '+result.data.version+' publicada.';
-      const link=el('a','Abrir portfolio público');link.href=publicLink;link.target='_blank';link.rel='noopener';
-      section.append(link);
+      updateShare();
+      notice.textContent='Versión pública '+result.data.version+' publicada. Puedes copiar el enlace.';
     }catch(err){notice.textContent='Publicación no completada: '+String(err)}
     finally{publish.disabled=false}
   };
   section.append(count,preview,publicPreview,publish,notice,frame);
   renderPortfolioReleases(section);
-  if(slug){const link=el('a','Portfolio público actual');link.href=location.origin+location.pathname+'#portfolio/'+slug;link.target='_blank';link.rel='noopener';section.append(link)}
+  const share=el('div');share.className='share-link';
+  const link=el('a','Abrir portfolio público');link.target='_blank';link.rel='noopener';
+  const copy=el('button','Copiar enlace del portfolio');copy.type='button';
+  copy.onclick=async()=>{
+    if(!slug){notice.textContent='Publica primero una versión aprobada.';return;}
+    const address=location.origin+location.pathname+'#portfolio/'+slug;
+    try{await navigator.clipboard.writeText(address);notice.textContent='Enlace copiado. Comprueba que la versión esté publicada antes de compartirlo.'}
+    catch{prompt('Copia este enlace:',address)}
+  };
+  const updateShare=()=>{
+    share.hidden=!slug;
+    if(slug)link.href=location.origin+location.pathname+'#portfolio/'+slug;
+  };
+  share.append(link,copy);section.append(share);updateShare();
  }catch(err){loading.textContent='No se pudo abrir el editor: '+String(err)}
 }
 export async function renderPublicPortfolio(root:HTMLElement,slug:string):Promise<void>{

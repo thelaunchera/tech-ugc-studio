@@ -1,0 +1,160 @@
+import { api } from '@appdeploy/client';
+
+type Work=Record<string,string>;
+type Profile={
+ name:string;headline:string;about:string;services:string;contact:string;email:string;
+ instagram:string;tiktok:string;youtube:string;linkedin:string;cta:string;
+ formats:string;rates:string;terms:string;stats:string;statsPeriod:string;
+ showAbout:boolean;showServices:boolean;showWork:boolean;showContact:boolean;
+ showSocial:boolean;showInquiry:boolean;showMediaKit:boolean;showRates:boolean;showStats:boolean;
+};
+const el=(tag:string,value='')=>{const n=document.createElement(tag);n.textContent=value;return n;};
+const esc=(value:unknown)=>String(value??'').replace(/[&<>"']/g,character=>
+ ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]||character));
+const url=(value:string)=>{try{const u=new URL(value);
+ return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash?u.href:''}catch{return ''}};
+const publicHTML=(p:Profile,works:Work[],draft=false):string=>{
+ const safeWork=works.filter(r=>draft||r.Aprobado==='Sí');
+ const social=(['instagram','tiktok','youtube','linkedin'] as const)
+  .filter(k=>url(p[k])).map(k=>'<a href="'+esc(url(p[k]))+'" rel="noopener noreferrer">'+k+'</a>').join(' ');
+ return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(p.name)+' | Tech UGC</title>'+
+ '<style>body{margin:0;background:#faf8f3;color:#191919;font:16px system-ui}main{max-width:960px;margin:auto;padding:35px 20px}h1{font:clamp(38px,7vw,72px) Georgia;line-height:1.05}section{padding:25px 0;border-top:1px solid #ddd}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}article{background:white;padding:17px;border-radius:14px}img,video{width:100%;max-height:420px;object-fit:contain}p{white-space:pre-wrap}a{color:#315887;display:inline-block;padding:12px}header small{letter-spacing:.2em}</style><main>'+
+ '<header><small>CREATIVE TECHNOLOGY · UGC</small><h1>'+esc(p.headline)+'</h1><h2>'+esc(p.name)+'</h2></header>'+
+ (p.showAbout?'<section><h2>About</h2><p>'+esc(p.about)+'</p></section>':'')+
+ (p.showServices?'<section><h2>Services</h2><p>'+esc(p.services)+'</p></section>':'')+
+ (p.showWork?'<section><h2>Selected work</h2><div class="grid">'+safeWork.map(r=>'<article>'+
+ (url(r.Imagen||'')?'<img alt="'+esc(r.Título)+'" src="'+esc(url(r.Imagen))+'">':'')+
+ (url(r.Video||'')?'<video playsinline controls preload="metadata" src="'+esc(url(r.Video))+'"></video>':'')+
+ '<h3>'+esc(r.Título)+'</h3><p>'+esc(r.Descripción||'')+'</p></article>').join('')+'</div></section>':'')+
+ (p.showMediaKit?'<section><h2>Media Kit</h2><h3>Formats</h3><p>'+esc(p.formats)+'</p>'+
+ (p.showRates?'<h3>Rates</h3><p>'+esc(p.rates)+'</p>':'')+
+ (p.showStats&&p.statsPeriod?'<h3>Audience & performance</h3><p>'+esc(p.stats)+'</p><small>'+esc(p.statsPeriod)+'</small>':'')+
+ '<h3>Terms</h3><p>'+esc(p.terms)+'</p></section>':'')+
+ (p.showContact?'<section><h2>'+esc(p.cta||'Let’s work together')+'</h2><p>'+esc(p.contact)+'</p>'+
+ (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)?'<a href="mailto:'+esc(p.email)+'">Email me</a>':'')+'</section>':'')+
+ (p.showSocial&&social?'<section><h2>Find me online</h2>'+social+'</section>':'')+
+ (p.showInquiry?'<section><h2>Collaboration inquiries</h2><p>Use the business email above. The online inquiry form will be enabled after its security checks.</p></section>':'')+
+ '</main></html>';
+};
+const fields:Record<string,string>={name:'Nombre público',headline:'Titular (EN)',about:'Sobre mí (EN)',
+ services:'Servicios (EN)',contact:'Información de contacto (EN)',email:'Correo comercial público',
+ instagram:'Instagram HTTPS',tiktok:'TikTok HTTPS',youtube:'YouTube HTTPS',linkedin:'LinkedIn HTTPS',
+ cta:'Título de contacto (EN)',formats:'Formatos (EN)',rates:'Tarifas (EN)',
+ terms:'Condiciones (EN)',stats:'Estadísticas verificadas (EN)',statsPeriod:'Período de estadísticas'};
+const toggles:Record<string,string>={showAbout:'Mostrar Sobre mí',showServices:'Mostrar servicios',
+ showWork:'Mostrar trabajos aprobados',showContact:'Mostrar contacto',showSocial:'Mostrar redes',
+ showInquiry:'Mostrar información de inquiries',showMediaKit:'Mostrar Media Kit',
+ showRates:'Mostrar precios',showStats:'Mostrar estadísticas'};
+export async function renderPortfolioStudio(root:HTMLElement,works:Work[]):Promise<void>{
+ const section=el('section');section.className='tool-panel';section.append(el('h2','Portfolio Studio'));
+ const loading=el('p','Cargando borrador privado…');section.append(loading);root.append(section);
+ try{
+  const response=await api.get('/api/portfolio/config');
+  const profile:Profile=response.data.profile;let revision:number=response.data.revision;
+  let slug:string|null=response.data.slug;
+  loading.remove();
+  section.append(el('p','Edita el portfolio en inglés. Solo los trabajos marcados como Aprobado: Sí aparecen en el enlace público. Las modificaciones del borrador no se publican automáticamente.'));
+  const form=el('form') as HTMLFormElement;form.className='profile-fields';
+  for(const [key,label] of Object.entries(fields)){
+    const l=el('label',label);const wide=/about|services|formats|rates|terms|stats|contact/i.test(key);
+    const input=el(wide?'textarea':'input') as HTMLInputElement|HTMLTextAreaElement;
+    input.name=key;input.value=profile[key as keyof Profile] as string;
+    input.oninput=()=>{(profile as unknown as Record<string,string|boolean>)[key]=input.value};
+    l.append(input);form.append(l);
+  }
+  const visibility=el('div');visibility.className='checkbox-grid';
+  for(const [key,label] of Object.entries(toggles)){
+    const l=el('label');const c=el('input') as HTMLInputElement;c.type='checkbox';c.checked=profile[key as keyof Profile] as boolean;
+    c.onchange=()=>{(profile as unknown as Record<string,string|boolean>)[key]=c.checked};
+    l.append(c,document.createTextNode(label));visibility.append(l);
+  }
+  form.append(visibility);
+  const notice=el('p');notice.setAttribute('role','status');section.append(form);
+  const save=el('button','Guardar borrador privado');save.className='primary';save.type='submit';
+  form.append(save);
+  form.onsubmit=async e=>{e.preventDefault();save.disabled=true;
+    try{const saved=await api.put('/api/portfolio/config',{profile,revision});
+      revision=saved.data.revision;slug=saved.data.slug;notice.textContent='Borrador guardado en AppDeploy.';}
+    catch(err){notice.textContent='No se pudo guardar. '+String(err)}
+    finally{save.disabled=false}};
+  const preview=el('button','Vista previa del borrador');preview.type='button';
+  const publicPreview=el('button','Vista previa pública');publicPreview.type='button';
+  const frame=el('iframe') as HTMLIFrameElement;frame.title='Vista previa del portfolio';frame.setAttribute('sandbox','');
+  frame.className='portfolio-frame';frame.hidden=true;
+  preview.onclick=()=>{frame.srcdoc=publicHTML(profile,works,true);frame.hidden=false};
+  publicPreview.onclick=()=>{frame.srcdoc=publicHTML(profile,works,false);frame.hidden=false};
+  const approved=works.filter(r=>r.Aprobado==='Sí').length;
+  const count=el('p','Muestras aprobadas: '+approved+' de '+works.length+'. Para aprobar una muestra, edítala abajo y escribe Sí en Aprobado.');
+  const publish=el('button','Publicar versión aprobada');publish.type='button';
+  publish.onclick=async()=>{if(!confirm('¿Publicar ahora una versión pública de este portfolio? Los trabajos no aprobados quedarán ocultos.'))return;
+    publish.disabled=true;
+    try{const result=await api.post('/api/portfolio/publish',{});
+      slug=result.data.slug;const publicLink=location.origin+location.pathname+'#portfolio/'+slug;
+      notice.textContent='Versión pública '+result.data.version+' publicada.';
+      const link=el('a','Abrir portfolio público');link.href=publicLink;link.target='_blank';link.rel='noopener';
+      section.append(link);
+    }catch(err){notice.textContent='Publicación no completada: '+String(err)}
+    finally{publish.disabled=false}
+  };
+  section.append(count,preview,publicPreview,publish,notice,frame);
+  if(slug){const link=el('a','Portfolio público actual');link.href=location.origin+location.pathname+'#portfolio/'+slug;link.target='_blank';link.rel='noopener';section.append(link)}
+ }catch(err){loading.textContent='No se pudo abrir el editor: '+String(err)}
+}
+export async function renderPublicPortfolio(root:HTMLElement,slug:string):Promise<void>{
+ root.replaceChildren(el('p','Abriendo portfolio público…'));
+ try{
+  const response=await api.get('/api/public-portfolio/'+encodeURIComponent(slug));
+  const data=response.data as {data:Profile;works:Work[]};
+  const frame=el('iframe') as HTMLIFrameElement;
+  frame.title='Public portfolio';frame.className='public-portfolio-frame';frame.setAttribute('sandbox','allow-popups allow-popups-to-escape-sandbox');
+  frame.srcdoc=publicHTML(data.data,data.works,false);root.replaceChildren(frame);
+  if(data.data.showInquiry){
+    const section=el('section');section.className='inquiry-public';
+    section.append(el('h2','Start a collaboration'),el('p','Share a few details about your brand and project.'));
+    const form=el('form') as HTMLFormElement;form.className='public-inquiry-form';
+    const startedAt=Date.now();const inputs:Record<string,HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>={};
+    const labels:Record<string,string>={brand:'Brand',name:'Your name',email:'Business email',
+      website:'Website (optional)',type:'Collaboration type',brief:'Project brief',
+      budget:'Estimated budget (USD)',due:'Preferred delivery date'};
+    for(const [key,label] of Object.entries(labels)){
+      const wrapper=el('label',label);
+      let input:HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement;
+      if(key==='brief')input=el('textarea') as HTMLTextAreaElement;
+      else if(key==='type'){
+        input=el('select') as HTMLSelectElement;
+        for(const value of ['App demo','UGC video','Creative workflow','Other']){
+          const option=el('option',value) as HTMLOptionElement;option.value=value;input.append(option);
+        }
+      }else{
+        input=el('input') as HTMLInputElement;
+        if(key==='email')input.type='email';
+        if(key==='website')input.type='url';
+        if(key==='budget')input.type='number';
+        if(key==='due')input.type='date';
+      }
+      input.name=key;
+      if(['brand','name','email','brief'].includes(key))input.required=true;
+      wrapper.append(input);form.append(wrapper);inputs[key]=input;
+    }
+    const hidden=el('input') as HTMLInputElement;hidden.name='hidden';hidden.autocomplete='off';hidden.tabIndex=-1;
+    hidden.className='inquiry-honeypot';hidden.setAttribute('aria-hidden','true');form.append(hidden);
+    const send=el('button','Send inquiry');send.type='submit';send.className='primary';
+    const message=el('p');message.setAttribute('role','status');
+    form.append(send,message);
+    form.onsubmit=async event=>{
+      event.preventDefault();send.disabled=true;message.textContent='Sending…';
+      const payload=Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value]));
+      try{
+        await api.post('/api/inquiry/'+encodeURIComponent(slug),{...payload,hidden:hidden.value,startedAt});
+        message.textContent='Thank you! Your inquiry has been received.';
+        form.reset();send.hidden=true;
+      }catch(error){
+        message.textContent='Unable to submit right now. Please try again or use the business email provided.';
+        send.disabled=false;
+      }
+    };
+    section.append(form,el('p','Your information is used to review and respond to your collaboration inquiry. No automatic outreach.'));
+    root.append(section);
+  }
+ }catch{root.replaceChildren(el('p','Este portfolio no está disponible.'))}
+}

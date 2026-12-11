@@ -15,7 +15,7 @@ export const inquiryRoutes:RouterRoutes={
      const slug=params.slug;
      if(!/^[0-9a-f-]{36}$/i.test(slug))return error('Not found',404);
      const [portfolio]=await db.get<Published>('ugc_public_portfolios',[slug],{consistent:true});
-     if(!portfolio||!portfolio.data.showInquiry)return error('Not found',404);
+     if(!portfolio||(portfolio as Published & {status?:string}).status==='withdrawn'||!portfolio.data.showInquiry)return error('Not found',404);
      const b=body as InquiryBody;
      if(b?.hidden)return json({accepted:true});
      const brand=text(b?.brand,140),name=text(b?.name,120),email=text(b?.email,254),

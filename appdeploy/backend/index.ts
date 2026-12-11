@@ -3,6 +3,7 @@ import { portfolioRoutes } from './portfolio';
 import { inquiryRoutes } from './inquiries';
 import { mediaRoutes } from './media';
 import { qaRoutes } from './qa';
+import { releaseRoutes } from './portfolio-releases';
 
 type Item = {
   owner: string;
@@ -49,7 +50,29 @@ export const handler = router({
   ...inquiryRoutes,
   ...mediaRoutes,
   ...qaRoutes,
+  ...releaseRoutes,
   'GET /api/_healthcheck': [async () => json({ ok: true })],
+  'GET /api/dashboard': [
+    requireAuth(),
+    async ({user}) => {
+      const all = await listAll(user!.userId);
+      const modules = ['Ideas','Producción','Inquiries','CRM','Campañas','Portfolio','Tareas','Entregas','Ingresos','Calendario'];
+      const counts=Object.fromEntries(modules.map(name=>[name,0])) as Record<string,number>;
+      for(const row of all)if(row.module in counts)counts[row.module]++;
+      const pendingInquiries=all.filter(row=>row.module==='Inquiries'&&
+        ['','Nueva','New','Pendiente'].includes(row.values.Estado||'')).length;
+      const today=new Date().toISOString().slice(0,10);
+      const pending=all.filter(row=>row.module==='Tareas'&&
+        !['Completada','Completado','Hecho','Done','Terminada'].includes(row.values.Estado||''));
+      const dated=pending.filter(row=>/^\d{4}-\d{2}-\d{2}$/.test(row.values.Fecha||''))
+        .sort((a,b)=>(a.values.Fecha||'').localeCompare(b.values.Fecha||''));
+      const overdueTasks=dated.filter(row=>row.values.Fecha<today).length;
+      return json({counts,pendingInquiries,overdueTasks,
+        dueTasks:dated.slice(0,5).map(row=>({title:row.values.Título||'Sin título',
+          date:row.values.Fecha,priority:row.values.Prioridad||''}))});
+    },
+  ],
+
   'GET /api/records': [
     requireAuth(),
     async ({ user, query }) => {

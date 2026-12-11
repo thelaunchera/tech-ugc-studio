@@ -19,7 +19,7 @@ export const mediaRoutes:RouterRoutes={
   async({params})=>{
    if(!/^[0-9a-f-]{36}$/i.test(params.slug)||!/^[0-9a-f]{64}$/.test(params.id))return error('Not found',404);
    const [published]=await db.get<{owner:string;works:Array<Record<string,string>>}>('ugc_public_portfolios',[params.slug],{consistent:true});
-   if(!published||!published.works.some(work=>work.MediaId===params.id||work.VideoId===params.id))return error('Not found',404);
+   if(!published||(published as typeof published & {status?:string}).status==='withdrawn'||!published.works.some(work=>work.MediaId===params.id||work.VideoId===params.id))return error('Not found',404);
    const owner=published.owner;
    const [record]=await db.get<Media>(table(owner),[params.id],{consistent:true});
    if(!record||record.owner!==owner)return error('Not found',404);

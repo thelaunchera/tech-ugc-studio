@@ -157,7 +157,7 @@ export const portfolioRoutes:RouterRoutes={
    async({params})=>{
      if(!/^[0-9a-f-]{36}$/i.test(params.slug))return error('Not found',404);
      const [published]=await db.get<PublicEntry>('ugc_public_portfolios',[params.slug]);
-     if(!published)return error('Not found',404);
+     if(!published||(published as PublicEntry & {status?:string}).status==='withdrawn')return error('Not found',404);
      const {owner,...safe}=published;
      return json({...safe,data:visibleProfile(published.data),works:published.data.showWork?published.works:[]});
    }

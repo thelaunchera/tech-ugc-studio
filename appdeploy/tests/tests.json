@@ -1,74 +1,73 @@
 [
   {
-    "name": "Mobile private sidebar",
+    "name": "Owner login and sidebar",
     "sanity": true,
     "viewport": "mobile",
     "covers": [
-      "auth gate",
-      "mobile sidebar",
-      "private editor"
+      "authentication",
+      "private sidebar",
+      "mobile navigation"
     ],
-    "description": "A signed-out viewer cannot see Studio navigation.",
+    "description": "Private modules are unavailable signed out and the sidebar works after login.",
     "steps": [
-      "Open the app signed out",
-      "Confirm the login page is shown",
-      "Sign in and open the sidebar",
-      "Select Inquiries"
+      "Open the Studio signed out",
+      "Sign in with a test account",
+      "Open the mobile sidebar and choose Ideas"
     ],
-    "expected": "Private Inquiries is accessible only after signing in and sidebar navigation works."
+    "expected": "Only login is visible signed out; after login Ideas opens inside the sidebar layout."
   },
   {
-    "name": "Public inquiry reaches inbox",
+    "name": "Ideas flow without deleting source",
     "viewport": "desktop",
     "covers": [
-      "public portfolio",
-      "collaboration form",
-      "private inquiry",
-      "notifications"
+      "Ideas to Producción",
+      "Ideas to Calendario",
+      "duplicate guard",
+      "record preservation"
     ],
-    "description": "An inquiry submitted through a published portfolio is stored privately.",
+    "description": "Idea transfer makes a separate draft in production while preserving the original.",
     "steps": [
-      "As the owner publish a portfolio with inquiry forms enabled",
-      "Open the public portfolio signed out",
-      "Fill brand, name, email and project brief then submit after reading the form",
-      "Sign in as owner and open Inquiries",
-      "Open Notificaciones"
+      "Sign in and create an idea titled QA New Concept with a valid date",
+      "Click Añadir a Producción and confirm",
+      "Verify the production item and original idea exist",
+      "Repeat transfer"
     ],
-    "expected": "The public visitor sees receipt confirmation; the owner sees the new inquiry and a notification."
+    "expected": "The original idea remains and repeating transfer identifies an existing production item."
   },
   {
-    "name": "CRM conversion avoids duplicate contact",
+    "name": "Prospect to campaign and deliverable",
     "viewport": "desktop",
     "covers": [
-      "inquiry-to-CRM",
-      "duplicate contact guard",
-      "no automatic outreach"
+      "Oportunidades to CRM",
+      "CRM to Campañas",
+      "Campañas to Entregas",
+      "manual confirmation"
     ],
-    "description": "One inbound inquiry becomes a CRM record without duplicate copies.",
+    "description": "A prospect can be turned into a proposed campaign and a deliverable without assuming a paid job.",
     "steps": [
-      "Sign in as owner with an inquiry",
-      "Click Vincular al CRM",
-      "Confirm conversion",
-      "Reopen the original inquiry and attempt conversion again"
+      "Create an opportunity named QA Example Brand",
+      "Click Crear contacto CRM and confirm",
+      "Open CRM and click Crear campaña",
+      "Confirm a proposed campaign",
+      "Open Campañas and add an entregable"
     ],
-    "expected": "A matching CRM record is created once; a repeat action identifies the existing contact."
+    "expected": "CRM contact, proposed campaign and pending deliverable are created without treating the budget as collected."
   },
   {
-    "name": "Portfolio draft/public separation",
+    "name": "Private portfolio security",
     "viewport": "mobile",
     "covers": [
-      "portfolio draft editing",
-      "public approval",
-      "mobile preview"
+      "draft privacy",
+      "approval revocation",
+      "portfolio public filtering"
     ],
-    "description": "Public portfolio excludes unapproved work.",
+    "description": "Changed samples require approval again and hidden data is not served publicly.",
     "steps": [
-      "Open Portfolio after signing in",
-      "Save the name and headline",
-      "Add an unapproved sample",
-      "Preview public portfolio",
-      "Publish after confirmation"
+      "Sign in and edit a portfolio sample",
+      "Approve and publish it",
+      "Modify the approved sample",
+      "Preview the next public release"
     ],
-    "expected": "The unapproved sample is not published and the editor remains private."
+    "expected": "Modified sample approval is revoked and private-only fields do not appear on the public portfolio."
   }
 ]

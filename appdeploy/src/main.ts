@@ -7,6 +7,9 @@ import { renderNotificationControls } from './notification-controls';
 import { renderMediaLibrary } from './media-library';
 import { renderStarterImport } from './starter-import';
 import { addWorkflowActions } from './workflow-actions';
+import { renderLegacyImport } from './legacy-import';
+import { renderPortfolioMedia } from './portfolio-media-tools';
+import { renderRealQA } from './qa-center';
 
 const definitions: Record<string, string[]> = {
   Dashboard: [],
@@ -132,7 +135,7 @@ const definitions: Record<string, string[]> = {
     'Estado',
     'Notas',
   ],
-  Portfolio: ['Título', 'Tipo', 'Enlace', 'Estado', 'Descripción', 'Imagen', 'Video', 'Aprobado', 'Orden', 'Derechos de uso'],
+  Portfolio: ['Título', 'Tipo', 'Enlace', 'Estado', 'Descripción', 'Imagen', 'Video', 'Aprobado', 'Orden', 'Derechos de uso', 'MediaId', 'VideoId'],
   Ingresos: [
     'Proyecto',
     'Cliente',
@@ -512,6 +515,7 @@ function render(): void {
   else if(active==='Portfolio'){
     void renderPortfolioStudio(main,records);
     showForm(main);showRecords(main);
+    renderPortfolioMedia(main,records,async()=>{await load();render()});
   }
   else if(active==='Notificaciones'){
     void renderNotificationControls(main);
@@ -520,6 +524,8 @@ function render(): void {
   else if(active==='Ajustes'){
     renderBackup(main,Object.keys(definitions).filter(name=>name!=='Dashboard'&&name!=='Ajustes'),async()=>{await load();render()});
     renderStarterImport(main,api,async()=>{await load();render()});
+    renderLegacyImport(main,async()=>{await load();render()});
+    renderRealQA(main);
     showForm(main);showRecords(main);
   }
   else {renderModuleOverview(main,active,records);showForm(main);showRecords(main);}

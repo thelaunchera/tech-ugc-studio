@@ -100,7 +100,7 @@ export const handler = router({
         return error('No encontrado', 404);
       const values = { ...item.values as Record<string, string> };
       if(item.module === 'Portfolio' && old.values.Aprobado === 'Sí'){
-        const meaningful=['Título','Descripción','Imagen','Video','Enlace','Tipo','Derechos de uso'];
+        const meaningful=['Título','Descripción','Imagen','Video','Video externo','Enlace','Tipo','Derechos de uso'];
         if(meaningful.some(key=>(old.values[key]||'')!==(values[key]||'')))values.Aprobado='No';
       }
       const all = await listAll(user!.userId);

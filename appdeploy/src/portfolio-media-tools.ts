@@ -7,20 +7,21 @@ async function allMedia():Promise<Media[]>{
   do{const r=await api.get('/api/media',{params:cursor?{cursor}:{}});result.push(...r.data.records);cursor=r.data.nextToken||null;}while(cursor);
   return result;
 }
-export function renderPortfolioMedia(root:HTMLElement,records:Row[],onRefresh:()=>Promise<void>){
+export function renderPortfolioMedia(root:HTMLElement,records:Row[],onRefresh:()=>Promise<void>,onEdit?:(row:Row)=>void){
  const section=el('section');section.className='tool-panel';section.append(el('h2','Galería de proyectos y medios'));
  section.append(el('p','Organiza las muestras y elige las fotografías o videos privados ya guardados en Archivos. El contenido solo se hace público al aprobar la muestra y publicar una versión.'));
  const help=el('p','Para vincular una foto o video a un proyecto, primero abre Editar en la muestra de abajo, luego selecciona aquí el archivo y guarda el registro.');
  const status=el('p');status.setAttribute('role','status');
  const gallery=el('div');gallery.className='media-gallery';
- for(let i=0;i<records.length;i++){
-   const record=records[i],tile=el('article');tile.className='media-tile';
+ const ordered=[...records].sort((a,b)=>(Number(a.Orden)||0)-(Number(b.Orden)||0));
+ for(let i=0;i<ordered.length;i++){
+   const record=ordered[i],tile=el('article');tile.className='media-tile';
    tile.append(el('h3',record.Título||'Untitled'),el('p',record.Descripción||''),
      el('p','Aprobado: '+(record.Aprobado||'No')),el('p','Posición: '+(record.Orden||String(i+1))));
    const forward=el('button','↓ Bajar'),back=el('button','↑ Subir');
-   back.disabled=i===0;forward.disabled=i===records.length-1;
+   back.disabled=i===0;forward.disabled=i===ordered.length-1;
    const exchange=async(direction:number)=>{
-    const other=records[i+direction];if(!other)return;
+    const other=ordered[i+direction];if(!other)return;
     const first={...record},second={...other};
     const positionA=record.Orden||String(i+1),positionB=other.Orden||String(i+direction+1);
     if(!confirm('¿Cambiar el orden de estas dos muestras? Se conservarán sus aprobaciones y contenidos.'))return;
@@ -35,7 +36,25 @@ export function renderPortfolioMedia(root:HTMLElement,records:Row[],onRefresh:()
     }catch(e){status.textContent='No se pudo cambiar el orden: '+String(e)}
   };
    back.onclick=()=>void exchange(-1);forward.onclick=()=>void exchange(1);
-   tile.append(back,forward);gallery.append(tile);
+   const edit=el('button','Editar proyecto');edit.type='button';
+   edit.onclick=()=>{onEdit?.(record);};
+   const approval=el('button',record.Aprobado==='Sí'?'Retirar aprobación':'Aprobar muestra');approval.type='button';
+   approval.className=record.Aprobado==='Sí'?'danger-button':'portfolio-approve';
+   approval.onclick=async()=>{
+     const approved=record.Aprobado==='Sí';
+     const hasVisual=!!(record.MediaId||record.VideoId||record.Imagen||record.Video||record['Video externo']);
+     if(!approved&&!hasVisual){status.textContent='Para aprobar una muestra primero vincula una foto o video real y revisa la descripción.';onEdit?.(record);return}
+     if(!approved&&!record.Descripción?.trim()){status.textContent='Añade una descripción antes de aprobar una muestra.';onEdit?.(record);return}
+     if(!confirm(approved?'¿Retirar aprobación de esta muestra? No afectará una versión pública ya publicada.':'¿Confirmas que revisaste esta muestra y tienes permiso para publicarla? La aprobación aún no publica el portfolio.'))return;
+     approval.disabled=true;
+     try{
+       const values=Object.fromEntries(Object.entries(record).filter(([key])=>key!=='id'));
+       values.Aprobado=approved?'No':'Sí';
+       await api.put('/api/records/'+encodeURIComponent(record.id),{module:'Portfolio',values});
+       await onRefresh();
+     }catch(e){status.textContent='No se pudo cambiar la aprobación: '+String(e);approval.disabled=false}
+   };
+   tile.append(edit,approval,back,forward);gallery.append(tile);
  }
  const picker=el('div');picker.className='media-chooser';
  const select=el('select') as HTMLSelectElement;select.setAttribute('aria-label','Seleccionar medio privado');

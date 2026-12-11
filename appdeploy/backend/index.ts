@@ -23,6 +23,11 @@ const validValues = (value: unknown): value is Record<string, string> =>
   Object.entries(value).every(
     ([key, entry]) => key.length > 0 && key !== 'id' && key !== '__proto__' && typeof entry === 'string'
   );
+const approvalReady=(values:Record<string,string>)=>
+  values.Aprobado!=='Sí'||(
+    !!values.Título?.trim()&&!!values.Descripción?.trim()&&
+    !!(values.MediaId||values.VideoId||values.Imagen||values.Video||values['Video externo'])
+  );
 const fingerprint = (values: Record<string, string>) =>
   JSON.stringify(
     Object.entries(values)
@@ -95,6 +100,8 @@ export const handler = router({
       const item = body as { module?: unknown; values?: unknown };
       if (!validText(item?.module) || !validValues(item?.values))
         return error('Datos inválidos', 400);
+      if(item.module==='Portfolio'&&!approvalReady(item.values as Record<string,string>))
+        return error('Una muestra aprobada necesita título, descripción y foto o video',400);
       const all = await listAll(user!.userId);
       const dup = all.some(
         row =>
@@ -127,9 +134,11 @@ export const handler = router({
         return error('No encontrado', 404);
       const values = { ...item.values as Record<string, string> };
       if(item.module === 'Portfolio' && old.values.Aprobado === 'Sí'){
-        const meaningful=['Título','Descripción','Imagen','Video','Video externo','Enlace','Tipo','Derechos de uso'];
+        const meaningful=['Título','Descripción','Imagen','Video','Video externo','Enlace','Tipo','Derechos de uso','MediaId','VideoId'];
         if(meaningful.some(key=>(old.values[key]||'')!==(values[key]||'')))values.Aprobado='No';
       }
+      if(item.module==='Portfolio'&&!approvalReady(values))
+        return error('Una muestra aprobada necesita título, descripción y foto o video',400);
       const all = await listAll(user!.userId);
       if (
         all.some(

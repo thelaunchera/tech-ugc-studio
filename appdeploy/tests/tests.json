@@ -276,5 +276,63 @@
       "Return to Analytics"
     ],
     "expected": "Month navigation works, production status persists, and Analytics reports the entered count without claiming external social API data."
+  },
+  {
+    "name": "Published approved samples visible to visitors",
+    "viewport": "mobile",
+    "covers": [
+      "public portfolio snapshot",
+      "approved sample rendering",
+      "signed-out access",
+      "privacy gate"
+    ],
+    "description": "A publicly published sample with approved artwork appears to visitors, without exposing private drafts.",
+    "steps": [
+      "Log in and create a portfolio sample titled QA Approved Example with Aprobado Sí",
+      "Save and publish portfolio with explicit confirmation",
+      "Open the public portfolio link signed out",
+      "Find QA Approved Example in Selected work",
+      "Return to private Studio and create a different sample without approval",
+      "Open public portfolio again"
+    ],
+    "expected": "QA Approved Example appears in Selected work for signed-out visitors, while the unapproved draft never appears."
+  },
+  {
+    "name": "Portfolio mobile editing, ordering and explicit approval",
+    "viewport": "mobile",
+    "covers": [
+      "portfolio mobile actions",
+      "approved sample requires media",
+      "sort order retained",
+      "approval revoked on content change"
+    ],
+    "description": "Draft examples cannot be approved without real media, and owner can edit or reorder portfolio projects from the gallery.",
+    "steps": [
+      "Sign in and open Portfolio with the six draft examples",
+      "Tap Aprobar muestra on a draft with no photo/video",
+      "Verify approval is blocked",
+      "Upload a permitted sample image, link it and add a description",
+      "Tap Aprobar muestra and confirm",
+      "Reorder sample using Subir / Bajar and refresh",
+      "Change its image to another media in Editar proyecto"
+    ],
+    "expected": "No-media sample is not approved; verified sample can be approved and reordered; replacing its image requires reapproval."
+  },
+  {
+    "name": "Server blocks empty portfolio approval",
+    "viewport": "desktop",
+    "covers": [
+      "server-side approval validation",
+      "draft protection",
+      "media requirement"
+    ],
+    "description": "Even a direct authenticated API request cannot mark an incomplete media-free sample approved.",
+    "steps": [
+      "Sign in to a test owner account",
+      "Create a Portfolio record with a title, but no description or media",
+      "Try editing the record to Aprobado Sí",
+      "Check the API response and reload Portfolio"
+    ],
+    "expected": "The API rejects approval of incomplete samples with a validation error; the record remains a private draft."
   }
 ]

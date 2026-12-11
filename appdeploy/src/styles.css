@@ -264,7 +264,7 @@ h2 {
 .portfolio-upload{display:grid;gap:10px;padding:14px;background:#f8f9fc;border:1px solid #e1e5ed;border-radius:12px;margin:12px 0}.portfolio-upload input[type=file]{width:100%;max-width:100%;padding:12px;background:white;border:1px solid #d3d7df;border-radius:10px}.portfolio-upload button{min-height:44px}.media-chooser{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.media-chooser select{max-width:100%;min-width:220px;flex:1;padding:10px;border:1px solid #ced4df;border-radius:8px}
 .media-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .media-tile{background:#f7f8fc;border:1px solid #e3e5ee;border-radius:12px;padding:14px;overflow-wrap:anywhere}
-.media-tile button{margin:5px}
+.portfolio-approve{color:#24436c;border-color:#9dabc4;font-weight:600}.media-tile button{margin:5px}
 .media-preview img,.media-preview video{width:100%;max-height:240px;object-fit:contain;border-radius:9px}
 .inquiry-public{max-width:760px;margin:20px auto 45px;padding:23px;border-radius:15px;background:#fff;border:1px solid #dde2eb}
 .public-inquiry-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}

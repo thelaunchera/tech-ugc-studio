@@ -125,7 +125,7 @@ export const portfolioRoutes:RouterRoutes={
          }
          works.push({Título:row.values.Título,Descripción:row.values.Descripción||'',
            Imagen:row.values.Imagen||'',Video:row.values.Video||'','Video externo':row.values['Video externo']||'',Tipo:row.values.Tipo||'',
-           MediaId:mediaId,VideoId:videoId,Orden:row.values.Orden||''});
+           MediaId:mediaId,VideoId:videoId,Orden:row.values.Orden||'',Aprobado:'Sí'});
        }
        nextToken=page.nextToken;
      }while(nextToken);

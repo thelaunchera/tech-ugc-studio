@@ -534,7 +534,7 @@ function render(): void {
   else if(active==='Portfolio'){
     void renderPortfolioStudio(main,records);
     showForm(main);showRecords(main);
-    renderPortfolioMedia(main,records,async()=>{await load();render()});
+    renderPortfolioMedia(main,records,async()=>{await load();render()},(row)=>startEdit(row));
   }
   else if(active==='Notificaciones'){
     void renderNotificationControls(main);

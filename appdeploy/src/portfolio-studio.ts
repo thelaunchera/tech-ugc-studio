@@ -147,7 +147,9 @@ export async function renderPublicPortfolio(root:HTMLElement,slug:string):Promis
   const data=response.data as {data:Profile;works:Work[]};
   const frame=el('iframe') as HTMLIFrameElement;
   frame.title='Public portfolio';frame.className='public-portfolio-frame';frame.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox allow-presentation');
-  frame.srcdoc=publicHTML(data.data,await hydrate(data.works,slug),false);root.replaceChildren(frame);
+  // All items here came from a server-side approved published snapshot.
+  // Draft previews still filter out unapproved samples separately.
+  frame.srcdoc=publicHTML(data.data,await hydrate(data.works,slug),true);root.replaceChildren(frame);
   if(data.data.showInquiry){
     const section=el('section');section.className='inquiry-public';
     section.append(el('h2','Start a collaboration'),el('p','Share a few details about your brand and project.'));

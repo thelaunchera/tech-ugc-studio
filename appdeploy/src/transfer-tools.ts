@@ -33,8 +33,8 @@ async function allRecords(module:string):Promise<SavedRecord[]>{
 }
 export function renderBackup(root:HTMLElement,modules:string[],afterImport:()=>Promise<void>){
  const section=el('section');section.className='tool-panel';
- section.append(el('h2','Backup & Recovery'),
-   el('p','Respaldo privado de registros, perfil del portfolio y medios compatibles. Contiene datos confidenciales: conserva el archivo en un lugar seguro. No se sube automáticamente a GitHub ni a Drive.'));
+ section.append(el('h2','Copias de seguridad (opcional)'),
+   el('p','No necesitas subir ningún archivo para usar el Studio. Esta sección es opcional y sirve para guardar o restaurar una copia de tus datos privados de AppDeploy. No se sube automáticamente a GitHub ni a Drive.'));
  const include=el('input') as HTMLInputElement;include.type='checkbox';include.checked=true;
  const label=el('label','Incluir fotos y videos privados en el respaldo');label.prepend(include);
  const status=el('p');status.setAttribute('role','status');

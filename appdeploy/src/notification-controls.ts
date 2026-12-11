@@ -1,4 +1,4 @@
-import { notifications } from '@appdeploy/client';
+import { notifications, api } from '@appdeploy/client';
 
 const el=(tag:string,text='')=>{const node=document.createElement(tag);node.textContent=text;return node;};
 export async function renderNotificationControls(root:HTMLElement):Promise<void>{
@@ -9,6 +9,24 @@ export async function renderNotificationControls(root:HTMLElement):Promise<void>
  enable.disabled=true;disable.disabled=true;
  section.append(enable,disable);
  root.append(section);
+ const controls=el('div');controls.className='notification-preferences';
+ section.append(el('h3','Qué avisos quieres recibir'),el('p','Tus preferencias se guardan en tu cuenta. Las categorías sin automatización activa no generan envíos por sí solas.'),controls);
+ const names:Record<string,string>={inquiries:'Nuevas solicitudes de colaboración',followups:'Recordatorios de seguimiento',deliveries:'Entregas próximas',payments:'Pagos pendientes',content:'Contenido programado',tasks:'Tareas pendientes'};
+ const feedback=el('p');feedback.setAttribute('role','status');section.append(feedback);
+ void api.get('/api/notification-preferences').then(response=>{
+   for(const [key,label] of Object.entries(names)){
+     const wrap=el('label');wrap.className='notification-toggle';
+     const check=el('input') as HTMLInputElement;check.type='checkbox';check.checked=response.data[key]!==false;
+     wrap.append(check,document.createTextNode(label));controls.append(wrap);
+     check.onchange=async()=>{
+       const values=Object.fromEntries(Object.keys(names).map(k=>[k,(controls.querySelector(`[data-key="${k}"]`) as HTMLInputElement)?.checked!==false]));
+       feedback.textContent='Guardando preferencias…';
+       try{await api.put('/api/notification-preferences',values);feedback.textContent='Preferencias guardadas.'}
+       catch(error){check.checked=!check.checked;feedback.textContent='No se pudieron guardar: '+String(error)}
+     };
+     check.dataset.key=key;
+   }
+ }).catch(error=>{feedback.textContent='No se pudieron cargar preferencias: '+String(error)});
  try{
   const environment=await notifications.getEnvironment();
   const guidance=await notifications.getEnableGuidance();

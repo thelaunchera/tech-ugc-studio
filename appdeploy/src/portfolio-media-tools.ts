@@ -54,7 +54,7 @@ export function renderPortfolioMedia(root:HTMLElement,records:Row[],onRefresh:()
  picker.append(select,image,video);
  const uploadBox=el('div');uploadBox.className='portfolio-upload';
  uploadBox.append(el('h3','Añadir foto o video desde iPhone'));
- uploadBox.append(el('p','Selecciona desde Fotos, Archivos o Drive en el selector de iPhone. Cada archivo puede medir hasta 4 MB por el límite técnico actual. Se guardará privado y no se publicará automáticamente.'));
+ uploadBox.append(el('p','Para fotos y videos pequeños, selecciona desde Fotos o Archivos (hasta 4 MB por archivo). Para videos grandes, guarda el original en Drive o publícalo como no listado en YouTube/Vimeo y pega el enlace en Video externo del proyecto. El enlace debe ser reproducible por quien lo abra; no uses material privado sin aprobación.'));
  const file=el('input') as HTMLInputElement;
  file.type='file';file.accept='image/png,image/jpeg,image/webp,image/heic,image/heif,video/mp4,video/quicktime';
  file.setAttribute('aria-label','Elegir foto o video para el portfolio');

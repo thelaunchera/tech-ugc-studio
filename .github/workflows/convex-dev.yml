@@ -19,4 +19,13 @@ jobs:
       - name: Deploy development functions
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-        run: npx convex deploy --yes
+        run: |
+          if [[ -z "$CONVEX_DEPLOY_KEY" ]]; then
+            echo "::error::CONVEX_DEPLOY_KEY is missing"
+            exit 1
+          fi
+          if [[ "$CONVEX_DEPLOY_KEY" != 'dev:tangible-dalmatian-8|'* ]]; then
+            echo "::error::Expected a development key scoped to the existing Tech UGC deployment"
+            exit 1
+          fi
+          npx convex dev --once

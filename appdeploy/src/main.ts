@@ -135,7 +135,7 @@ const definitions: Record<string, string[]> = {
     'Estado',
     'Notas',
   ],
-  Portfolio: ['Título', 'Tipo', 'Enlace', 'Estado', 'Descripción', 'Imagen', 'Video', 'Aprobado', 'Orden', 'Derechos de uso', 'MediaId', 'VideoId'],
+  Portfolio: ['Título', 'Tipo', 'Enlace', 'Estado', 'Descripción', 'Imagen', 'Video', 'Video externo', 'Aprobado', 'Orden', 'Derechos de uso', 'MediaId', 'VideoId'],
   Ingresos: [
     'Proyecto',
     'Cliente',
@@ -331,6 +331,10 @@ function showForm(root: HTMLElement): void {
       | HTMLInputElement
       | HTMLTextAreaElement;
     control.name = field;
+    if(field === 'Video externo'){
+      control.setAttribute('placeholder','Enlace para compartir de YouTube, Vimeo o Google Drive');
+      control.setAttribute('title','El video debe ser visible sin iniciar sesión para aparecer en el portfolio público');
+    }
     if (field === fields[0]) control.required = true;
     label.append(control);
     form.append(label);
@@ -354,7 +358,7 @@ function showForm(root: HTMLElement): void {
     );
     if(active==='Portfolio'&&editing){
       const previous=records.find(record=>record.id===editing);
-      const changed=previous&&['Título','Descripción','Imagen','Video','Enlace','Tipo']
+      const changed=previous&&['Título','Descripción','Imagen','Video','Video externo','Enlace','Tipo']
         .some(field=>(previous[field]||'')!==(values[field]||''));
       if(changed&&previous?.Aprobado==='Sí'){
         values.Aprobado='No';

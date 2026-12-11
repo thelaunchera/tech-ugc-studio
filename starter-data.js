@@ -172,6 +172,31 @@ export default {
       "Empresa": "Insense",
       "Enlace": "https://help-creators.insense.pro/how-to-join-insense-as-a-ugc-only-creator",
       "Estado": "Directorio — campaña no verificada"
+    },
+    {
+      "Empresa": "Trybe",
+      "Enlace": "https://jointrybe.com/",
+      "Estado": "Directorio — campaña no verificada"
+    },
+    {
+      "Empresa": "Upwork",
+      "Enlace": "https://www.upwork.com/",
+      "Estado": "Directorio — campaña no verificada"
+    },
+    {
+      "Empresa": "Fiverr",
+      "Enlace": "https://www.fiverr.com/",
+      "Estado": "Directorio — campaña no verificada"
+    },
+    {
+      "Empresa": "Product Hunt",
+      "Enlace": "https://www.producthunt.com/",
+      "Estado": "Directorio — campaña no verificada"
+    },
+    {
+      "Empresa": "LinkedIn",
+      "Enlace": "https://www.linkedin.com/",
+      "Estado": "Directorio — campaña no verificada"
     }
   ],
   "Producción": [
@@ -346,6 +371,188 @@ export default {
       "Categoría": "Recurso creativo",
       "Referencia": "Original privado — vincular tras autenticación",
       "Idea": "Seleccionar fragmentos autorizados para demostración"
+    }
+  ],
+  "CRM": [
+    {
+      "Marca": "Canva",
+      "Website": "https://canva.com",
+      "Contacto público": "",
+      "Idea": "Design a weekly planner",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Canva team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: design a weekly planner. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Notion",
+      "Website": "https://notion.so",
+      "Contacto público": "",
+      "Idea": "Organize a creative week",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Notion team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: organize a creative week. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Figma",
+      "Website": "https://figma.com",
+      "Contacto público": "",
+      "Idea": "Compare three layout directions",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Figma team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: compare three layout directions. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "CapCut",
+      "Website": "https://capcut.com",
+      "Contacto público": "",
+      "Idea": "Edit a screen-recorded demo",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi CapCut team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: edit a screen-recorded demo. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Adobe Express",
+      "Website": "https://adobe.com/express",
+      "Contacto público": "",
+      "Idea": "Create a social cover",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Adobe Express team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: create a social cover. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Kittl",
+      "Website": "https://kittl.com",
+      "Contacto público": "",
+      "Idea": "Design a sticker concept",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Kittl team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: design a sticker concept. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "ElevenLabs",
+      "Website": "https://elevenlabs.io",
+      "Contacto público": "",
+      "Idea": "Compare narration workflows",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi ElevenLabs team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: compare narration workflows. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Runway",
+      "Website": "https://runwayml.com",
+      "Contacto público": "",
+      "Idea": "Animate an original visual",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Runway team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: animate an original visual. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "HeyGen",
+      "Website": "https://heygen.com",
+      "Contacto público": "",
+      "Idea": "Explain a product workflow",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi HeyGen team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: explain a product workflow. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Gamma",
+      "Website": "https://gamma.app",
+      "Contacto público": "",
+      "Idea": "Turn a brief into a presentation",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Gamma team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: turn a brief into a presentation. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Lovable",
+      "Website": "https://lovable.dev",
+      "Contacto público": "",
+      "Idea": "Build a simple app interface",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Lovable team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: build a simple app interface. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Replit",
+      "Website": "https://replit.com",
+      "Contacto público": "",
+      "Idea": "Prototype a useful tool",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Replit team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: prototype a useful tool. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Metricool",
+      "Website": "https://metricool.com",
+      "Contacto público": "",
+      "Idea": "Plan a content week",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Metricool team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: plan a content week. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Buffer",
+      "Website": "https://buffer.com",
+      "Contacto público": "",
+      "Idea": "Organize a posting queue",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Buffer team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: organize a posting queue. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Calendly",
+      "Website": "https://calendly.com",
+      "Contacto público": "",
+      "Idea": "Simplify appointment booking",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Calendly team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: simplify appointment booking. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "HoneyBook",
+      "Website": "https://honeybook.com",
+      "Contacto público": "",
+      "Idea": "Organize a creator inquiry",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi HoneyBook team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: organize a creator inquiry. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Shopify",
+      "Website": "https://shopify.com",
+      "Contacto público": "",
+      "Idea": "Present a digital product",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Shopify team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: present a digital product. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "ManyChat",
+      "Website": "https://manychat.com",
+      "Contacto público": "",
+      "Idea": "Explain a sample messaging workflow",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi ManyChat team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: explain a sample messaging workflow. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Descript",
+      "Website": "https://descript.com",
+      "Contacto público": "",
+      "Idea": "Edit a voiceover",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Descript team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: edit a voiceover. Are you currently working with UGC creators?"
+    },
+    {
+      "Marca": "Loom",
+      "Website": "https://loom.com",
+      "Contacto público": "",
+      "Idea": "Record a concise app walkthrough",
+      "Seguimiento": "",
+      "Estado": "Prospecto — contacto y programa pendientes de verificar",
+      "Pitch": "Hi Loom team, I create screen-led tech UGC that explains software through practical workflows. I'd love to explore a short demo around: record a concise app walkthrough. Are you currently working with UGC creators?"
     }
   ]
 };

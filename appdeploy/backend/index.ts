@@ -4,6 +4,8 @@ import { inquiryRoutes } from './inquiries';
 import { mediaRoutes } from './media';
 import { qaRoutes } from './qa';
 import { releaseRoutes } from './portfolio-releases';
+import { starterRoutes } from './starter';
+import { notificationPrefsRoutes } from './notification-preferences';
 
 type Item = {
   owner: string;
@@ -51,6 +53,8 @@ export const handler = router({
   ...mediaRoutes,
   ...qaRoutes,
   ...releaseRoutes,
+  ...starterRoutes,
+  ...notificationPrefsRoutes,
   'GET /api/_healthcheck': [async () => json({ ok: true })],
   'GET /api/dashboard': [
     requireAuth(),

@@ -1,5 +1,6 @@
 import { db, json, error, notifications } from '@appdeploy/sdk';
 import type { RouterRoutes } from '@appdeploy/sdk';
+import { inquiryPushEnabled } from './notification-preferences';
 
 type Published = {owner:string;data:{showInquiry:boolean};version:number};
 type InquiryBody = {brand?:unknown;name?:unknown;email?:unknown;website?:unknown;type?:unknown;brief?:unknown;budget?:unknown;due?:unknown;hidden?:unknown;startedAt?:unknown};
@@ -50,7 +51,7 @@ export const inquiryRoutes:RouterRoutes={
        :db.tx.add('ugc_inquiry_rates',[{id:rateKey,count:1}]);
      try{
        await db.transact([inbox,notification,limit]);
-       try{await notifications.send({userIds:[owner],notification:{title:'New collaboration inquiry',body:'A brand sent a new request to your Tech UGC portfolio.',url:'/'},data:{kind:'inquiry'},ttlSeconds:600})}
+       try{if(await inquiryPushEnabled(owner))await notifications.send({userIds:[owner],notification:{title:'New collaboration inquiry',body:'A brand sent a new request to your Tech UGC portfolio.',url:'/'},data:{kind:'inquiry'},ttlSeconds:600})}
        catch(sendError){console.warn('Push delivery unavailable',String(sendError))}
        return json({accepted:true},201);
      }

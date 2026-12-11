@@ -5,9 +5,10 @@ import { renderBackup } from './transfer-tools';
 import { renderPortfolioStudio, renderPublicPortfolio } from './portfolio-studio';
 import { renderNotificationControls } from './notification-controls';
 import { renderMediaLibrary } from './media-library';
-import { renderStarterImport } from './starter-import';
+
 import { addWorkflowActions } from './workflow-actions';
-import { renderLegacyImport } from './legacy-import';
+import { renderIntegrations } from './integration-center';
+import { renderPreferences, loadAppearance } from './studio-preferences';
 import { renderPortfolioMedia } from './portfolio-media-tools';
 import { renderRealQA } from './qa-center';
 import { renderDashboardStats } from './dashboard-stats';
@@ -188,7 +189,8 @@ const icons: Record<string, string> = {
 };
 const iconSource = (key: string) =>
   'https://raw.githubusercontent.com/thelaunchera/tech-ugc-studio/main/assets/brand/' + key + '.png';
-const savedModule = (() => { try { return localStorage.getItem('ugc-appdeploy-active'); } catch { return null; } })();
+const savedModule = (() => { try { return localStorage.getItem('ugc-appdeploy-active')||localStorage.getItem('ugc-start-module'); } catch { return null; } })();
+loadAppearance();
 let active = savedModule && savedModule in definitions ? savedModule : 'Dashboard';
 let sidebarOpen = false;
 let sidebarCompact = (() => { try { return localStorage.getItem('ugc-appdeploy-sidebar') === 'compact'; } catch { return false; } })();
@@ -405,7 +407,7 @@ async function navigate(name: string, back = false): Promise<void> {
   editing = null;
   flash('');
   closeSidebar();
-  if (name !== 'Dashboard' && name !== 'Verificación') {
+  if (!['Dashboard','Verificación','Integraciones','Ajustes','Notificaciones'].includes(name)) {
     try { await load(); }
     catch (e) { records = []; flash('No se pudo cargar este módulo: ' + String(e), true); }
   }
@@ -423,7 +425,7 @@ function sectionDashboard(root: HTMLElement): void {
   intro.append(
     node('h2','','Your creative workspace'),
     node('p','','Organiza ideas, contenido y colaboraciones. Tus registros guardados en AppDeploy se sincronizan al entrar desde tus dispositivos.'),
-    node('p','muted','El portfolio avanzado y archivos originales siguen pendientes de la migración controlada desde GitHub.')
+    node('p','muted','Portfolio editable, proyectos y contenido editorial listos para trabajar. Las muestras son borradores hasta que decidas aprobarlas y publicarlas.')
   );
   root.append(intro);
   const quick = node('div','quick-links');
@@ -530,13 +532,14 @@ function render(): void {
   else if(active==='Verificación'){
     renderRealQA(main);
   }
-  else if(active==='Ajustes'){ 
-    renderBackup(main,Object.keys(definitions).filter(name=>name!=='Dashboard'&&name!=='Ajustes'),async()=>{await load();render()});
-    renderStarterImport(main,api,async()=>{await load();render()});
-    renderLegacyImport(main,async()=>{await load();render()});
-    showForm(main);showRecords(main);
+  else if(active==='Integraciones'){
+    renderIntegrations(main);
   }
-  else {renderModuleOverview(main,active,records);showForm(main);showRecords(main);}
+  else if(active==='Ajustes'){
+    renderPreferences(main,Object.keys(definitions));
+    renderBackup(main,Object.keys(definitions).filter(name=>name!=='Dashboard'&&name!=='Ajustes'),async()=>{await load();render()});
+  }
+  else {renderModuleOverview(main,active,records,(row)=>startEdit(row as RecordItem),async()=>{await load();render()});showForm(main);showRecords(main);}
   content.append(head,main);
   layout.append(aside,overlay,content);
   app.append(layout);
@@ -571,7 +574,11 @@ async function boot(): Promise<void> {
       app.replaceChildren(signin);
       return;
     }
-    if(active!=='Dashboard'&&active!=='Verificación'){
+    try {
+      const seeded=await api.post('/api/starter/initialize',{});
+      if(seeded.data.status==='partial')flash('Se importó parte del contenido editorial. Se reconciliará al volver a entrar.',true);
+    } catch(seedError){flash('No se pudo sincronizar la biblioteca inicial: '+String(seedError),true)}
+    if(active!=='Dashboard'&&active!=='Verificación'&&active!=='Ajustes'&&active!=='Integraciones'){
       try{await load()}catch(loadError){records=[];flash('No se pudo recuperar el módulo: '+String(loadError),true)}
     }
     render();

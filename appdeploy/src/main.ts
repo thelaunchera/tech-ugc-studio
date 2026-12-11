@@ -346,6 +346,17 @@ function showForm(root: HTMLElement): void {
         (form.elements.namedItem(f) as HTMLInputElement).value,
       ])
     );
+    if(active==='Portfolio'&&editing){
+      const previous=records.find(record=>record.id===editing);
+      const changed=previous&&['Título','Descripción','Imagen','Video','Enlace','Tipo']
+        .some(field=>(previous[field]||'')!==(values[field]||''));
+      if(changed&&previous?.Aprobado==='Sí'){
+        values.Aprobado='No';
+        const approval=form.elements.namedItem('Aprobado') as HTMLInputElement|null;
+        if(approval)approval.value='No';
+        alert('La muestra cambió. Se revocó la aprobación anterior; deberás revisarla antes de volver a publicarla.');
+      }
+    }
     save.disabled = true;
     try {
       if (editing)

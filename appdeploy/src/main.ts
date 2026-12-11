@@ -6,6 +6,7 @@ import { renderPortfolioStudio, renderPublicPortfolio } from './portfolio-studio
 import { renderNotificationControls } from './notification-controls';
 import { renderMediaLibrary } from './media-library';
 import { renderStarterImport } from './starter-import';
+import { addWorkflowActions } from './workflow-actions';
 
 const definitions: Record<string, string[]> = {
   Dashboard: [],
@@ -287,6 +288,7 @@ function showRecords(root: HTMLElement): void {
         card.append(convert);
       }
 
+      addWorkflowActions(card,active,record,navigate);
       grid.append(card);
     }
     if (!grid.children.length)

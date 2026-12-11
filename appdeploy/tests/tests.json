@@ -1,0 +1,74 @@
+[
+  {
+    "name": "Mobile private sidebar",
+    "sanity": true,
+    "viewport": "mobile",
+    "covers": [
+      "auth gate",
+      "mobile sidebar",
+      "private editor"
+    ],
+    "description": "A signed-out viewer cannot see Studio navigation.",
+    "steps": [
+      "Open the app signed out",
+      "Confirm the login page is shown",
+      "Sign in and open the sidebar",
+      "Select Inquiries"
+    ],
+    "expected": "Private Inquiries is accessible only after signing in and sidebar navigation works."
+  },
+  {
+    "name": "Public inquiry reaches inbox",
+    "viewport": "desktop",
+    "covers": [
+      "public portfolio",
+      "collaboration form",
+      "private inquiry",
+      "notifications"
+    ],
+    "description": "An inquiry submitted through a published portfolio is stored privately.",
+    "steps": [
+      "As the owner publish a portfolio with inquiry forms enabled",
+      "Open the public portfolio signed out",
+      "Fill brand, name, email and project brief then submit after reading the form",
+      "Sign in as owner and open Inquiries",
+      "Open Notificaciones"
+    ],
+    "expected": "The public visitor sees receipt confirmation; the owner sees the new inquiry and a notification."
+  },
+  {
+    "name": "CRM conversion avoids duplicate contact",
+    "viewport": "desktop",
+    "covers": [
+      "inquiry-to-CRM",
+      "duplicate contact guard",
+      "no automatic outreach"
+    ],
+    "description": "One inbound inquiry becomes a CRM record without duplicate copies.",
+    "steps": [
+      "Sign in as owner with an inquiry",
+      "Click Vincular al CRM",
+      "Confirm conversion",
+      "Reopen the original inquiry and attempt conversion again"
+    ],
+    "expected": "A matching CRM record is created once; a repeat action identifies the existing contact."
+  },
+  {
+    "name": "Portfolio draft/public separation",
+    "viewport": "mobile",
+    "covers": [
+      "portfolio draft editing",
+      "public approval",
+      "mobile preview"
+    ],
+    "description": "Public portfolio excludes unapproved work.",
+    "steps": [
+      "Open Portfolio after signing in",
+      "Save the name and headline",
+      "Add an unapproved sample",
+      "Preview public portfolio",
+      "Publish after confirmation"
+    ],
+    "expected": "The unapproved sample is not published and the editor remains private."
+  }
+]

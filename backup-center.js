@@ -42,7 +42,7 @@ inspect.onclick=async()=>{
   }
   const seen=new Set();
   for(const m of p.media){
-   if(!plain(m)||typeof m.id!=='string'||!m.id||seen.has(m.id)||typeof m.type!=='string'||typeof m.data!=='string'||!/^image\\/(jpeg|png|webp|heic|heif)$|^video\\/(mp4|quicktime)$/.test(m.type)||!m.data.startsWith('data:'+m.type+';base64,'))throw Error('Referencia multimedia inválida.');
+   if(!plain(m)||typeof m.id!=='string'||!m.id||seen.has(m.id)||typeof m.type!=='string'||typeof m.data!=='string'||!['image/jpeg','image/png','image/webp','image/heic','image/heif','video/mp4','video/quicktime'].includes(m.type)||!m.data.startsWith('data:'+m.type+';base64,'))throw Error('Referencia multimedia inválida.');
    seen.add(m.id);types.push(m.type);
   }
   const date=p.createdAt?new Date(p.createdAt):null;

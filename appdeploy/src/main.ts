@@ -179,7 +179,7 @@ const app = document.getElementById('app')!;
 const groups: Record<string, string[]> = {
   'Mi espacio': ['Dashboard', 'Calendario', 'Ideas', 'Producción', 'Biblioteca', 'Archivos', 'Prompts', 'Tendencias', 'Tareas'],
   'Colaboraciones': ['Oportunidades', 'Inquiries', 'CRM', 'Campañas', 'Entregas', 'Ingresos', 'Analytics'],
-  'Portfolio': ['Portfolio', 'Media Kit'],
+  'Portfolio': ['Portfolio'],
   'Sistema': ['Notificaciones', 'Integraciones', 'Ajustes', 'Verificación'],
 };
 const icons: Record<string, string> = {
@@ -446,6 +446,92 @@ function sectionDashboard(root: HTMLElement): void {
   }
   root.append(quick);
 }
+type PortfolioView='home'|'projects'|'content'|'media-kit'|'publish';
+function renderPortfolioHub(root:HTMLElement,initial:PortfolioView='home'):void{
+  const name=node('section','portfolio-hub');
+  const top=node('div','portfolio-hub-intro');
+  top.append(node('h2','','Mi portfolio y Media Kit'),node('p','','Todo organizado en un lugar. Edita primero, revisa y publica solamente cuando estés lista.'));
+  name.append(top);
+  const tabs:[PortfolioView,string,string][]=[
+    ['home','Inicio','house'],['projects','Proyectos','image'],['content','Textos y diseño','palette'],
+    ['media-kit','Media Kit','file-text'],['publish','Vista previa y publicar','send']
+  ];
+  const menu=node('nav','portfolio-tabs');
+  menu.setAttribute('aria-label','Pasos para preparar mi portfolio');
+  const content=node('div','portfolio-hub-content');
+  const status=node('p','portfolio-step-status');
+  let tab:PortfolioView=initial;
+  const buttons=new Map<PortfolioView,HTMLButtonElement>();
+  function choose(next:PortfolioView){
+    tab=next;
+    try{localStorage.setItem('ugc-portfolio-tab',next)}catch{}
+    if(active==='Media Kit' && next!=='media-kit'){
+      void navigate('Portfolio');return;
+    }
+    for(const [id,button] of buttons){
+      button.classList.toggle('active',id===next);
+      button.setAttribute('aria-current',id===next?'step':'false');
+    }
+    content.replaceChildren();
+    const section=node('section','portfolio-hub-panel');
+    const h=next==='home'?'Empieza aquí':next==='projects'?'Tus proyectos':next==='content'?'Tu presentación':next==='media-kit'?'Tu Media Kit':'Revisar y compartir';
+    section.append(node('h3','portfolio-panel-title',h));
+    if(next==='home'){
+      const approved=records.filter(r=>r.Aprobado==='Sí').length;
+      const ready=node('div','portfolio-overview');
+      for(const [label,value,desc] of [
+        ['Proyectos',String(records.length),'Muestras de tu portfolio'],
+        ['Aprobados',String(approved),'Listos para una próxima publicación'],
+        ['Pendientes',String(records.length-approved),'Para completar o revisar']
+      ]){
+        const card=node('article','portfolio-overview-card');
+        card.append(node('strong','',value),node('span','',label),node('small','',desc));
+        ready.append(card);
+      }
+      section.append(ready);
+      const guide=node('div','portfolio-guide');
+      for(const [id,title,desc] of [
+        ['projects','1. Añade tus proyectos','Fotos, videos y muestras ordenadas.'],
+        ['content','2. Personaliza tu estilo','Textos, colores y tipos de letra.'],
+        ['media-kit','3. Prepara tu Media Kit','Servicios, tarifas y condiciones.'],
+        ['publish','4. Revisa antes de compartir','Previsualiza y publica cuando lo apruebes.']
+      ] as [PortfolioView,string,string][]){
+        const button=node('button','portfolio-guide-button');
+        button.append(node('strong','',title),node('span','',desc));
+        button.onclick=()=>choose(id);
+        guide.append(button);
+      }
+      section.append(guide);
+    }else if(next==='projects'){
+      const help=node('p','portfolio-helper','Tus proyectos se guardan como borradores. Usa «Nuevo proyecto» para crear o «Editar proyecto» en una tarjeta. Subir archivos no publica nada.');
+      const open=node('button','primary portfolio-add-project','＋ Nuevo proyecto');
+      open.onclick=()=>startEdit();
+      section.append(help,open);
+      showForm(section);
+      renderPortfolioMedia(section,records,async()=>{await load();render()},(row)=>startEdit(row));
+    }else if(next==='content'){
+      section.append(node('p','portfolio-helper','Empieza por tu presentación. Las redes, títulos especiales, colores y opciones avanzadas se abren solo cuando los necesites.'));
+      void renderPortfolioStudio(section,records,'edit');
+    }else if(next==='media-kit'){
+      section.append(node('p','portfolio-helper','Aquí editas tus servicios y precios. Guardarlos no modifica tu portfolio público hasta que apruebes una nueva versión.'));
+      void renderMediaKit(section);
+    }else if(next==='publish'){
+      section.append(node('p','portfolio-helper','Último paso: comprueba lo que verá una marca. Mantén los proyectos sin terminar como borradores.'));
+      void renderPortfolioStudio(section,records,'publish');
+    }
+    content.append(section);
+    status.textContent='Paso '+(tabs.findIndex(t=>t[0]===tab)+1)+' de '+tabs.length;
+  }
+  for(const [key,label] of tabs){
+    const btn=node('button','portfolio-tab',label) as HTMLButtonElement;
+    btn.type='button';
+    btn.onclick=()=>choose(key);
+    menu.append(btn);buttons.set(key,btn);
+  }
+  name.append(menu,status,content);root.append(name);
+  choose(initial);
+}
+
 function render(): void {
   app.replaceChildren();
   document.body.classList.toggle('sidebar-compact', sidebarCompact);
@@ -530,12 +616,12 @@ function render(): void {
     showForm(main);showRecords(main);
   }
   else if(active==='Media Kit'){
-    void renderMediaKit(main);
+    renderPortfolioHub(main,'media-kit');
   }
   else if(active==='Portfolio'){
-    void renderPortfolioStudio(main,records);
-    showForm(main);showRecords(main);
-    renderPortfolioMedia(main,records,async()=>{await load();render()},(row)=>startEdit(row));
+    const stored=(()=>{try{return localStorage.getItem('ugc-portfolio-tab')}catch{return null}})();
+    const known:PortfolioView[]=['home','projects','content','media-kit','publish'];
+    renderPortfolioHub(main,known.includes(stored as PortfolioView)?stored as PortfolioView:'home');
   }
   else if(active==='Notificaciones'){
     void renderNotificationControls(main);

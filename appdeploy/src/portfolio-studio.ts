@@ -94,7 +94,7 @@ const toggles:Record<string,string>={showAbout:'Mostrar Sobre mí',showServices:
  showWork:'Mostrar trabajos aprobados',showContact:'Mostrar contacto',showSocial:'Mostrar redes',
  showInquiry:'Mostrar información de inquiries',showMediaKit:'Mostrar Media Kit',
  showRates:'Mostrar precios',showStats:'Mostrar estadísticas'};
-export async function renderPortfolioStudio(root:HTMLElement,works:Work[]):Promise<void>{
+export async function renderPortfolioStudio(root:HTMLElement,works:Work[],mode:'edit'|'publish'='edit'):Promise<void>{
  const section=el('section');section.className='tool-panel';section.append(el('h2','Portfolio Studio'));
  const loading=el('p','Cargando borrador privado…');section.append(loading);root.append(section);
  try{
@@ -167,6 +167,34 @@ export async function renderPortfolioStudio(root:HTMLElement,works:Work[]):Promi
   };
   design.append(reset);
   form.append(design);
+  // Progressive disclosure: one simple edit surface, advanced settings folded away.
+  const labelInputs=Array.from(form.querySelectorAll('label')).filter(node=>node.parentElement===form) as HTMLLabelElement[];
+  const byName=new Map(labelInputs.map(label=>[label.querySelector('input,textarea')?.getAttribute('name')||'',label]));
+  const start=el('section');start.className='portfolio-edit-main';
+  start.append(el('h3','Tu presentación'));
+  start.append(el('p','Edita tu nombre, presentación y forma de contacto. Los cambios son privados hasta que publiques.'));
+  for(const key of ['name','headline','about','services','email','cta','contact']){
+    const label=byName.get(key);if(label)start.append(label);
+  }
+  const accordion=(title:string,description:string,keys:string[])=>{
+    const details=el('details');details.className='portfolio-advanced';
+    details.append(el('summary',title),el('p',description));
+    for(const key of keys){const label=byName.get(key);if(label)details.append(label)}
+    form.append(details);
+  };
+  form.prepend(start);
+  accordion('Redes sociales','Solo rellena las redes que quieras mostrar.',['instagram','tiktok','youtube','linkedin']);
+  accordion('Nombres de secciones','Cambia los títulos de About, Services, Selected Work y demás secciones cuando los necesites.',
+    ['eyebrow','aboutHeading','servicesHeading','workHeading','mediaKitHeading','formatsHeading','ratesHeading','statsHeading','termsHeading','socialHeading','inquiryHeading','inquiryIntro']);
+  accordion('Información del Media Kit','Para editar tarifas y formatos más fácilmente, utiliza la pestaña Media Kit.',
+    ['formats','rates','terms','stats','statsPeriod']);
+  const sectionVisibility=el('details');sectionVisibility.className='portfolio-advanced';
+  sectionVisibility.append(el('summary','Mostrar u ocultar secciones'),el('p','Puedes activar solamente las secciones que tengas preparadas.'));
+  sectionVisibility.append(visibility);form.append(sectionVisibility);
+  const sectionDesign=el('details');sectionDesign.className='portfolio-advanced';
+  sectionDesign.append(el('summary','Diseño: letras, colores y tamaños'),el('p','Elige los colores y tipografías sin modificar el contenido.'));
+  sectionDesign.append(design);form.append(sectionDesign);
+  if(mode==='publish')form.hidden=true;
 
   const notice=el('p');notice.setAttribute('role','status');section.append(form);
   const save=el('button','Guardar borrador privado');save.className='primary';save.type='submit';
@@ -199,8 +227,16 @@ export async function renderPortfolioStudio(root:HTMLElement,works:Work[]):Promi
     }catch(err){notice.textContent='Publicación no completada: '+String(err)}
     finally{publish.disabled=false}
   };
-  section.append(count,preview,publicPreview,publish,notice,frame);
-  renderPortfolioReleases(section);
+  const publishPanel=el('section');publishPanel.className='portfolio-publish-panel';
+  publishPanel.append(el('h3','Revisa y comparte tu portfolio'),el('p','Verifica primero los textos y las muestras. Solo Publicar versión aprobada hace cambios en el enlace que envías a marcas.'));
+  const publishActions=el('div');publishActions.className='portfolio-publish-actions';
+  publishActions.append(preview,publicPreview,publish);
+  publishPanel.append(count,publishActions,notice,frame);
+  section.append(publishPanel);
+  if(mode==='edit')publishPanel.hidden=true;
+  const releaseHolder=el('div');releaseHolder.className='portfolio-history';
+  if(mode==='publish')renderPortfolioReleases(releaseHolder);
+  section.append(releaseHolder);
   const share=el('div');share.className='share-link';
   const link=el('a','Abrir portfolio público');link.target='_blank';link.rel='noopener';
   const copy=el('button','Copiar enlace del portfolio');copy.type='button';
@@ -214,7 +250,7 @@ export async function renderPortfolioStudio(root:HTMLElement,works:Work[]):Promi
     share.hidden=!slug;
     if(slug)link.href=location.origin+location.pathname+'#portfolio/'+slug;
   };
-  share.append(link,copy);section.append(share);updateShare();
+  share.append(link,copy);publishPanel.append(share);updateShare();
  }catch(err){loading.textContent='No se pudo abrir el editor: '+String(err)}
 }
 export async function renderPublicPortfolio(root:HTMLElement,slug:string):Promise<void>{

@@ -15,13 +15,19 @@ export async function renderMediaKit(root:HTMLElement):Promise<void>{
   const profile=res.data.profile as Profile;let revision=Number(res.data.revision)||0;
   status.textContent='';
   const form=el('form') as HTMLFormElement;form.className='media-kit-editor';
+  const essentials=el('section');essentials.className='media-kit-essentials';
+  essentials.append(el('h3','Lo esencial'),el('p','Estos son los dos apartados que más consultarás al preparar propuestas para marcas.'));
+  const advanced=el('details');advanced.className='media-kit-advanced';
+  advanced.append(el('summary','Condiciones, derechos de uso y estadísticas'),el('p','Solo completa estos apartados cuando tengas información real que mostrar.'));
   for(const [key,label,long] of fields){
    const wrap=el('label',label);
    const control=el(long?'textarea':'input') as HTMLInputElement|HTMLTextAreaElement;
    control.name=key;control.value=String(profile[key]||'');
    control.oninput=()=>{profile[key]=control.value};
-   wrap.append(control);form.append(wrap);
+   wrap.append(control);
+   if(key==='formats'||key==='rates')essentials.append(wrap);else advanced.append(wrap);
   }
+  form.append(essentials,advanced);
   const visible=el('fieldset');visible.append(el('legend','Visibilidad después de publicar'));
   for(const [key,label] of [
    ['showMediaKit','Mostrar Media Kit público'],
@@ -34,6 +40,20 @@ export async function renderMediaKit(root:HTMLElement):Promise<void>{
    wrap.append(check,document.createTextNode(label));visible.append(wrap);
   }
   form.append(visible);
+  const preview=el('details');preview.className='media-kit-preview';
+  preview.append(el('summary','Ver resumen del Media Kit antes de guardar'));
+  const summary=el('div');summary.className='media-kit-preview-body';preview.append(summary);
+  const updateSummary=()=>{
+    summary.replaceChildren();
+    for(const [key,label] of [['formats','Services & formats'],['rates','Rates'],['terms','Terms'],['stats','Metrics']] as const){
+      if(key==='stats'&&!profile.showStats)continue;
+      const piece=el('section');piece.append(el('h4',label),el('p',String(profile[key]||'Sin completar')));summary.append(piece);
+    }
+    summary.append(el('p','Esta vista es privada. Publicar se hace en el último paso del Portfolio.'));
+  };
+  form.addEventListener('input',updateSummary);
+  form.addEventListener('change',updateSummary);
+  form.append(preview);updateSummary();
   const save=el('button','Guardar Media Kit privado');save.type='submit';save.className='primary';
   form.append(save);
   form.onsubmit=async event=>{

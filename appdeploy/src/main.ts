@@ -167,6 +167,7 @@ const definitions: Record<string, string[]> = {
   Integraciones: ['Servicio', 'URL', 'Uso', 'Estado'],
   Notificaciones: ['Título', 'Categoría', 'Fecha', 'Estado', 'Notas'],
   Ajustes: ['Nombre', 'Valor', 'Notas'],
+  Verificación: [],
 };
 type RecordItem = Record<string, string> & { id: string };
 const app = document.getElementById('app')!;
@@ -174,7 +175,7 @@ const groups: Record<string, string[]> = {
   'Mi espacio': ['Dashboard', 'Calendario', 'Ideas', 'Producción', 'Biblioteca', 'Archivos', 'Prompts', 'Tendencias', 'Tareas'],
   'Colaboraciones': ['Oportunidades', 'Inquiries', 'CRM', 'Campañas', 'Entregas', 'Ingresos', 'Analytics'],
   'Portfolio': ['Portfolio'],
-  'Sistema': ['Notificaciones', 'Integraciones', 'Ajustes'],
+  'Sistema': ['Notificaciones', 'Integraciones', 'Ajustes', 'Verificación'],
 };
 const icons: Record<string, string> = {
   Dashboard:'dashboard',Calendario:'calendario',Ideas:'ideas',Producción:'produccion',
@@ -182,7 +183,7 @@ const icons: Record<string, string> = {
   Tareas:'calendario',Oportunidades:'oportunidades',Inquiries:'inquiries',
   CRM:'crm',Campañas:'campanas',Entregas:'entregas',Portfolio:'portfolio',
   Ingresos:'ingresos',Analytics:'dashboard',Notificaciones:'notificaciones',
-  Integraciones:'integraciones',Ajustes:'ajustes',
+  Integraciones:'integraciones',Ajustes:'ajustes',Verificación:'ajustes',
 };
 const iconSource = (key: string) =>
   'https://raw.githubusercontent.com/thelaunchera/tech-ugc-studio/main/assets/brand/' + key + '.png';
@@ -399,7 +400,7 @@ async function navigate(name: string, back = false): Promise<void> {
   editing = null;
   flash('');
   closeSidebar();
-  if (name !== 'Dashboard') {
+  if (name !== 'Dashboard' && name !== 'Verificación') {
     try { await load(); }
     catch (e) { records = []; flash('No se pudo cargar este módulo: ' + String(e), true); }
   }
@@ -521,11 +522,13 @@ function render(): void {
     void renderNotificationControls(main);
     renderModuleOverview(main,active,records);showRecords(main);
   }
-  else if(active==='Ajustes'){
+  else if(active==='Verificación'){
+    renderRealQA(main);
+  }
+  else if(active==='Ajustes'){ 
     renderBackup(main,Object.keys(definitions).filter(name=>name!=='Dashboard'&&name!=='Ajustes'),async()=>{await load();render()});
     renderStarterImport(main,api,async()=>{await load();render()});
     renderLegacyImport(main,async()=>{await load();render()});
-    renderRealQA(main);
     showForm(main);showRecords(main);
   }
   else {renderModuleOverview(main,active,records);showForm(main);showRecords(main);}
@@ -563,7 +566,7 @@ async function boot(): Promise<void> {
       app.replaceChildren(signin);
       return;
     }
-    if(active!=='Dashboard'){
+    if(active!=='Dashboard'&&active!=='Verificación'){
       try{await load()}catch(loadError){records=[];flash('No se pudo recuperar el módulo: '+String(loadError),true)}
     }
     render();

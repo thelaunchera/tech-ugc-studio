@@ -2,6 +2,7 @@ import { router, json, error, requireAuth, db } from '@appdeploy/sdk';
 import { portfolioRoutes } from './portfolio';
 import { inquiryRoutes } from './inquiries';
 import { mediaRoutes } from './media';
+import { qaRoutes } from './qa';
 
 type Item = {
   owner: string;
@@ -47,6 +48,7 @@ export const handler = router({
   ...portfolioRoutes,
   ...inquiryRoutes,
   ...mediaRoutes,
+  ...qaRoutes,
   'GET /api/_healthcheck': [async () => json({ ok: true })],
   'GET /api/records': [
     requireAuth(),

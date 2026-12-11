@@ -1,0 +1,5 @@
+# Inquiries and installable Studio
+
+Public portfolio inquiry form: brand, contact name, email, website, collaboration type, brief, optional budget and due date. Public HTTPS POST validates input, rate limits and deduplicates submissions; no public read access. Store inquiries in the isolated authenticated backend, never in GitHub or public assets. Return success only after durable storage. Owner inbox supports new/read/replied/archived and explicit conversion to CRM. No automatic outreach.
+
+Studio PWA: independent manifest, icons, standalone display, HTTPS, scoped service worker, no caching private API responses. iOS 16.4+ Home Screen installation and notification permission requested only from a user gesture. Store push subscriptions privately per authenticated owner/device; use Web Push VAPID secrets on server only. Send minimal notification text after durable inquiry creation, with deduplication and retry; notification opens authenticated inbox. Provide enable/disable and test controls. Do not claim push delivery without device test. No new paid services or changes to other brands. Backend and hosting deferred until owner resumes deployment work.

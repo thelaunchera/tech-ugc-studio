@@ -9,6 +9,6 @@ theme.onchange=()=>{try{localStorage.setItem('ugc-theme',theme.value);document.b
 const start=field('Pantalla al iniciar una sesión nueva',modules.map(m=>[m,m]),read('ugc-start-module','Dashboard'));start.onchange=()=>{try{localStorage.setItem('ugc-start-module',start.value)}catch{alert('No se pudo guardar')}};
 section.append(el('p','Idioma actual: español. Portfolio público: inglés. Traducción completa del Studio pendiente.'),el('p','Calendario: hora del Este (America/New_York).'));
 const name=el('input');name.value=read('ugc-display-name');const label=el('label','Nombre de perfil local');label.append(name);const save=el('button','Guardar perfil');save.onclick=()=>{try{localStorage.setItem('ugc-display-name',name.value.trim());alert('Perfil local guardado')}catch{alert('No se pudo guardar')}};section.append(label,save);
-const backup=el('button','Abrir copias de seguridad');backup.onclick=()=>navigate('Dashboard');section.append(backup,el('p','El respaldo JSON del Dashboard incluye registros, no archivos multimedia ni borradores separados. Conserva los originales. No hay sincronización remota.'));
+const backup=el('button','Abrir copias de seguridad');backup.onclick=()=>navigate('Dashboard');section.append(backup,el('p','El respaldo completo que aparece debajo incluye registros, configuración del Portfolio y archivos multimedia locales. Guárdalo fuera del teléfono. No hay sincronización remota.'));
 root.append(section);backupCenter(root)
 }

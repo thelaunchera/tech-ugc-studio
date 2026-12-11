@@ -1,42 +1,18 @@
-name: Publish GitHub Studio
+# Pages is now configured by the repository owner using Settings > Pages > Deploy from a branch > main / (root).
+# No deployment workflow is required for that method. This workflow is intentionally manual
+# so the inaccessible Pages API is not retried on every commit.
+name: GitHub Studio publishing instructions
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'index.html'
-      - 'portfolio-editor.js'
-      - 'starter-data.js'
-      - 'planned-prompts.js'
-      - 'backup-center.js'
-      - 'integration-center.js'
-      - 'notification-center.js'
-      - 'settings-center.js'
-      - 'studio-sw.js'
-      - 'manifest.webmanifest'
-      - 'studio-icon.svg'
-      - 'assets/brand/**'
-      - '.github/workflows/publish-github-studio.yml'
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: github-pages
-  cancel-in-progress: true
 jobs:
-  pages:
+  instructions:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: '.'
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Check branch-based publishing prerequisites
+        run: |
+          echo "Tech UGC Studio is served from main / (root) after Pages is activated by the repository owner."
+          echo "Open https://github.com/thelaunchera/tech-ugc-studio/settings/pages"
+          echo "Select Source: Deploy from a branch; Branch: main; Folder: / (root)."
+          echo "The published site is local-first; GitHub Pages does not provide private backend APIs."

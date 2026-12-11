@@ -52,18 +52,65 @@ export function renderPortfolioMedia(root:HTMLElement,records:Row[],onRefresh:()
  };
  image.onclick=()=>attach('MediaId');video.onclick=()=>attach('VideoId');
  picker.append(select,image,video);
- section.append(help,gallery,picker,status);root.append(section);
- void allMedia().then(files=>{
+ const uploadBox=el('div');uploadBox.className='portfolio-upload';
+ uploadBox.append(el('h3','Añadir foto o video desde iPhone'));
+ uploadBox.append(el('p','Selecciona desde Fotos, Archivos o Drive en el selector de iPhone. Cada archivo puede medir hasta 4 MB por el límite técnico actual. Se guardará privado y no se publicará automáticamente.'));
+ const file=el('input') as HTMLInputElement;
+ file.type='file';file.accept='image/png,image/jpeg,image/webp,image/heic,image/heif,video/mp4,video/quicktime';
+ file.setAttribute('aria-label','Elegir foto o video para el portfolio');
+ const upload=el('button','Subir y seleccionar');upload.type='button';upload.className='primary';
+ const progress=el('p');progress.setAttribute('role','status');
+ const getBase64=(selected:File)=>new Promise<string>((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(String(reader.result||'').split(',')[1]||'');
+   reader.onerror=()=>reject(reader.error||new Error('No se pudo leer el archivo'));
+   reader.readAsDataURL(selected);
+ });
+ async function refreshMedia(selectedId?:string){
+   const files=await allMedia();
    select.replaceChildren(new Option('Selecciona archivo privado',''));
-   for(const file of files){
-     const option=new Option(file.name+' · '+(file.size/1024/1024).toFixed(2)+' MB',file.id);
-     option.dataset.type=file.type;select.append(option);
+   for(const item of files){
+     const option=new Option(item.name+' · '+(item.size/1024/1024).toFixed(2)+' MB',item.id);
+     option.dataset.type=item.type;select.append(option);
    }
-   const check=()=>{const opt=select.selectedOptions[0];
-      image.disabled=!opt?.dataset.type?.startsWith('image/');
-      video.disabled=!opt?.dataset.type?.startsWith('video/');
-   };
-   select.onchange=check;check();
-   if(!files.length)status.textContent='No hay medios privados. Súbelos desde Archivos para vincularlos aquí.';
- }).catch(e=>{status.textContent='Error consultando medios: '+String(e)});
+   if(selectedId)select.value=selectedId;
+   const option=select.selectedOptions[0];
+   image.disabled=!option?.dataset.type?.startsWith('image/');
+   video.disabled=!option?.dataset.type?.startsWith('video/');
+   if(!files.length)status.textContent='No hay medios privados todavía.';
+ }
+ select.onchange=()=>{
+   const selected=select.selectedOptions[0];
+   image.disabled=!selected?.dataset.type?.startsWith('image/');
+   video.disabled=!selected?.dataset.type?.startsWith('video/');
+ };
+ upload.onclick=async()=>{
+   const chosen=file.files?.[0];
+   if(!chosen){progress.textContent='Selecciona una foto o video.';return;}
+   if(!chosen.size||chosen.size>4*1024*1024){
+     progress.textContent='Archivo demasiado grande o vacío. El máximo técnico por subida es 4 MB; conserva el original en Drive.';
+     return;
+   }
+   upload.disabled=true;progress.textContent='Guardando archivo privado: '+chosen.name+'…';
+   try{
+     const base64=await getBase64(chosen);
+     const result=await api.post('/api/media',{name:chosen.name,type:chosen.type,size:chosen.size,base64});
+     const id=String(result.data.id||'');
+     if(!id)throw new Error('La subida no devolvió un identificador');
+     await refreshMedia(id);
+     const field=chosen.type.startsWith('video/')?'VideoId':'MediaId';
+     const form=document.getElementById('edit-form') as HTMLFormElement|null;
+     const target=form?.elements.namedItem(field) as HTMLInputElement|null;
+     if(target){
+       target.value=id;
+       progress.textContent='Subido correctamente y seleccionado para '+field+'. Pulsa Guardar en el proyecto. No se ha publicado.';
+       form.scrollIntoView({behavior:'smooth'});
+     }else progress.textContent='Archivo guardado privado. Para vincularlo, abre Editar en un proyecto y pulsa Usar como foto o video.';
+     file.value='';
+   }catch(error){progress.textContent='No se pudo subir: '+String(error)}
+   finally{upload.disabled=false}
+ };
+ uploadBox.append(file,upload,progress);
+ section.append(help,uploadBox,gallery,picker,status);root.append(section);
+ void refreshMedia().catch(e=>{status.textContent='Error consultando medios: '+String(e)});
 }

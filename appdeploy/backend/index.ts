@@ -40,7 +40,6 @@ async function listAll(owner: string): Promise<Array<Item & { id: string }>> {
       if (item.owner === owner)
         results.push({ ...item, id: item.__appdeploy_ddb_id });
     nextToken = page.nextToken;
-    if (results.length >= 5000) break;
   } while (nextToken);
   return results;
 }

@@ -87,5 +87,72 @@
       "Save the project and open private preview"
     ],
     "expected": "The media is privately saved, the MediaId or VideoId field is assigned, and publication still requires explicit approval."
+  },
+  {
+    "name": "External large video link in private portfolio",
+    "sanity": true,
+    "viewport": "mobile",
+    "covers": [
+      "mobile video link input",
+      "video whitelist",
+      "private draft"
+    ],
+    "description": "Large videos use approved external hosting rather than exceeding the 4 MB private upload limit.",
+    "steps": [
+      "Sign in to Tech UGC Studio from iPhone",
+      "Open Portfolio and create a draft project",
+      "Enter a valid Google Drive, YouTube or Vimeo sharing URL in Video externo",
+      "Save without marking it approved",
+      "Open the public portfolio preview"
+    ],
+    "expected": "The external video is saved in private draft; unapproved projects do not appear in public preview."
+  },
+  {
+    "name": "Approved large video publication",
+    "viewport": "desktop",
+    "covers": [
+      "public video player",
+      "explicit approval",
+      "published snapshot"
+    ],
+    "description": "Only approved video URLs from whitelisted services are published.",
+    "steps": [
+      "Create a sample with a YouTube or Vimeo URL in Video externo",
+      "Mark the sample Aprobado Sí and save",
+      "Use Publicar versión aprobada and confirm",
+      "Open the shared public portfolio"
+    ],
+    "expected": "An approved sample has an embedded external video and a link to watch on its hosting service."
+  },
+  {
+    "name": "Bad video URL blocked",
+    "viewport": "desktop",
+    "covers": [
+      "server URL validation",
+      "private public boundary"
+    ],
+    "description": "Publishing cannot embed arbitrary websites into the public portfolio.",
+    "steps": [
+      "Create a project with a non-video HTTPS link in Video externo",
+      "Approve the sample and save",
+      "Attempt Publicar versión aprobada"
+    ],
+    "expected": "The server declines publication and the previous published version is unchanged."
+  },
+  {
+    "name": "Existing record and navigation stability",
+    "viewport": "mobile",
+    "covers": [
+      "responsive sidebar",
+      "saved record persistence",
+      "CRUD"
+    ],
+    "description": "New portfolio fields do not break other Studio modules.",
+    "steps": [
+      "Sign in and open the mobile sidebar",
+      "Navigate to Ideas and save a new idea",
+      "Refresh and reopen Ideas"
+    ],
+    "expected": "The sidebar remains available and the saved idea reloads."
   }
 ]

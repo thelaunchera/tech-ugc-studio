@@ -69,5 +69,23 @@
       "Preview the next public release"
     ],
     "expected": "Modified sample approval is revoked and private-only fields do not appear on the public portfolio."
+  },
+  {
+    "name": "Portfolio direct upload mobile",
+    "viewport": "mobile",
+    "covers": [
+      "private upload from iPhone",
+      "select media in portfolio form",
+      "no automatic publication"
+    ],
+    "description": "Photo or small video uploaded directly in the portfolio editor is stored privately and can be linked to a project.",
+    "steps": [
+      "Sign in and open Portfolio",
+      "Edit a project",
+      "Choose a supported photo under 4 MB using Añadir foto o video desde iPhone",
+      "Tap Subir y seleccionar",
+      "Save the project and open private preview"
+    ],
+    "expected": "The media is privately saved, the MediaId or VideoId field is assigned, and publication still requires explicit approval."
   }
 ]

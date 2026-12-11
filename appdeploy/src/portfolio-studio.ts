@@ -13,6 +13,29 @@ const esc=(value:unknown)=>String(value??'').replace(/[&<>"']/g,character=>
  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]||character));
 const url=(value:string)=>{try{const u=new URL(value);
  return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash?u.href:''}catch{return ''}};
+const mediaUrl=(v:string)=>/^data:(?:image\/(?:png|jpeg|webp|heic|heif)|video\/(?:mp4|quicktime));base64,[A-Za-z0-9+/=]+$/.test(v)?v:url(v);
+async function hydrate(works:Work[],slug?:string):Promise<Work[]>{
+ const resolved:Work[]=[];
+ for(const work of works){
+  const copy={...work};
+  for(const [field,mediaIdField] of [['Imagen','MediaId'],['Video','VideoId']]){
+   const id=copy[mediaIdField];
+   if(!id)continue;
+   try{
+    if(slug){
+      const response=await api.get('/api/public-media/'+encodeURIComponent(slug)+'/'+encodeURIComponent(id));
+      const data=response.data as {contentType:string;base64:string};
+      copy[field]='data:'+data.contentType+';base64,'+data.base64;
+    }else{
+      const response=await api.get('/api/media/'+encodeURIComponent(id));
+      copy[field]=response.data.url;
+    }
+   }catch{copy[field]='';}
+  }
+  resolved.push(copy);
+ }
+ return resolved.sort((a,b)=>(Number(a.Orden)||0)-(Number(b.Orden)||0));
+}
 const publicHTML=(p:Profile,works:Work[],draft=false):string=>{
  const safeWork=works.filter(r=>draft||r.Aprobado==='Sí');
  const social=(['instagram','tiktok','youtube','linkedin'] as const)
@@ -23,8 +46,8 @@ const publicHTML=(p:Profile,works:Work[],draft=false):string=>{
  (p.showAbout?'<section><h2>About</h2><p>'+esc(p.about)+'</p></section>':'')+
  (p.showServices?'<section><h2>Services</h2><p>'+esc(p.services)+'</p></section>':'')+
  (p.showWork?'<section><h2>Selected work</h2><div class="grid">'+safeWork.map(r=>'<article>'+
- (url(r.Imagen||'')?'<img alt="'+esc(r.Título)+'" src="'+esc(url(r.Imagen))+'">':'')+
- (url(r.Video||'')?'<video playsinline controls preload="metadata" src="'+esc(url(r.Video))+'"></video>':'')+
+ (mediaUrl(r.Imagen||'')?'<img alt="'+esc(r.Título)+'" src="'+esc(mediaUrl(r.Imagen))+'">':'')+
+ (mediaUrl(r.Video||'')?'<video playsinline controls preload="metadata" src="'+esc(mediaUrl(r.Video))+'"></video>':'')+
  '<h3>'+esc(r.Título)+'</h3><p>'+esc(r.Descripción||'')+'</p></article>').join('')+'</div></section>':'')+
  (p.showMediaKit?'<section><h2>Media Kit</h2><h3>Formats</h3><p>'+esc(p.formats)+'</p>'+
  (p.showRates?'<h3>Rates</h3><p>'+esc(p.rates)+'</p>':'')+
@@ -81,8 +104,8 @@ export async function renderPortfolioStudio(root:HTMLElement,works:Work[]):Promi
   const publicPreview=el('button','Vista previa pública');publicPreview.type='button';
   const frame=el('iframe') as HTMLIFrameElement;frame.title='Vista previa del portfolio';frame.setAttribute('sandbox','');
   frame.className='portfolio-frame';frame.hidden=true;
-  preview.onclick=()=>{frame.srcdoc=publicHTML(profile,works,true);frame.hidden=false};
-  publicPreview.onclick=()=>{frame.srcdoc=publicHTML(profile,works,false);frame.hidden=false};
+  preview.onclick=async()=>{notice.textContent='Preparando archivos privados…';frame.srcdoc=publicHTML(profile,await hydrate(works),true);frame.hidden=false;notice.textContent='Vista previa privada.'};
+  publicPreview.onclick=async()=>{notice.textContent='Preparando vista pública…';frame.srcdoc=publicHTML(profile,await hydrate(works),false);frame.hidden=false;notice.textContent='Vista previa de muestras aprobadas.'};
   const approved=works.filter(r=>r.Aprobado==='Sí').length;
   const count=el('p','Muestras aprobadas: '+approved+' de '+works.length+'. Para aprobar una muestra, edítala abajo y escribe Sí en Aprobado.');
   const publish=el('button','Publicar versión aprobada');publish.type='button';
@@ -107,7 +130,7 @@ export async function renderPublicPortfolio(root:HTMLElement,slug:string):Promis
   const data=response.data as {data:Profile;works:Work[]};
   const frame=el('iframe') as HTMLIFrameElement;
   frame.title='Public portfolio';frame.className='public-portfolio-frame';frame.setAttribute('sandbox','allow-popups allow-popups-to-escape-sandbox');
-  frame.srcdoc=publicHTML(data.data,data.works,false);root.replaceChildren(frame);
+  frame.srcdoc=publicHTML(data.data,await hydrate(data.works,slug),false);root.replaceChildren(frame);
   if(data.data.showInquiry){
     const section=el('section');section.className='inquiry-public';
     section.append(el('h2','Start a collaboration'),el('p','Share a few details about your brand and project.'));

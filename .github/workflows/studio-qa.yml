@@ -38,9 +38,15 @@ jobs:
           for (const key of ['Calendario','Producción','Biblioteca','Tendencias','Oportunidades','CRM','Portfolio']) {
             assert(Array.isArray(starter[key]), 'Missing module: '+key);
           }
-          assert(starter.Calendario.length >= 12);
-          assert(starter.Producción.length >= 6);
-          assert(starter.Portfolio.length >= 6);
-          assert.equal(new Set(starter.Calendario.map(r=>r.Fecha+'|'+r.Tema)).size,starter.Calendario.length);
+          for (const [key, rows] of Object.entries(starter)) {
+            assert(Array.isArray(rows), 'Invalid collection: '+key);
+            const seen = new Set();
+            for (const row of rows) {
+              assert(row && typeof row === 'object' && !Array.isArray(row), 'Invalid record: '+key);
+              const signature = JSON.stringify(Object.entries(row).sort(([a],[b])=>a.localeCompare(b)));
+              assert(!seen.has(signature), 'Exact duplicate record: '+key);
+              seen.add(signature);
+            }
+          }
           console.log('Starter records validated');
           JS

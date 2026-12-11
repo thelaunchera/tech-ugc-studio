@@ -555,6 +555,9 @@ async function boot(): Promise<void> {
       app.replaceChildren(signin);
       return;
     }
+    if(active!=='Dashboard'){
+      try{await load()}catch(loadError){records=[];flash('No se pudo recuperar el módulo: '+String(loadError),true)}
+    }
     render();
   } catch (e) {
     app.replaceChildren(

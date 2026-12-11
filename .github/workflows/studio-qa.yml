@@ -1,0 +1,46 @@
+name: Studio QA
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate HTML and JavaScript
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path('index.html').read_text()
+          assert html.count('</html>') == 1, 'Duplicate HTML document'
+          assert html.count('</script>') == 1, 'Unexpected script count'
+          script = re.search(r'<script type="module">(.*?)</script>', html, re.S)
+          assert script, 'Missing module script'
+          Path('/tmp/studio-check.mjs').write_text(script.group(1))
+          Path('/tmp/starter-check.mjs').write_text(Path('starter-data.js').read_text())
+          PY
+          node --check /tmp/studio-check.mjs
+          node --check /tmp/starter-check.mjs
+      - name: Validate starter records
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import starter from 'file:///tmp/starter-check.mjs';
+          for (const key of ['Calendario','Producción','Biblioteca','Tendencias','Oportunidades','CRM','Portfolio']) {
+            assert(Array.isArray(starter[key]), 'Missing module: '+key);
+          }
+          assert(starter.Calendario.length >= 12);
+          assert(starter.Producción.length >= 6);
+          assert(starter.Portfolio.length >= 6);
+          assert.equal(new Set(starter.Calendario.map(r=>r.Fecha+'|'+r.Tema)).size,starter.Calendario.length);
+          console.log('Starter records validated');
+          JS

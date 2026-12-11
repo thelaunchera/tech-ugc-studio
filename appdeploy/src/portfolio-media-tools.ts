@@ -14,10 +14,27 @@ export function renderPortfolioMedia(root:HTMLElement,records:Row[],onRefresh:()
  const status=el('p');status.setAttribute('role','status');
  const gallery=el('div');gallery.className='media-gallery';
  const ordered=[...records].sort((a,b)=>(Number(a.Orden)||0)-(Number(b.Orden)||0));
+ const approvedCount=ordered.filter(r=>r.Aprobado==='Sí').length;
+ section.append(el('p','Muestras: '+ordered.length+' · Aprobadas: '+approvedCount+' · Pendientes: '+(ordered.length-approvedCount)));
  for(let i=0;i<ordered.length;i++){
-   const record=ordered[i],tile=el('article');tile.className='media-tile';
-   tile.append(el('h3',record.Título||'Untitled'),el('p',record.Descripción||''),
-     el('p','Aprobado: '+(record.Aprobado||'No')),el('p','Posición: '+(record.Orden||String(i+1))));
+   const record=ordered[i],tile=el('article');tile.className='media-tile portfolio-project-tile';
+   const visual=el('div');visual.className='portfolio-cover-preview';
+   const fallback=el('span',record['Video externo']||record.VideoId||record.Video?'🎬 Video pendiente de vista previa':'Añade una foto o video');
+   visual.append(fallback);
+   const showImage=(source:string)=>{
+     const img=el('img') as HTMLImageElement;img.loading='lazy';img.alt='Vista previa de '+(record.Título||'proyecto');
+     img.onload=()=>visual.replaceChildren(img);
+     img.onerror=()=>{img.remove();fallback.textContent='No se pudo cargar la imagen privada'};
+     img.src=source;
+   };
+   if(record.MediaId){
+     void api.get('/api/media/'+encodeURIComponent(record.MediaId)).then(res=>{
+       const media=res.data?.url;
+       if(typeof media==='string'&&media.startsWith('https://')&&tile.isConnected)showImage(media);
+     }).catch(()=>{fallback.textContent='Vista previa privada no disponible'});
+   }else if(record.Imagen&&/^https:\/\//.test(record.Imagen))showImage(record.Imagen);
+   tile.append(visual,el('h3',record.Título||'Sin título'),el('p',record.Descripción||''),
+     el('p',record.Aprobado==='Sí'?'✓ Muestra aprobada':'○ Borrador privado'),el('p','Posición: '+(record.Orden||String(i+1))));
    const forward=el('button','↓ Bajar'),back=el('button','↑ Subir');
    back.disabled=i===0;forward.disabled=i===ordered.length-1;
    const exchange=async(direction:number)=>{

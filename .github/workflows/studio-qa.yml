@@ -30,6 +30,18 @@ jobs:
           PY
           node --check /tmp/studio-check.mjs
           node --check /tmp/starter-check.mjs
+          for file in ./*.js; do node --check "$file"; done
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          manifest=json.loads(Path('manifest.webmanifest').read_text())
+          for icon in manifest['icons']:
+              p=Path(icon['src'])
+              b=p.read_bytes()
+              assert b[:8]==bytes.fromhex('89504e470d0a1a0a'), str(p)
+              w,h=struct.unpack('>II',b[16:24])
+              assert icon['sizes']==f'{w}x{h}', str(p)
+          PY
       - name: Validate starter records
         run: |
           node --input-type=module <<'JS'

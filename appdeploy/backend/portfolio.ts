@@ -34,6 +34,23 @@ const acceptProfile=(value:unknown): Profile|null=>{
   }
   return normalized as Profile;
 };
+const validExternalVideo=(value:string):boolean=>{
+ try{
+   const url=new URL(value.trim());
+   if(url.protocol!=='https:'||url.username||url.password||url.hash)return false;
+   const host=url.hostname.toLowerCase(),path=url.pathname;
+   if(host==='youtu.be'||host==='www.youtu.be')return /^\/[A-Za-z0-9_-]{11}\/?$/.test(path);
+   if(['youtube.com','www.youtube.com','m.youtube.com'].includes(host)){
+     const id=path==='/watch'?url.searchParams.get('v'):path.match(/^\/(?:shorts|embed)\/([A-Za-z0-9_-]{11})\/?$/)?.[1];
+     return !!id&&/^[A-Za-z0-9_-]{11}$/.test(id);
+   }
+   if(['vimeo.com','www.vimeo.com','player.vimeo.com'].includes(host))
+     return /^\/(?:video\/)?[0-9]{6,12}\/?$/.test(path);
+   if(host==='drive.google.com')
+     return /^\/file\/d\/[A-Za-z0-9_-]{10,}\/(?:view|preview)?\/?$/.test(path);
+ }catch{}
+ return false;
+};
 const safeUrl=(value:string)=>{try{const url=new URL(value);
   return url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash
     ?url.href:'';}catch{return ''}};
@@ -98,6 +115,7 @@ export const portfolioRoutes:RouterRoutes={
          if(!row.values.Título?.trim())return error('Approved work needs title',400);
          if(row.values.Imagen&&!safeUrl(row.values.Imagen))return error('Approved photo URL must be public HTTPS',400);
          if(row.values.Video&&!safeUrl(row.values.Video))return error('Approved video URL must be public HTTPS',400);
+         if(row.values['Video externo']&&!validExternalVideo(row.values['Video externo']))return error('Approved external video must be a supported YouTube, Vimeo or Google Drive sharing link',400);
          const mediaId=row.values.MediaId||'',videoId=row.values.VideoId||'';
          for(const [mediaKey,mimePrefix] of [[mediaId,'image/'],[videoId,'video/']]){
            if(!mediaKey)continue;
@@ -106,7 +124,7 @@ export const portfolioRoutes:RouterRoutes={
            if(!media||media.owner!==owner||!media.type.startsWith(mimePrefix))return error('An approved item references missing private media',400);
          }
          works.push({Título:row.values.Título,Descripción:row.values.Descripción||'',
-           Imagen:row.values.Imagen||'',Video:row.values.Video||'',Tipo:row.values.Tipo||'',
+           Imagen:row.values.Imagen||'',Video:row.values.Video||'','Video externo':row.values['Video externo']||'',Tipo:row.values.Tipo||'',
            MediaId:mediaId,VideoId:videoId,Orden:row.values.Orden||''});
        }
        nextToken=page.nextToken;

@@ -7,6 +7,8 @@ type Profile = {
   cta: string; formats: string; rates: string; terms: string; stats: string; statsPeriod: string;
   showAbout: boolean; showServices: boolean; showWork: boolean; showContact: boolean;
   showSocial: boolean; showInquiry: boolean; showMediaKit: boolean; showRates: boolean; showStats: boolean;
+  eyebrow:string;aboutHeading:string;servicesHeading:string;workHeading:string;mediaKitHeading:string;formatsHeading:string;ratesHeading:string;statsHeading:string;termsHeading:string;socialHeading:string;inquiryHeading:string;inquiryIntro:string;
+  titleFont:string;bodyFont:string;headingSize:string;bodySize:string; backgroundColor:string;textColor:string;accentColor:string;cardColor:string;
 };
 type Config = { owner: string; data: Profile; revision: number; slug?: string };
 type PublicEntry = { owner: string; data: Profile; works: Array<Record<string,string>>; version: number; updatedAt: number };
@@ -21,6 +23,8 @@ const defaults: Profile = {
   stats: '', statsPeriod: '',
   showAbout: true, showServices: true, showWork: true, showContact: true,
   showSocial: true, showInquiry: true, showMediaKit: false, showRates: false, showStats: false,
+  eyebrow:"CREATIVE TECHNOLOGY · UGC",aboutHeading:"About",servicesHeading:"Services",workHeading:"Selected work",mediaKitHeading:"Media Kit",formatsHeading:"Formats",ratesHeading:"Rates",statsHeading:"Audience & performance",termsHeading:"Terms",socialHeading:"Find me online",inquiryHeading:"Collaboration inquiries",inquiryIntro:"Share your project using the inquiry form below.",
+  titleFont:'Georgia',bodyFont:'System',headingSize:'56',bodySize:'16',backgroundColor:'#FAF8F3',textColor:'#191919',accentColor:'#315887',cardColor:'#FFFFFF',
 };
 const table = (userId: string) => 'ugc_portfolio_' + userId.replace(/[^a-zA-Z0-9]/g, '');
 const clean = (value: unknown): value is Record<string,unknown> => !!value&&typeof value==='object'&&!Array.isArray(value);
@@ -32,6 +36,12 @@ const acceptProfile=(value:unknown): Profile|null=>{
     if(typeof input!==typeof fallback)return null;
     normalized[field]=input as string|boolean;
   }
+  const allowedFonts=['System','Georgia','Arial','Trebuchet','Verdana','Serif'];
+  if(!allowedFonts.includes(String(normalized.titleFont))||!allowedFonts.includes(String(normalized.bodyFont)))return null;
+  if(!/^(?:2[4-9]|[3-7][0-9]|80)$/.test(String(normalized.headingSize)))return null;
+  if(!/^(?:1[4-9]|2[0-2])$/.test(String(normalized.bodySize)))return null;
+  for(const key of ["eyebrow","aboutHeading","servicesHeading","workHeading","mediaKitHeading","formatsHeading","ratesHeading","statsHeading","termsHeading","socialHeading","inquiryHeading","inquiryIntro"])if(String(normalized[key]).length>300)return null;
+  for(const k of ['backgroundColor','textColor','accentColor','cardColor'])if(!/^#[0-9a-fA-F]{6}$/.test(String(normalized[k])))return null;
   return normalized as Profile;
 };
 const validExternalVideo=(value:string):boolean=>{

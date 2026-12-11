@@ -334,5 +334,67 @@
       "Check the API response and reload Portfolio"
     ],
     "expected": "The API rejects approval of incomplete samples with a validation error; the record remains a private draft."
+  },
+  {
+    "name": "iPhone dark theme and sidebar visual contrast",
+    "viewport": "mobile",
+    "covers": [
+      "dark mode",
+      "sidebar selected button",
+      "legible labels",
+      "form contrast"
+    ],
+    "description": "Dark mode text and controls remain readable across several sections and active sidebar navigation.",
+    "steps": [
+      "Sign in on mobile",
+      "Open Ajustes and select Oscuro",
+      "Open sidebar and compare selected versus inactive module buttons",
+      "Visit Prompts, Portfolio, Integraciones and CRM",
+      "Open an editing form and check label and value contrast",
+      "Switch back to Claro"
+    ],
+    "expected": "No white-on-white or dark-on-dark text, sidebar controls have consistent spacing and legible active states. Both modes render correctly."
+  },
+  {
+    "name": "Editable portfolio typography and colors",
+    "viewport": "mobile",
+    "covers": [
+      "fonts",
+      "colors",
+      "title sizes",
+      "private preview",
+      "public publish approval"
+    ],
+    "description": "The owner customizes type and colors in the portfolio without publishing a draft automatically.",
+    "steps": [
+      "Sign in and open Portfolio",
+      "Change title font, background and text color, accent color and size",
+      "Change section headings such as About and Selected work",
+      "Tap Vista previa del borrador and inspect design",
+      "Save draft privately",
+      "Open previous public portfolio to verify it did not change",
+      "Publish explicitly and verify new colors and copy in public view"
+    ],
+    "expected": "Design and copy updates persist in the private draft, and only show in the public portfolio after owner-confirmed publication."
+  },
+  {
+    "name": "Integration shortcuts and account-backed custom links",
+    "viewport": "mobile",
+    "covers": [
+      "integration links",
+      "custom user URLs",
+      "cross-device persistence",
+      "no false API connected claims"
+    ],
+    "description": "Integration Center opens recognized service URLs and saves user-supplied HTTPS links to owner-scoped records.",
+    "steps": [
+      "Sign in and open Integraciones",
+      "Open Tech UGC Google Drive folder via Abrir herramienta",
+      "Save a valid HTTPS custom link for a tool",
+      "Refresh and verify the custom link remains",
+      "Use Usar acceso predeterminado",
+      "Try saving an HTTP or token-query URL"
+    ],
+    "expected": "Official and custom links work as shortcuts, custom links persist per account, invalid links are refused, and no shortcut is described as an authorized API connection."
   }
 ]

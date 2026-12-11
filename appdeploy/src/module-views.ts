@@ -1,4 +1,5 @@
 import { api } from '@appdeploy/client';
+import { renderPromptLibrary } from './prompt-library-ui';
 type Row=Record<string,string>;
 const el=(tag:string,value='')=>{const n=document.createElement(tag);n.textContent=value;return n};
 const norm=(value:string)=>value.trim().toLocaleLowerCase();
@@ -171,7 +172,7 @@ export function renderModuleOverview(root:HTMLElement,module:string,records:Row[
  else if(['Producción','Campañas','Entregas'].includes(module))board(root,module,records,edit,onRefresh);
  else if(module==='Analytics')analytics(root,records);
  else if(module==='Ingresos')income(root,records);
- else if(module==='Prompts')prompts(root,records);
+ else if(module==='Prompts')renderPromptLibrary(root,records,edit,onRefresh);
  else if(module==='Inquiries'){
   const pending=records.filter(r=>['','Nueva','New','Pendiente'].includes(r.Estado||'')).length;
   note(root,'Inquiries · bandeja privada',records.length+' solicitudes · '+pending+' pendientes. El formulario del portfolio publicado recibe solicitudes reales después de su aprobación.');

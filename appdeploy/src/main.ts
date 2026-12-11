@@ -57,6 +57,7 @@ const definitions: Record<string, string[]> = {
     'Fuente',
     'Versión',
     'Imagen de muestra',
+    'MuestraId',
     'Origen de imagen',
     'Notas',
     'Estado',
@@ -544,7 +545,7 @@ function render(): void {
     renderRealQA(main);
   }
   else if(active==='Integraciones'){
-    renderIntegrations(main);
+    void renderIntegrations(main);
   }
   else if(active==='Ajustes'){
     renderPreferences(main,Object.keys(definitions));
@@ -589,6 +590,10 @@ async function boot(): Promise<void> {
       const seeded=await api.post('/api/starter/initialize',{});
       if(seeded.data.status==='partial')flash('Se importó parte del contenido editorial. Se reconciliará al volver a entrar.',true);
     } catch(seedError){flash('No se pudo sincronizar la biblioteca inicial: '+String(seedError),true)}
+    try{
+      const promptSeed=await api.post('/api/prompts/initialize',{});
+      if(promptSeed.data.status==='partial')flash('Algunas plantillas de prompts aún se están preparando; vuelve a entrar para reconciliar.',true);
+    }catch(promptError){flash('No se pudo preparar la biblioteca de prompts: '+String(promptError),true)}
     if(active!=='Dashboard'&&active!=='Verificación'&&active!=='Ajustes'&&active!=='Integraciones'&&active!=='Media Kit'){
       try{await load()}catch(loadError){records=[];flash('No se pudo recuperar el módulo: '+String(loadError),true)}
     }

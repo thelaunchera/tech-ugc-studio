@@ -9,6 +9,8 @@ type Profile={
  formats:string;rates:string;terms:string;stats:string;statsPeriod:string;
  showAbout:boolean;showServices:boolean;showWork:boolean;showContact:boolean;
  showSocial:boolean;showInquiry:boolean;showMediaKit:boolean;showRates:boolean;showStats:boolean;
+ eyebrow:string;aboutHeading:string;servicesHeading:string;workHeading:string;mediaKitHeading:string;formatsHeading:string;ratesHeading:string;statsHeading:string;termsHeading:string;socialHeading:string;inquiryHeading:string;inquiryIntro:string;
+ titleFont:string;bodyFont:string;headingSize:string;bodySize:string;backgroundColor:string;textColor:string;accentColor:string;cardColor:string;
 };
 const el=(tag:string,value='')=>{const n=document.createElement(tag);n.textContent=value;return n;};
 const esc=(value:unknown)=>String(value??'').replace(/[&<>"']/g,character=>
@@ -38,31 +40,52 @@ async function hydrate(works:Work[],slug?:string):Promise<Work[]>{
  }
  return resolved.sort((a,b)=>(Number(a.Orden)||0)-(Number(b.Orden)||0));
 }
+const safeColor=(input:string,fallback:string)=>/^#[0-9a-fA-F]{6}$/.test(input||'')?input:fallback;
+const fontFamily=(value:string)=>{
+ const options:Record<string,string>={System:'system-ui,-apple-system,sans-serif',Georgia:'Georgia,serif',
+ Arial:'Arial,sans-serif',Trebuchet:'"Trebuchet MS",sans-serif',
+ Verdana:'Verdana,sans-serif',Serif:'"Times New Roman",serif'};
+ return options[value]||options.System;
+};
+const appearanceCSS=(profile:Profile)=>{
+ const heading=Math.max(24,Math.min(80,Number(profile.headingSize)||56));
+ const body=Math.max(14,Math.min(22,Number(profile.bodySize)||16));
+ return 'body{background:'+safeColor(profile.backgroundColor,'#FAF8F3')+'!important;color:'+
+ safeColor(profile.textColor,'#191919')+'!important;font-family:'+fontFamily(profile.bodyFont)+
+ '!important;font-size:'+body+'px!important}h1{font-family:'+fontFamily(profile.titleFont)+
+ '!important;font-size:clamp(30px,7vw,'+heading+'px)!important}h2,h3{font-family:'+
+ fontFamily(profile.titleFont)+'!important}article{background:'+
+ safeColor(profile.cardColor,'#FFFFFF')+'!important}a{color:'+
+ safeColor(profile.accentColor,'#315887')+'!important}a:focus-visible,button:focus-visible{outline:3px solid '+
+ safeColor(profile.accentColor,'#315887')+'!important;outline-offset:3px}';
+};
+
 const publicHTML=(p:Profile,works:Work[],draft=false):string=>{
  const safeWork=works.filter(r=>draft||r.Aprobado==='Sí');
  const social=(['instagram','tiktok','youtube','linkedin'] as const)
   .filter(k=>url(p[k])).map(k=>'<a href="'+esc(url(p[k]))+'" rel="noopener noreferrer">'+k+'</a>').join(' ');
  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(p.name)+' | Tech UGC</title>'+
- '<style>body{margin:0;background:#faf8f3;color:#191919;font:16px system-ui}main{max-width:960px;margin:auto;padding:35px 20px}h1{font:clamp(38px,7vw,72px) Georgia;line-height:1.05}section{padding:25px 0;border-top:1px solid #ddd}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}article{background:white;padding:17px;border-radius:14px}.video-external iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:9px}img,video{width:100%;max-height:420px;object-fit:contain}p{white-space:pre-wrap}a{color:#315887;display:inline-block;padding:12px}header small{letter-spacing:.2em}</style><main>'+
- '<header><small>CREATIVE TECHNOLOGY · UGC</small><h1>'+esc(p.headline)+'</h1><h2>'+esc(p.name)+'</h2></header>'+
- (p.showAbout?'<section><h2>About</h2><p>'+esc(p.about)+'</p></section>':'')+
- (p.showServices?'<section><h2>Services</h2><p>'+esc(p.services)+'</p></section>':'')+
- (p.showWork?'<section><h2>Selected work</h2><div class="grid">'+safeWork.map(r=>'<article>'+
+ '<style>body{margin:0;background:#faf8f3;color:#191919;font:16px system-ui}main{max-width:960px;margin:auto;padding:35px 20px}h1{font:clamp(38px,7vw,72px) Georgia;line-height:1.05}section{padding:25px 0;border-top:1px solid #ddd}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}article{background:white;padding:17px;border-radius:14px}.video-external iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:9px}img,video{width:100%;max-height:420px;object-fit:contain}p{white-space:pre-wrap}a{color:#315887;display:inline-block;padding:12px}header small{letter-spacing:.2em}</style><style>'+appearanceCSS(p)+'</style><main>'+
+ '<header><small>'+esc(p.eyebrow)+'</small><h1>'+esc(p.headline)+'</h1><h2>'+esc(p.name)+'</h2></header>'+
+ (p.showAbout?'<section><h2>'+esc(p.aboutHeading)+'</h2><p>'+esc(p.about)+'</p></section>':'')+
+ (p.showServices?'<section><h2>'+esc(p.servicesHeading)+'</h2><p>'+esc(p.services)+'</p></section>':'')+
+ (p.showWork?'<section><h2>'+esc(p.workHeading)+'</h2><div class="grid">'+safeWork.map(r=>'<article>'+
  (mediaUrl(r.Imagen||'')?'<img alt="'+esc(r.Título)+'" src="'+esc(mediaUrl(r.Imagen))+'">':'')+
  (mediaUrl(r.Video||'')?'<video playsinline controls preload="metadata" src="'+esc(mediaUrl(r.Video))+'"></video>':'')+
  (videoSource(r['Video externo']||'')?'<div class="video-external"><iframe loading="lazy" title="'+esc(r.Título||'Video')+'" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="'+esc(videoSource(r['Video externo'])!.embed)+'"></iframe><p><a href="'+esc(videoSource(r['Video externo'])!.watch)+'" target="_blank" rel="noopener noreferrer">Watch on '+esc(videoSource(r['Video externo'])!.provider)+'</a></p></div>':'')+
  '<h3>'+esc(r.Título)+'</h3><p>'+esc(r.Descripción||'')+'</p></article>').join('')+'</div></section>':'')+
- (p.showMediaKit?'<section><h2>Media Kit</h2><h3>Formats</h3><p>'+esc(p.formats)+'</p>'+
- (p.showRates?'<h3>Rates</h3><p>'+esc(p.rates)+'</p>':'')+
- (p.showStats&&p.statsPeriod?'<h3>Audience & performance</h3><p>'+esc(p.stats)+'</p><small>'+esc(p.statsPeriod)+'</small>':'')+
- '<h3>Terms</h3><p>'+esc(p.terms)+'</p></section>':'')+
+ (p.showMediaKit?'<section><h2>'+esc(p.mediaKitHeading)+'</h2><h3>'+esc(p.formatsHeading)+'</h3><p>'+esc(p.formats)+'</p>'+
+ (p.showRates?'<h3>'+esc(p.ratesHeading)+'</h3><p>'+esc(p.rates)+'</p>':'')+
+ (p.showStats&&p.statsPeriod?'<h3>'+esc(p.statsHeading)+'</h3><p>'+esc(p.stats)+'</p><small>'+esc(p.statsPeriod)+'</small>':'')+
+ '<h3>'+esc(p.termsHeading)+'</h3><p>'+esc(p.terms)+'</p></section>':'')+
  (p.showContact?'<section><h2>'+esc(p.cta||'Let’s work together')+'</h2><p>'+esc(p.contact)+'</p>'+
  (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)?'<a href="mailto:'+esc(p.email)+'">Email me</a>':'')+'</section>':'')+
- (p.showSocial&&social?'<section><h2>Find me online</h2>'+social+'</section>':'')+
- (p.showInquiry?'<section><h2>Collaboration inquiries</h2><p>Share your project using the inquiry form below.</p></section>':'')+
+ (p.showSocial&&social?'<section><h2>'+esc(p.socialHeading)+'</h2>'+social+'</section>':'')+
+ (p.showInquiry?'<section><h2>'+esc(p.inquiryHeading)+'</h2><p>'+esc(p.inquiryIntro)+'</p></section>':'')+
  '</main></html>';
 };
-const fields:Record<string,string>={name:'Nombre público',headline:'Titular (EN)',about:'Sobre mí (EN)',
+const fields:Record<string,string>={
+eyebrow:"Etiqueta superior (EN)",aboutHeading:"Título About (EN)",servicesHeading:"Título Servicios (EN)",workHeading:"Título Trabajos (EN)",mediaKitHeading:"Título Media Kit (EN)",formatsHeading:"Título Formatos (EN)",ratesHeading:"Título Tarifas (EN)",statsHeading:"Título Estadísticas (EN)",termsHeading:"Título Condiciones (EN)",socialHeading:"Título Redes (EN)",inquiryHeading:"Título Colaboraciones (EN)",inquiryIntro:"Texto para colaboraciones (EN)",name:'Nombre público',headline:'Titular (EN)',about:'Sobre mí (EN)',
  services:'Servicios (EN)',contact:'Información de contacto (EN)',email:'Correo comercial público',
  instagram:'Instagram HTTPS',tiktok:'TikTok HTTPS',youtube:'YouTube HTTPS',linkedin:'LinkedIn HTTPS',
  cta:'Título de contacto (EN)',formats:'Formatos (EN)',rates:'Tarifas (EN)',
@@ -95,6 +118,56 @@ export async function renderPortfolioStudio(root:HTMLElement,works:Work[]):Promi
     l.append(c,document.createTextNode(label));visibility.append(l);
   }
   form.append(visibility);
+  const design=el('fieldset');design.className='portfolio-design-settings';
+  design.append(el('legend','Apariencia de mi portfolio'));
+  const subtitle=el('p','Cambia los colores, tipografías y tamaños. Guarda el borrador y utiliza Vista previa antes de publicar.');
+  design.append(subtitle);
+  const fonts:Record<string,string>={System:'Sistema · limpio',Georgia:'Georgia · editorial',
+    Arial:'Arial · moderno',Trebuchet:'Trebuchet · creativo',Verdana:'Verdana · legible',Serif:'Serif · clásico'};
+  for(const [key,label] of [['titleFont','Letra de títulos'],['bodyFont','Letra del contenido']] as const){
+    const wrap=el('label',label);
+    const picker=el('select') as HTMLSelectElement;picker.name=key;
+    for(const [value,title] of Object.entries(fonts))picker.append(new Option(title,value));
+    picker.value=profile[key]||'System';
+    picker.onchange=()=>{profile[key]=picker.value;updateDesignPreview()};
+    wrap.append(picker);design.append(wrap);
+  }
+  for(const [key,label,min,max] of [
+    ['headingSize','Tamaño de títulos',24,80],
+    ['bodySize','Tamaño de textos',14,22]
+  ] as const){
+    const wrap=el('label',label);
+    const slider=el('input') as HTMLInputElement;slider.type='range';slider.min=String(min);slider.max=String(max);slider.step='1';
+    slider.value=profile[key]||String(min);
+    const amount=el('output',slider.value+' px');
+    slider.oninput=()=>{profile[key]=slider.value;amount.textContent=slider.value+' px';updateDesignPreview()};
+    wrap.append(slider,amount);design.append(wrap);
+  }
+  for(const [key,label] of [
+    ['backgroundColor','Fondo'],['textColor','Color de letras'],['accentColor','Enlaces y acentos'],
+    ['cardColor','Tarjetas de proyectos']
+  ] as const){
+    const wrap=el('label',label);
+    const picker=el('input') as HTMLInputElement;picker.type='color';picker.name=key;picker.value=profile[key]||'#FFFFFF';
+    const code=el('span',picker.value);code.className='color-value';
+    picker.oninput=()=>{profile[key]=picker.value;code.textContent=picker.value;updateDesignPreview()};
+    wrap.append(picker,code);design.append(wrap);
+  }
+  const reset=el('button','Restablecer colores y letras');reset.type='button';
+  reset.onclick=()=>{
+    if(!confirm('¿Restablecer únicamente el diseño del portfolio? Se conservan todos tus textos, fotos y proyectos.'))return;
+    Object.assign(profile,{titleFont:'Georgia',bodyFont:'System',headingSize:'56',bodySize:'16',
+      backgroundColor:'#FAF8F3',textColor:'#191919',accentColor:'#315887',cardColor:'#FFFFFF'});
+    for(const control of Array.from(design.querySelectorAll('input,select')) as Array<HTMLInputElement|HTMLSelectElement>){
+      const key=control.name as keyof Profile;if(key&&key in profile)control.value=String(profile[key]);
+      const out=control.parentElement?.querySelector('output, .color-value');
+      if(out)out.textContent=control.type==='range'?control.value+' px':control.value;
+    }
+    updateDesignPreview();
+  };
+  design.append(reset);
+  form.append(design);
+
   const notice=el('p');notice.setAttribute('role','status');section.append(form);
   const save=el('button','Guardar borrador privado');save.className='primary';save.type='submit';
   form.append(save);
@@ -107,6 +180,10 @@ export async function renderPortfolioStudio(root:HTMLElement,works:Work[]):Promi
   const publicPreview=el('button','Vista previa pública');publicPreview.type='button';
   const frame=el('iframe') as HTMLIFrameElement;frame.title='Vista previa del portfolio';frame.setAttribute('sandbox','allow-scripts allow-popups allow-presentation');
   frame.className='portfolio-frame';frame.hidden=true;
+  function updateDesignPreview(){
+    if(frame.hidden)return;
+    frame.srcdoc=publicHTML(profile,works,true);
+  }
   preview.onclick=async()=>{notice.textContent='Preparando archivos privados…';frame.srcdoc=publicHTML(profile,await hydrate(works),true);frame.hidden=false;notice.textContent='Vista previa privada.'};
   publicPreview.onclick=async()=>{notice.textContent='Preparando vista pública…';frame.srcdoc=publicHTML(profile,await hydrate(works),false);frame.hidden=false;notice.textContent='Vista previa de muestras aprobadas.'};
   const approved=works.filter(r=>r.Aprobado==='Sí').length;

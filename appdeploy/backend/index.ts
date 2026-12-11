@@ -6,6 +6,7 @@ import { qaRoutes } from './qa';
 import { releaseRoutes } from './portfolio-releases';
 import { starterRoutes } from './starter';
 import { notificationPrefsRoutes } from './notification-preferences';
+import { promptLibraryRoutes } from './prompt-library';
 
 type Item = {
   owner: string;
@@ -60,6 +61,7 @@ export const handler = router({
   ...releaseRoutes,
   ...starterRoutes,
   ...notificationPrefsRoutes,
+  ...promptLibraryRoutes,
   'GET /api/_healthcheck': [async () => json({ ok: true })],
   'GET /api/dashboard': [
     requireAuth(),

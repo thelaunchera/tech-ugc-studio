@@ -10,6 +10,7 @@ import { addWorkflowActions } from './workflow-actions';
 import { renderLegacyImport } from './legacy-import';
 import { renderPortfolioMedia } from './portfolio-media-tools';
 import { renderRealQA } from './qa-center';
+import { renderDashboardStats } from './dashboard-stats';
 
 const definitions: Record<string, string[]> = {
   Dashboard: [],
@@ -512,7 +513,7 @@ function render(): void {
   const main=node('main','main');
   main.id='workspace-main';
   main.append(node('h1','',active),msg);
-  if(active==='Dashboard')sectionDashboard(main);
+  if(active==='Dashboard'){sectionDashboard(main);renderDashboardStats(main,navigate);}
   else if(active==='Archivos'){
     renderMediaLibrary(main);
     showForm(main);showRecords(main);

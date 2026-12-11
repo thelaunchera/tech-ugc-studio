@@ -218,7 +218,7 @@ h2 {
 .profile-button{border-radius:50%;background:#252845;color:#fff}
 .mobile-menu{display:none;font-size:21px}
 .sidebar-overlay{display:none}
-.quick-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}
+.dashboard-stats{margin:15px 0;padding:18px;background:#fff;border:1px solid #e5e7ed;border-radius:15px}.dashboard-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.dashboard-metric{display:grid;gap:10px;text-align:left;min-height:90px;background:#f7f8fc}.dashboard-metric strong{font-size:27px}.dashboard-upcoming{display:grid;gap:8px;margin-top:20px}.dashboard-upcoming button{text-align:left}.quick-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}
 .quick-link{display:flex;flex-direction:column;align-items:flex-start;gap:13px;min-height:100px;background:#fff}
 .sidebar-compact .sidebar{width:78px;min-width:78px}
 .sidebar-compact .brand-title,.sidebar-compact .nav-label,.sidebar-compact .nav-group-title,.sidebar-compact .account-indicator,.sidebar-compact .sign-out{display:none}
@@ -258,6 +258,7 @@ h2 {
 .portfolio-frame{width:100%;height:610px;border:1px solid #dde0e7;border-radius:12px}
 .public-portfolio-frame{display:block;width:100%;height:100dvh;border:0;background:#faf8f3}
 .tool-panel a{overflow-wrap:anywhere}
+.release-manager{margin-top:20px}.release-grid{display:grid;gap:12px}.release-list{display:grid;gap:9px}.release-row{display:flex;flex-wrap:wrap;align-items:center;gap:9px;justify-content:space-between;padding:12px;border:1px solid #e4e6ee;background:#fafbfe;border-radius:10px}.release-row button{min-height:44px}
 .qa-checklist{display:grid;gap:10px}.qa-checklist label{display:flex;gap:11px;align-items:flex-start;border:1px solid #e0e4ef;padding:13px;border-radius:11px;background:#fff}.qa-checklist label input{width:19px;height:19px;flex:none}.qa-checklist label span{display:grid;gap:4px}.qa-checklist label small{color:#667085;font-weight:400}
 .portfolio-upload{display:grid;gap:10px;padding:14px;background:#f8f9fc;border:1px solid #e1e5ed;border-radius:12px;margin:12px 0}.portfolio-upload input[type=file]{width:100%;max-width:100%;padding:12px;background:white;border:1px solid #d3d7df;border-radius:10px}.portfolio-upload button{min-height:44px}.media-chooser{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.media-chooser select{max-width:100%;min-width:220px;flex:1;padding:10px;border:1px solid #ced4df;border-radius:8px}
 .media-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}

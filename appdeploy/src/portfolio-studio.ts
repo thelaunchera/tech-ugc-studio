@@ -1,5 +1,6 @@
 import { api } from '@appdeploy/client';
 import { videoSource } from './video-links';
+import { renderPortfolioReleases } from './portfolio-releases';
 
 type Work=Record<string,string>;
 type Profile={
@@ -122,6 +123,7 @@ export async function renderPortfolioStudio(root:HTMLElement,works:Work[]):Promi
     finally{publish.disabled=false}
   };
   section.append(count,preview,publicPreview,publish,notice,frame);
+  renderPortfolioReleases(section);
   if(slug){const link=el('a','Portfolio público actual');link.href=location.origin+location.pathname+'#portfolio/'+slug;link.target='_blank';link.rel='noopener';section.append(link)}
  }catch(err){loading.textContent='No se pudo abrir el editor: '+String(err)}
 }

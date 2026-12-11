@@ -154,5 +154,56 @@
       "Refresh and reopen Ideas"
     ],
     "expected": "The sidebar remains available and the saved idea reloads."
+  },
+  {
+    "name": "Private portfolio version history",
+    "viewport": "desktop",
+    "covers": [
+      "owner version history",
+      "draft separation"
+    ],
+    "description": "Only the authenticated owner can see portfolio version history and its management actions.",
+    "steps": [
+      "Sign in and publish a test portfolio with owner confirmation",
+      "Open Portfolio → Versiones publicadas y recuperación",
+      "Sign out and open the public link"
+    ],
+    "expected": "The owner sees version history while signed out viewers see only approved public content, without version-management controls."
+  },
+  {
+    "name": "Withdraw and restore public portfolio",
+    "viewport": "mobile",
+    "covers": [
+      "explicit unpublish",
+      "public 404",
+      "inquiries disabled",
+      "restore prior approved version"
+    ],
+    "description": "Removing a publication hides all public portfolio routes and restores from a prior approved snapshot after confirmation.",
+    "steps": [
+      "Sign in and publish a test portfolio version",
+      "Click Retirar portfolio público and confirm",
+      "Open the public portfolio signed out and check it is unavailable",
+      "Return as owner and choose Restaurar esta versión",
+      "Confirm restoration and open the public portfolio again"
+    ],
+    "expected": "Withdrawn public portfolio and inquiry form are unavailable; restoring a prior version re-enables its approved content without modifying private drafts."
+  },
+  {
+    "name": "Private real dashboard metrics",
+    "viewport": "mobile",
+    "covers": [
+      "authenticated summary",
+      "current workspace records",
+      "navigation"
+    ],
+    "description": "Dashboard counts are server-derived and never made public.",
+    "steps": [
+      "Sign in and create an idea and a pending task",
+      "Return to Dashboard and verify counts updated",
+      "Tap Ideas metric",
+      "Sign out and reload Dashboard URL"
+    ],
+    "expected": "Metric values reflect saved records for the owner and signed-out visitors cannot access private counts."
   }
 ]

@@ -33,7 +33,7 @@ const publicHTML=(p:Profile,works:Work[],draft=false):string=>{
  (p.showContact?'<section><h2>'+esc(p.cta||'Let’s work together')+'</h2><p>'+esc(p.contact)+'</p>'+
  (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)?'<a href="mailto:'+esc(p.email)+'">Email me</a>':'')+'</section>':'')+
  (p.showSocial&&social?'<section><h2>Find me online</h2>'+social+'</section>':'')+
- (p.showInquiry?'<section><h2>Collaboration inquiries</h2><p>Use the business email above. The online inquiry form will be enabled after its security checks.</p></section>':'')+
+ (p.showInquiry?'<section><h2>Collaboration inquiries</h2><p>Share your project using the inquiry form below.</p></section>':'')+
  '</main></html>';
 };
 const fields:Record<string,string>={name:'Nombre público',headline:'Titular (EN)',about:'Sobre mí (EN)',

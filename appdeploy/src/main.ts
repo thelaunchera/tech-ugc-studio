@@ -9,6 +9,7 @@ import { renderMediaLibrary } from './media-library';
 import { addWorkflowActions } from './workflow-actions';
 import { renderIntegrations } from './integration-center';
 import { renderPreferences, loadAppearance } from './studio-preferences';
+import { renderMediaKit } from './media-kit-editor';
 import { renderPortfolioMedia } from './portfolio-media-tools';
 import { renderRealQA } from './qa-center';
 import { renderDashboardStats } from './dashboard-stats';
@@ -138,6 +139,7 @@ const definitions: Record<string, string[]> = {
     'Notas',
   ],
   Portfolio: ['Título', 'Tipo', 'Enlace', 'Estado', 'Descripción', 'Imagen', 'Video', 'Video externo', 'Aprobado', 'Orden', 'Derechos de uso', 'MediaId', 'VideoId'],
+  'Media Kit': [],
   Ingresos: [
     'Proyecto',
     'Cliente',
@@ -176,14 +178,14 @@ const app = document.getElementById('app')!;
 const groups: Record<string, string[]> = {
   'Mi espacio': ['Dashboard', 'Calendario', 'Ideas', 'Producción', 'Biblioteca', 'Archivos', 'Prompts', 'Tendencias', 'Tareas'],
   'Colaboraciones': ['Oportunidades', 'Inquiries', 'CRM', 'Campañas', 'Entregas', 'Ingresos', 'Analytics'],
-  'Portfolio': ['Portfolio'],
+  'Portfolio': ['Portfolio', 'Media Kit'],
   'Sistema': ['Notificaciones', 'Integraciones', 'Ajustes', 'Verificación'],
 };
 const icons: Record<string, string> = {
   Dashboard:'dashboard',Calendario:'calendario',Ideas:'ideas',Producción:'produccion',
   Biblioteca:'biblioteca',Archivos:'biblioteca',Prompts:'biblioteca',Tendencias:'oportunidades',
   Tareas:'calendario',Oportunidades:'oportunidades',Inquiries:'inquiries',
-  CRM:'crm',Campañas:'campanas',Entregas:'entregas',Portfolio:'portfolio',
+  CRM:'crm',Campañas:'campanas',Entregas:'entregas',Portfolio:'portfolio','Media Kit':'media-kit',
   Ingresos:'ingresos',Analytics:'dashboard',Notificaciones:'notificaciones',
   Integraciones:'integraciones',Ajustes:'ajustes',Verificación:'ajustes',
 };
@@ -315,11 +317,17 @@ function startEdit(record?: RecordItem): void {
       | null;
     if (fieldEl) fieldEl.value = record?.[field] ?? '';
   }
+  const details=document.getElementById('record-entry-details') as HTMLDetailsElement|null;
+  if(details)details.open=true;
   form.scrollIntoView({ behavior: 'smooth' });
   (form.elements.namedItem(fields[0]) as HTMLInputElement)?.focus();
 }
 function showForm(root: HTMLElement): void {
   const fields = definitions[active];
+  const details=node('details','entry-details') as HTMLDetailsElement;
+  details.id='record-entry-details';
+  const summary=node('summary','entry-summary','＋ Nuevo registro / Editar');
+  details.append(summary);
   const form = node('form', 'entry-form') as HTMLFormElement;
   form.id = 'edit-form';
   form.append(node('h3', '', 'Crear o editar registro'));
@@ -389,7 +397,7 @@ function showForm(root: HTMLElement): void {
       save.disabled = false;
     }
   };
-  root.append(form);
+  details.append(form);root.append(details);
 }
 function closeSidebar(): void {
   sidebarOpen = false;
@@ -407,7 +415,7 @@ async function navigate(name: string, back = false): Promise<void> {
   editing = null;
   flash('');
   closeSidebar();
-  if (!['Dashboard','Verificación','Integraciones','Ajustes','Notificaciones'].includes(name)) {
+  if (!['Dashboard','Verificación','Integraciones','Ajustes','Notificaciones','Media Kit'].includes(name)) {
     try { await load(); }
     catch (e) { records = []; flash('No se pudo cargar este módulo: ' + String(e), true); }
   }
@@ -520,6 +528,9 @@ function render(): void {
     renderMediaLibrary(main);
     showForm(main);showRecords(main);
   }
+  else if(active==='Media Kit'){
+    void renderMediaKit(main);
+  }
   else if(active==='Portfolio'){
     void renderPortfolioStudio(main,records);
     showForm(main);showRecords(main);
@@ -578,7 +589,7 @@ async function boot(): Promise<void> {
       const seeded=await api.post('/api/starter/initialize',{});
       if(seeded.data.status==='partial')flash('Se importó parte del contenido editorial. Se reconciliará al volver a entrar.',true);
     } catch(seedError){flash('No se pudo sincronizar la biblioteca inicial: '+String(seedError),true)}
-    if(active!=='Dashboard'&&active!=='Verificación'&&active!=='Ajustes'&&active!=='Integraciones'){
+    if(active!=='Dashboard'&&active!=='Verificación'&&active!=='Ajustes'&&active!=='Integraciones'&&active!=='Media Kit'){
       try{await load()}catch(loadError){records=[];flash('No se pudo recuperar el módulo: '+String(loadError),true)}
     }
     render();

@@ -1,0 +1,51 @@
+import {api} from '@appdeploy/client';
+type Profile=Record<string,string|boolean>;
+const el=(tag:string,text='')=>{const n=document.createElement(tag);n.textContent=text;return n;};
+const fields:[string,string,boolean][]=[
+ ['formats','Servicios y formatos (EN)',true],['rates','Tarifas orientativas (EN)',true],
+ ['terms','Derechos de uso y condiciones (EN)',true],
+ ['stats','Métricas verificables (EN)',true],['statsPeriod','Período de las métricas',false]
+];
+export async function renderMediaKit(root:HTMLElement):Promise<void>{
+ const panel=el('section');panel.className='tool-panel';
+ panel.append(el('h2','Media Kit editable'),el('p','Configura los formatos, tarifas propuestas, derechos de uso y métricas verificables. Guardar no publica los cambios: revisa y publica una versión desde Portfolio.'));
+ const status=el('p','Cargando Media Kit…');status.setAttribute('role','status');panel.append(status);root.append(panel);
+ try{
+  const res=await api.get('/api/portfolio/config');
+  const profile=res.data.profile as Profile;let revision=Number(res.data.revision)||0;
+  status.textContent='';
+  const form=el('form') as HTMLFormElement;form.className='media-kit-editor';
+  for(const [key,label,long] of fields){
+   const wrap=el('label',label);
+   const control=el(long?'textarea':'input') as HTMLInputElement|HTMLTextAreaElement;
+   control.name=key;control.value=String(profile[key]||'');
+   control.oninput=()=>{profile[key]=control.value};
+   wrap.append(control);form.append(wrap);
+  }
+  const visible=el('fieldset');visible.append(el('legend','Visibilidad después de publicar'));
+  for(const [key,label] of [
+   ['showMediaKit','Mostrar Media Kit público'],
+   ['showRates','Mostrar tarifas'],
+   ['showStats','Mostrar estadísticas']
+  ]){
+   const wrap=el('label');
+   const check=el('input') as HTMLInputElement;check.type='checkbox';check.checked=profile[key]===true;
+   check.onchange=()=>{profile[key]=check.checked};
+   wrap.append(check,document.createTextNode(label));visible.append(wrap);
+  }
+  form.append(visible);
+  const save=el('button','Guardar Media Kit privado');save.type='submit';save.className='primary';
+  form.append(save);
+  form.onsubmit=async event=>{
+   event.preventDefault();save.disabled=true;
+   try{
+    const result=await api.put('/api/portfolio/config',{profile,revision});
+    revision=result.data.revision;status.textContent='Media Kit guardado como borrador privado. Publícalo desde Portfolio cuando lo apruebes.';
+   }catch(err){status.textContent='No se pudo guardar: '+String(err)}
+   finally{save.disabled=false}
+  };
+  panel.append(form);
+  const hint=el('p','No publiques estadísticas sin evidencia o cifras de ejemplo como si fueran resultados reales.');
+  hint.className='muted';panel.append(hint);
+ }catch(err){status.textContent='No se pudo abrir Media Kit: '+String(err)}
+}

@@ -205,5 +205,76 @@
       "Sign out and reload Dashboard URL"
     ],
     "expected": "Metric values reflect saved records for the owner and signed-out visitors cannot access private counts."
+  },
+  {
+    "name": "Automatic GitHub starter on first authenticated visit",
+    "sanity": true,
+    "viewport": "mobile",
+    "covers": [
+      "authorized initial seed",
+      "duplicate prevention",
+      "no JSON upload",
+      "visible examples"
+    ],
+    "description": "First sign-in seeds public editorials once without requesting legacy JSON, and a refresh does not duplicate examples.",
+    "steps": [
+      "Sign in with an account that has never imported the GitHub editorial examples",
+      "Open Calendario and verify example entries appear",
+      "Refresh Safari and revisit Calendario",
+      "Open Ajustes"
+    ],
+    "expected": "Editorial examples are saved and remain stable across reloads. There is no Recuperar Studio original upload prompt in Ajustes."
+  },
+  {
+    "name": "iPhone collapsible form and Media Kit",
+    "viewport": "mobile",
+    "covers": [
+      "clean module UI",
+      "editing form reveal",
+      "private Media Kit"
+    ],
+    "description": "Mobile modules use compact collapsible forms and the dedicated Media Kit saves private changes.",
+    "steps": [
+      "Sign in on mobile",
+      "Open CRM and select Nuevo registro / Editar",
+      "Fill and save a new test record",
+      "Open Media Kit",
+      "Change a proposed rate and save private draft"
+    ],
+    "expected": "The CRM editor expands, saves and collapses on re-render; Media Kit saves without publishing the public portfolio."
+  },
+  {
+    "name": "Notification settings account persistence",
+    "viewport": "mobile",
+    "covers": [
+      "notification categories",
+      "opt-out backend",
+      "private permissions"
+    ],
+    "description": "Owner can disable inquiry push and the preference persists in AppDeploy.",
+    "steps": [
+      "Sign in and open Notificaciones",
+      "Disable Nuevas solicitudes de colaboración",
+      "Refresh and verify the toggle remains off",
+      "Re-enable and save"
+    ],
+    "expected": "The toggle persists. Backend respects the inquiry push preference when new public inquiries arrive; physical push delivery remains a separate device test."
+  },
+  {
+    "name": "Calendar status workflow and analytics",
+    "viewport": "desktop",
+    "covers": [
+      "calendar month grid",
+      "status board change",
+      "analytics manually entered"
+    ],
+    "description": "Calendar uses month view, status transitions persist and metrics summarize only entered analytics records.",
+    "steps": [
+      "Open Calendario and navigate months",
+      "Open Producción, edit an item status from the board and refresh",
+      "Create an Analytics record with a known view count",
+      "Return to Analytics"
+    ],
+    "expected": "Month navigation works, production status persists, and Analytics reports the entered count without claiming external social API data."
   }
 ]

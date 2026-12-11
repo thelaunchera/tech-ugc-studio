@@ -1,7 +1,7 @@
 # Tech UGC Studio — GitHub Pages version
 
 ## Status and cost
-The root of this repository is a standalone static, local-first Studio. It can run on GitHub Pages without AppDeploy, Supabase, Convex, or paid credits. The publishing workflow is included. GitHub Pages **must be enabled** in repository Settings > Pages > Build and deployment > GitHub Actions before the URL will work.
+The root of this repository is a standalone static, local-first Studio. It can run on GitHub Pages without AppDeploy, Supabase, Convex, or paid credits. GitHub Pages **must be enabled once by the repository owner**: Settings > Pages > Build and deployment > **Deploy from a branch** > branch **main** > folder **/(root)** > Save. GitHub automatically publishes the branch contents; the previous Actions Pages deployment was disabled after GitHub rejected the API permission.
 
 Pages URL after setup: https://thelaunchera.github.io/tech-ugc-studio/
 

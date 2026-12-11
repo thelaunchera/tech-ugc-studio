@@ -173,5 +173,179 @@ export default {
       "Enlace": "https://help-creators.insense.pro/how-to-join-insense-as-a-ugc-only-creator",
       "Estado": "Directorio — campaña no verificada"
     }
+  ],
+  "Producción": [
+    {
+      "Título": "My 2027 Digital Reset",
+      "Hook": "A fresh year doesn't need a complicated system.",
+      "Guion": "I start with one weekly page, three priorities and a small space for habits. Then I add a few visual cues so I can see what matters at a glance. Keep it simple enough to use tomorrow.",
+      "Escenas": "0–3s blank iPad page; 3–10s add priorities; 10–20s add habits and stickers; 20–28s final overview.",
+      "Caption": "A simpler digital reset for 2027. What is the one thing you want to organize first?",
+      "Tipo": "Own Product Demo",
+      "Recurso": "Digital planner",
+      "Estado": "Idea"
+    },
+    {
+      "Título": "From Idea to Digital Planner",
+      "Hook": "This is what happens before a digital planner is ready.",
+      "Guion": "I begin with the job the page needs to do. Then I sketch the layout, refine the hierarchy and test the exported PDF on a tablet. A pretty page still needs to work.",
+      "Escenas": "0–3s finished page; 3–9s sample brief; 9–18s layout; 18–27s PDF test.",
+      "Caption": "Design is more than decoration. Save this workflow for your next digital project.",
+      "Tipo": "Own Product Demo",
+      "Recurso": "Planner design workflow",
+      "Estado": "Idea"
+    },
+    {
+      "Título": "How I Make Digital Stickers",
+      "Hook": "Cute stickers still need clean edges.",
+      "Guion": "I check each transparent PNG on light and dark backgrounds, zoom in around the edges and place it on a planner page. If the cut is messy, it goes back for revision.",
+      "Escenas": "0–3s sticker closeup; 3–12s edge inspection; 12–20s contrast test; 20–28s planner placement.",
+      "Caption": "The tiny details make digital stickers easier to use.",
+      "Tipo": "Own Product Demo",
+      "Recurso": "Transparent PNG stickers",
+      "Estado": "Idea"
+    },
+    {
+      "Título": "One AI Brief, Three Design Directions",
+      "Hook": "One AI brief can lead to three very different designs.",
+      "Guion": "I keep the goal fixed and vary the visual direction: minimal, editorial and playful. Then I compare the real outputs for readability and consistency before choosing what to refine.",
+      "Escenas": "0–3s brief; 3–15s three actual outputs; 15–23s comparison; 23–30s selected direction.",
+      "Caption": "AI is a starting point. Creative judgment is still the work.",
+      "Tipo": "Spec Work",
+      "Recurso": "AI design workflow",
+      "Estado": "Idea"
+    },
+    {
+      "Título": "A Beginner-Friendly Workout App",
+      "Hook": "A workout app should make the first step easier.",
+      "Guion": "For this demo, I open the app with a test account, find a beginner routine and show how to navigate to the session. The goal is to demonstrate the actual experience, not promise fitness results.",
+      "Escenas": "0–3s app opening; 3–12s routine selection; 12–22s session navigation; 22–28s recap.",
+      "Caption": "A quick look at a beginner-friendly app experience.",
+      "Tipo": "Own Product Demo",
+      "Recurso": "Workout app",
+      "Estado": "Idea"
+    },
+    {
+      "Título": "A Digital Card That Feels Personal",
+      "Hook": "A digital greeting can feel personal, too.",
+      "Guion": "I choose a design, add a sample message and preview the finished card. The final reveal is the part I want the recipient to experience.",
+      "Escenas": "0–3s card cover; 3–12s sample personalization; 12–24s real animation; 24–28s final reveal.",
+      "Caption": "A little personalization changes the whole experience.",
+      "Tipo": "Own Product Demo",
+      "Recurso": "Interactive digital card",
+      "Estado": "Idea"
+    }
+  ],
+  "Portfolio": [
+    {
+      "Título": "My 2027 Digital Reset",
+      "Tipo": "Own Product Demo",
+      "Enlace": "",
+      "Estado": "Pendiente de grabación y revisión"
+    },
+    {
+      "Título": "From Idea to Digital Planner",
+      "Tipo": "Own Product Demo",
+      "Enlace": "",
+      "Estado": "Pendiente de grabación y revisión"
+    },
+    {
+      "Título": "How I Make Digital Stickers",
+      "Tipo": "Own Product Demo",
+      "Enlace": "",
+      "Estado": "Pendiente de grabación y revisión"
+    },
+    {
+      "Título": "One AI Brief, Three Design Directions",
+      "Tipo": "Spec Work",
+      "Enlace": "",
+      "Estado": "Pendiente de grabación y revisión"
+    },
+    {
+      "Título": "A Beginner-Friendly Workout App",
+      "Tipo": "Own Product Demo",
+      "Enlace": "",
+      "Estado": "Pendiente de grabación y revisión"
+    },
+    {
+      "Título": "A Digital Card That Feels Personal",
+      "Tipo": "Own Product Demo",
+      "Enlace": "",
+      "Estado": "Pendiente de grabación y revisión"
+    }
+  ],
+  "Biblioteca": [
+    {
+      "Título": "Everyday Planner",
+      "Categoría": "Recurso creativo",
+      "Referencia": "Original privado — vincular tras autenticación",
+      "Idea": "Seleccionar fragmentos autorizados para demostración"
+    },
+    {
+      "Título": "Wellness Planner",
+      "Categoría": "Recurso creativo",
+      "Referencia": "Original privado — vincular tras autenticación",
+      "Idea": "Seleccionar fragmentos autorizados para demostración"
+    },
+    {
+      "Título": "Creative Planner",
+      "Categoría": "Recurso creativo",
+      "Referencia": "Original privado — vincular tras autenticación",
+      "Idea": "Seleccionar fragmentos autorizados para demostración"
+    },
+    {
+      "Título": "Money & Goals Planner",
+      "Categoría": "Recurso creativo",
+      "Referencia": "Original privado — vincular tras autenticación",
+      "Idea": "Seleccionar fragmentos autorizados para demostración"
+    },
+    {
+      "Título": "Wedding Planner",
+      "Categoría": "Recurso creativo",
+      "Referencia": "Original privado — vincular tras autenticación",
+      "Idea": "Seleccionar fragmentos autorizados para demostración"
+    },
+    {
+      "Título": "Stickers PNG",
+      "Categoría": "Recurso creativo",
+      "Referencia": "Original privado — vincular tras autenticación",
+      "Idea": "Seleccionar fragmentos autorizados para demostración"
+    },
+    {
+      "Título": "Tarjetas interactivas",
+      "Categoría": "Recurso creativo",
+      "Referencia": "Original privado — vincular tras autenticación",
+      "Idea": "Seleccionar fragmentos autorizados para demostración"
+    },
+    {
+      "Título": "Workout App",
+      "Categoría": "Recurso creativo",
+      "Referencia": "Original privado — vincular tras autenticación",
+      "Idea": "Seleccionar fragmentos autorizados para demostración"
+    },
+    {
+      "Título": "Better Eating App",
+      "Categoría": "Recurso creativo",
+      "Referencia": "Original privado — vincular tras autenticación",
+      "Idea": "Seleccionar fragmentos autorizados para demostración"
+    },
+    {
+      "Título": "Diseños Canva",
+      "Categoría": "Recurso creativo",
+      "Referencia": "Original privado — vincular tras autenticación",
+      "Idea": "Seleccionar fragmentos autorizados para demostración"
+    },
+    {
+      "Título": "Demos web",
+      "Categoría": "Recurso creativo",
+      "Referencia": "Original privado — vincular tras autenticación",
+      "Idea": "Seleccionar fragmentos autorizados para demostración"
+    },
+    {
+      "Título": "Procesos IA",
+      "Categoría": "Recurso creativo",
+      "Referencia": "Original privado — vincular tras autenticación",
+      "Idea": "Seleccionar fragmentos autorizados para demostración"
+    }
   ]
 };

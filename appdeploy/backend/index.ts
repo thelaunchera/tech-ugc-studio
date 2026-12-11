@@ -17,7 +17,7 @@ const validValues = (value: unknown): value is Record<string, string> =>
   typeof value === 'object' &&
   !Array.isArray(value) &&
   Object.entries(value).every(
-    ([key, entry]) => key.length > 0 && typeof entry === 'string'
+    ([key, entry]) => key.length > 0 && key !== 'id' && key !== '__proto__' && typeof entry === 'string'
   );
 const fingerprint = (values: Record<string, string>) =>
   JSON.stringify(
@@ -56,7 +56,7 @@ export const handler = router({
       return json({
         records: items
           .filter(row => row.module === query.module)
-          .map(row => ({ id: row.id, ...row.values })),
+          .map(row => ({ ...row.values, id: row.id })),
       });
     },
   ],
@@ -96,6 +96,11 @@ export const handler = router({
       });
       if (!old || old.owner !== user!.userId || old.module !== item.module)
         return error('No encontrado', 404);
+      const values = { ...item.values as Record<string, string> };
+      if(item.module === 'Portfolio' && old.values.Aprobado === 'Sí'){
+        const meaningful=['Título','Descripción','Imagen','Video','Enlace','Tipo','Derechos de uso'];
+        if(meaningful.some(key=>(old.values[key]||'')!==(values[key]||'')))values.Aprobado='No';
+      }
       const all = await listAll(user!.userId);
       if (
         all.some(
@@ -103,7 +108,7 @@ export const handler = router({
             row.id !== params.id &&
             row.module === item.module &&
             fingerprint(row.values) ===
-              fingerprint(item.values as Record<string, string>)
+              fingerprint(values)
         )
       )
         return error('Este registro ya existe', 409);
@@ -113,7 +118,7 @@ export const handler = router({
           record: {
             owner: user!.userId,
             module: item.module,
-            values: item.values,
+            values,
             updatedAt: Date.now(),
           },
         },

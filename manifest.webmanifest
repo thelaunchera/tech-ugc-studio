@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Tech UGC Studio",
+  "short_name": "UGC Studio",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF8F3",
+  "theme_color": "#191919",
+  "icons": [
+    {
+      "src": "studio-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

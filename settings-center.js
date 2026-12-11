@@ -1,3 +1,4 @@
+import {backupCenter} from "./backup-center.js";
 export function settingsCenter(root,{navigate,modules}){
 const el=(tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n};
 const read=(k,f='')=>{try{return localStorage.getItem(k)??f}catch{return f}};
@@ -9,5 +10,5 @@ const start=field('Pantalla al iniciar una sesión nueva',modules.map(m=>[m,m]),
 section.append(el('p','Idioma actual: español. Portfolio público: inglés. Traducción completa del Studio pendiente.'),el('p','Calendario: hora del Este (America/New_York).'));
 const name=el('input');name.value=read('ugc-display-name');const label=el('label','Nombre de perfil local');label.append(name);const save=el('button','Guardar perfil');save.onclick=()=>{try{localStorage.setItem('ugc-display-name',name.value.trim());alert('Perfil local guardado')}catch{alert('No se pudo guardar')}};section.append(label,save);
 const backup=el('button','Abrir copias de seguridad');backup.onclick=()=>navigate('Dashboard');section.append(backup,el('p','El respaldo JSON del Dashboard incluye registros, no archivos multimedia ni borradores separados. Conserva los originales. No hay sincronización remota.'));
-root.append(section)
+root.append(section);backupCenter(root)
 }

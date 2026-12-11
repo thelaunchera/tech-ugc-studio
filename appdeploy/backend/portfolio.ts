@@ -37,6 +37,19 @@ const acceptProfile=(value:unknown): Profile|null=>{
 const safeUrl=(value:string)=>{try{const url=new URL(value);
   return url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash
     ?url.href:'';}catch{return ''}};
+function visibleProfile(profile:Profile):Profile{
+ const p={...profile};
+ if(!p.showAbout)p.about='';
+ if(!p.showServices)p.services='';
+ if(!p.showContact){p.contact='';p.email='';p.cta='';}
+ if(!p.showSocial){p.instagram='';p.tiktok='';p.youtube='';p.linkedin='';}
+ if(!p.showMediaKit){p.formats='';p.rates='';p.terms='';p.stats='';p.statsPeriod='';}
+ else{
+  if(!p.showRates)p.rates='';
+  if(!p.showStats){p.stats='';p.statsPeriod='';}
+ }
+ return p;
+}
 async function load(owner:string){
   const [config]=await db.get<Config>(table(owner),['config'],{consistent:true});
   if(config&&config.owner!==owner)throw Error('Invalid owner');
@@ -72,7 +85,7 @@ export const portfolioRoutes:RouterRoutes={
      const owner=user!.userId;const cfg=await load(owner);
      if(!cfg||!cfg.data.name.trim()||!cfg.data.headline.trim())return error('Complete name and headline first',400);
      if(cfg.data.showStats&&cfg.data.stats.trim()&&!cfg.data.statsPeriod.trim())return error('Stats period missing',400);
-     const publicProfile={...cfg.data};
+     const publicProfile=visibleProfile(cfg.data);
      for(const field of ['instagram','tiktok','youtube','linkedin'] as const)
        if(publicProfile[field]&&!safeUrl(publicProfile[field]))return error('Invalid social URL',400);
      const works:Record<string,string>[]=[];
@@ -119,7 +132,7 @@ export const portfolioRoutes:RouterRoutes={
      const [published]=await db.get<PublicEntry>('ugc_public_portfolios',[params.slug]);
      if(!published)return error('Not found',404);
      const {owner,...safe}=published;
-     return json(safe);
+     return json({...safe,data:visibleProfile(published.data),works:published.data.showWork?published.works:[]});
    }
  ],
 };

@@ -1,0 +1,125 @@
+import { router, json, error, requireAuth, db } from '@appdeploy/sdk';
+import type { RouterRoutes } from '@appdeploy/sdk';
+
+type Profile = {
+  name: string; headline: string; about: string; services: string; contact: string;
+  email: string; instagram: string; tiktok: string; youtube: string; linkedin: string;
+  cta: string; formats: string; rates: string; terms: string; stats: string; statsPeriod: string;
+  showAbout: boolean; showServices: boolean; showWork: boolean; showContact: boolean;
+  showSocial: boolean; showInquiry: boolean; showMediaKit: boolean; showRates: boolean; showStats: boolean;
+};
+type Config = { owner: string; data: Profile; revision: number; slug?: string };
+type PublicEntry = { owner: string; data: Profile; works: Array<Record<string,string>>; version: number; updatedAt: number };
+const defaults: Profile = {
+  name: '', headline: 'Making tech feel human.',
+  about: 'Screen-led product demos, practical tutorials and creative technology storytelling.',
+  services: 'App demos\nUGC videos\nCreative workflows',
+  contact: '', email: '', instagram: '', tiktok: '', youtube: '', linkedin: '',
+  cta: 'Let’s work together', formats: 'Short-form UGC videos\nScreen-recorded app demos\nVoiceover tutorials',
+  rates: 'UGC video (15–30s): from $125\nApp demo (30–60s): from $175\n3-video package: from $350',
+  terms: 'Usage rights, exclusivity and additional revisions quoted separately.',
+  stats: '', statsPeriod: '',
+  showAbout: true, showServices: true, showWork: true, showContact: true,
+  showSocial: true, showInquiry: true, showMediaKit: false, showRates: false, showStats: false,
+};
+const table = (userId: string) => 'ugc_portfolio_' + userId.replace(/[^a-zA-Z0-9]/g, '');
+const clean = (value: unknown): value is Record<string,unknown> => !!value&&typeof value==='object'&&!Array.isArray(value);
+const acceptProfile=(value:unknown): Profile|null=>{
+  if(!clean(value))return null;
+  const normalized: Record<string,string|boolean>={};
+  for(const [field,fallback] of Object.entries(defaults)){
+    const input=value[field]===undefined?fallback:value[field];
+    if(typeof input!==typeof fallback)return null;
+    normalized[field]=input as string|boolean;
+  }
+  return normalized as Profile;
+};
+const safeUrl=(value:string)=>{try{const url=new URL(value);
+  return url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash
+    ?url.href:'';}catch{return ''}};
+async function load(owner:string){
+  const [config]=await db.get<Config>(table(owner),['config'],{consistent:true});
+  if(config&&config.owner!==owner)throw Error('Invalid owner');
+  return config;
+}
+export const portfolioRoutes:RouterRoutes={
+ 'GET /api/portfolio/config':[
+   requireAuth(),
+   async({user})=>{const config=await load(user!.userId);
+     return json({profile:config?.data||defaults,revision:config?.revision||0,slug:config?.slug||null})}
+ ],
+ 'PUT /api/portfolio/config':[
+   requireAuth(),
+   async({user,body})=>{
+     const b=body as {profile?:unknown;revision?:unknown};
+     const profile=acceptProfile(b?.profile);
+     if(!profile||!Number.isSafeInteger(b?.revision)||Number(b.revision)<0)return error('Invalid portfolio',400);
+     const old=await load(user!.userId);
+     if((old?.revision||0)!==b.revision)return error('Revision conflict',409);
+     const record:Config={owner:user!.userId,data:profile,revision:(b.revision as number)+1};
+     if(old?.slug)record.slug=old.slug;
+     if(old){const [ok]=await db.tx.update(table(user!.userId),
+         [{id:'config',record,if:{revision:old.revision}}]);
+       if(!ok)return error('Revision conflict',409);}
+     else{const [id]=await db.tx.add(table(user!.userId),[{id:'config',...record}]);
+       if(!id)return error('Revision conflict',409)}
+     return json({revision:record.revision,slug:record.slug||null});
+   }
+ ],
+ 'POST /api/portfolio/publish':[
+   requireAuth(),
+   async({user})=>{
+     const owner=user!.userId;const cfg=await load(owner);
+     if(!cfg||!cfg.data.name.trim()||!cfg.data.headline.trim())return error('Complete name and headline first',400);
+     if(cfg.data.showStats&&cfg.data.stats.trim()&&!cfg.data.statsPeriod.trim())return error('Stats period missing',400);
+     const publicProfile={...cfg.data};
+     for(const field of ['instagram','tiktok','youtube','linkedin'] as const)
+       if(publicProfile[field]&&!safeUrl(publicProfile[field]))return error('Invalid social URL',400);
+     const works:Record<string,string>[]=[];
+     let nextToken:string|undefined;
+     do{
+       const page=await db.list<{owner:string;module:string;values:Record<string,string>}>(
+         'ugc_'+owner.replace(/[^a-zA-Z0-9]/g,''),{limit:100,nextToken});
+       for(const row of page.items){
+         if(row.owner!==owner||row.module!=='Portfolio'||row.values.Aprobado!=='Sí')continue;
+         if(!row.values.Título?.trim())return error('Approved work needs title',400);
+         if(row.values.Imagen&&!safeUrl(row.values.Imagen))return error('Approved photo URL must be public HTTPS',400);
+         if(row.values.Video&&!safeUrl(row.values.Video))return error('Approved video URL must be public HTTPS',400);
+         works.push({Título:row.values.Título,Descripción:row.values.Descripción||'',
+           Imagen:row.values.Imagen||'',Video:row.values.Video||'',Tipo:row.values.Tipo||''});
+       }
+       nextToken=page.nextToken;
+     }while(nextToken);
+     let slug=cfg.slug||crypto.randomUUID();
+     const [old]=await db.get<PublicEntry>('ugc_public_portfolios',[slug],{consistent:true});
+     if(old&&old.owner!==owner)return error('Slug unavailable',409);
+     const version=(old?.version||0)+1;
+     const published:PublicEntry={owner,data:publicProfile,works,version,updatedAt:Date.now()};
+     if(JSON.stringify(published).length>220000)return error('This release is too large; publish fewer approved media records per version',413);
+     if(!cfg.slug){
+       const [ok]=await db.tx.update(table(owner),[{id:'config',
+         record:{slug},if:{revision:cfg.revision} }],{patch:true});
+       if(!ok)return error('Portfolio changed. Try again.',409);
+     }
+     if(old){
+       const [ok]=await db.tx.update('ugc_public_portfolios',
+         [{id:slug,record:published,if:{version:old.version}}]);
+       if(!ok)return error('Concurrent publication',409);
+       await db.tx.add('ugc_public_portfolio_history',[{id:slug+'-'+old.version,owner,data:old.data,works:old.works,version:old.version,updatedAt:old.updatedAt}]);
+     }else{
+       const [id]=await db.tx.add('ugc_public_portfolios',[{id:slug,...published}]);
+       if(!id)return error('Publication conflict',409);
+     }
+     return json({slug,version});
+   }
+ ],
+ 'GET /api/public-portfolio/:slug':[
+   async({params})=>{
+     if(!/^[0-9a-f-]{36}$/i.test(params.slug))return error('Not found',404);
+     const [published]=await db.get<PublicEntry>('ugc_public_portfolios',[params.slug]);
+     if(!published)return error('Not found',404);
+     const {owner,...safe}=published;
+     return json(safe);
+   }
+ ],
+};

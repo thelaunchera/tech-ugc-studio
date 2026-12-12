@@ -31,6 +31,7 @@ jobs:
           node --check /tmp/studio-check.mjs
           node --check /tmp/starter-check.mjs
           for file in ./*.js; do node --check "$file"; done
+          node --test tests/portfolio-public.test.mjs
           node --test tests/workspace-handler.test.mjs
           python3 - <<'PY'
           import json, struct

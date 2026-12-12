@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {renderPortfolioPage} from '../portfolio-public.js';
+
+const base={name:'Creative Studio',headline:'Making tech feel human.',about:'Narrative video demos.',showContact:true,showInquiry:true,showWork:true,showServices:true,showSocial:true,items:[]};
+test('responsive semantic editorial portfolio with an empty project gallery',()=>{
+ const html=renderPortfolioPage(base,{preview:true});
+ assert.match(html,/viewport/);
+ assert.match(html,/INDEPENDENT CREATOR/);
+ assert.match(html,/work-empty/);
+ assert.match(html,/a little about the creator/i);
+ assert.match(html,/@media\(max-width:640px\)/);
+ assert.doesNotMatch(html,/fieldset disabled|Send inquiry<\/button>|Online submissions are not available yet/);
+});
+test('public portfolio hides empty selected work rather than a blank section',()=>{
+ const html=renderPortfolioPage(base,{preview:false});
+ assert.doesNotMatch(html,/id="work"/);
+ assert.doesNotMatch(html,/work-empty/);
+});
+test('approved projects appear publicly and video has playback controls',()=>{
+ const draft={...base,items:[{title:'Live demo',approved:true,video:'https://example.com/demo.mp4',photo:'https://example.com/poster.png'},{title:'Private draft',approved:false,photo:'https://example.com/draft.png'}]};
+ const html=renderPortfolioPage(draft);
+ assert.match(html,/Live demo/);
+ assert.match(html,/controls playsinline/);
+ assert.match(html,/poster="https:\/\/example.com\/poster.png"/);
+ assert.doesNotMatch(html,/Private draft/);
+ const privateView=renderPortfolioPage(draft,{preview:true});
+ assert.match(privateView,/Private draft/);
+});
+test('fully configured contact form prepares email only, without fake delivery',()=>{
+ const html=renderPortfolioPage({...base,email:'inbox@example.com'}, {interactive:true});
+ assert.match(html,/data-contact-form/);
+ assert.match(html,/required/);
+ assert.match(html,/data-recipient="inbox@example.com"/);
+ assert.match(html,/mailto:/);
+ assert.match(html,/Your message is not sent until you press Send there/);
+ assert.doesNotMatch(html,/fieldset disabled/);
+});
+test('missing email is explained in editor preview and hidden publicly',()=>{
+ assert.match(renderPortfolioPage(base,{preview:true}),/Add your business email/);
+ assert.doesNotMatch(renderPortfolioPage(base,{preview:false}),/id="contact"/);
+});
+test('user supplied HTML is escaped and unsafe media schemes are ignored',()=>{
+ const html=renderPortfolioPage({...base,headline:'<img src=x onerror=alert(1)>',items:[{title:'<script>alert(1)</script>',approved:true,photo:'javascript:alert(1)'}]});
+ assert.match(html,/&lt;img/);
+ assert.match(html,/&lt;script&gt;/);
+ assert.doesNotMatch(html,/src="javascript:/);
+ assert.doesNotMatch(html,/<script>alert\(1\)<\/script>/);
+});
+test('local media is included in owner preview and exported HTML with controlled sources',()=>{
+ const draft={...base,items:[{title:'App demo',photoFile:'local-1',videoFile:'local-2',approved:true}]};
+ const html=renderPortfolioPage(draft,{preview:true,local:{'local-1':'blob:https://thelaunchera.github.io/abc','local-2':'blob:https://thelaunchera.github.io/def'}});
+ assert.match(html,/blob:https:\/\/thelaunchera.github.io\/abc/);
+ assert.match(html,/blob:https:\/\/thelaunchera.github.io\/def/);
+});

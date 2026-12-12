@@ -61,3 +61,12 @@ test('Cookie sessions do not require unused JWT configuration',async()=>{
  assert.equal((await handle(req('/v1/session/login',{method:'POST',headers:{Origin:origin,Authorization:'Bearer valid-fixture'}}),cookieEnv)).status,503);
  assert.equal((await handle(req('/v1/session'),{...cookieEnv,OWNER_SUBJECT:''})).status,503);
 });
+
+test('OTP availability stays disabled unless explicitly enabled',async()=>{
+ const {handle}=fixture();
+ for(const [flag,expected] of [[undefined,false],['false',false],['true',true]]){
+  const result=await handle(req('/v1/session'),{...env,ENABLE_OTP_LOGIN:flag});
+  assert.equal(result.status,401);
+  assert.deepEqual(await result.json(),{authenticated:false,otpAvailable:expected});
+ }
+});

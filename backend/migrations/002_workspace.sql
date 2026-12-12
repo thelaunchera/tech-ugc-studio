@@ -2,6 +2,8 @@
 BEGIN;
 CREATE ROLE ugc_workspace_executor NOLOGIN NOSUPERUSER NOBYPASSRLS;
 CREATE ROLE ugc_workspace_api NOLOGIN NOSUPERUSER NOBYPASSRLS;
+-- PostgreSQL 16+ grants role creators ADMIN only. Migration owner needs SET and INHERIT for function ownership and grants.
+GRANT ugc_workspace_executor TO CURRENT_USER WITH SET TRUE, INHERIT TRUE;
 GRANT USAGE ON SCHEMA ugc TO ugc_workspace_executor, ugc_workspace_api;
 GRANT SELECT ON ugc.owners TO ugc_workspace_executor;
 GRANT SELECT, INSERT, UPDATE ON ugc.workspaces TO ugc_workspace_executor;

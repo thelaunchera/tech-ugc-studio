@@ -29,3 +29,25 @@ test('No success for unavailable or malformed responses',async()=>{
   await assert.rejects(client.sendCode(email));
  }
 });
+
+test('OTP readiness distinguishes active sessions, disabled OTP, and unavailable backend',async()=>{
+ for(const [body,status,expected] of [
+  [{authenticated:false,otpAvailable:true},401,{authenticated:false,otpAvailable:true}],
+  [{authenticated:false,otpAvailable:false},401,{authenticated:false,otpAvailable:false}],
+  [{authenticated:false},401,{authenticated:false,otpAvailable:false}],
+  [{authenticated:true},200,{authenticated:true,otpAvailable:false}]
+ ]){
+  const client=createStudioSession({apiOrigin:origin,request:async(url,opts)=>{
+   assert.equal(new URL(url).pathname,'/v1/session');
+   assert.equal(opts.method,'GET');
+   assert.equal(opts.credentials,'include');
+   assert.equal(opts.cache,'no-store');
+   return Response.json(body,{status});
+  }});
+  assert.deepEqual(await client.accessStatus(),expected);
+ }
+ for(const response of [Response.json({}, {status:503}),Response.json({}, {status:401}),Response.json({authenticated:true}, {status:401}),Response.json({authenticated:false})]){
+  const client=createStudioSession({apiOrigin:origin,request:async()=>response});
+  await assert.rejects(client.accessStatus(),{code:'UNAVAILABLE'});
+ }
+});

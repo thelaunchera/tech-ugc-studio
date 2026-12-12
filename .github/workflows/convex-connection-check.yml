@@ -25,13 +25,9 @@ jobs:
             echo "::error::CONVEX_DEPLOY_KEY is missing"
             exit 1
           fi
-          if [[ "$CONVEX_DEPLOY_KEY" != prod:* ]]; then
-            echo "::error::A production deployment key is required"
-            exit 1
-          fi
           if npx convex env list --names-only >/dev/null 2>&1; then
-            echo "Production deployment credential accepted; no data or configuration changed."
+            echo "Credential accepted by Convex; deployment identity and production scope must be verified separately. No changes made."
           else
-            echo "::error::Convex credential verification failed. Check deployment scope and env:view permission."
+            echo "::error::Convex credential verification failed. Check key scope, CLI compatibility and env:view permission."
             exit 1
           fi

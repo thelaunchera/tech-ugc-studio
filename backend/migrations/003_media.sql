@@ -37,7 +37,7 @@ CREATE FUNCTION ugc.read_upload_grant(p_issuer text,p_subject text,p_grant uuid)
 RETURNS TABLE(marker uuid,name text,mime text,size bigint)
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
  SELECT g.marker,g.filename,g.mime_type,g.size_bytes FROM ugc.upload_grants g JOIN ugc.owners o ON o.id=g.owner_id
- WHERE o.auth_issuer=p_issuer AND o.auth_subject=p_subject AND g.id=p_grant AND g.expires_at>now() AND g.consumed_at IS NULL
+ WHERE o.auth_issuer=p_issuer AND o.auth_subject=p_subject AND g.id=p_grant AND (g.expires_at>now() OR g.consumed_at IS NOT NULL)
 $$;
 CREATE FUNCTION ugc.complete_upload_grant(p_issuer text,p_subject text,p_grant uuid,p_file text)
 RETURNS TABLE(media_id uuid)

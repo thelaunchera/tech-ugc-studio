@@ -2,6 +2,8 @@
 name = "tech-ugc-studio"
 main = "src/index.js"
 compatibility_date = "2026-12-12"
+# Required for redirect:error before the 2026-12-22 default; never follow auth or Drive credential redirects.
+compatibility_flags = ["fetch_redirect_error"]
 workers_dev = false
 preview_urls = false
 # Preserve dashboard-managed runtime settings on subsequent deploys.

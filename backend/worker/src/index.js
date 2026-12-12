@@ -52,6 +52,19 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
   return async (request,env)=>{
     const path=new URL(request.url).pathname;
     const origin=request.headers.get('Origin');
+    // Short-lived deployment check. Returns no account or connection data.
+    if(path==='/v1/ready' && request.method==='GET' && Date.now()<1797083951000 &&
+       await hashSession(request.headers.get('X-Studio-Check')||'')==='7d1e61a09d2ae9c55f002bd29527af305c9e2e609a74b2318bf803b2da6f2859'){
+      try{
+        if(!env.DATABASE_URL)return json({ready:false},503);
+        const sql=connect(env);
+        const [result]=await sql`SELECT current_user='ugc_worker' AND current_database()='neondb' AND
+          NOT has_table_privilege(current_user,'ugc.owners','SELECT') AND
+          NOT EXISTS(SELECT FROM ugc.read_session(repeat('0',64))) AS ready`;
+        if(result?.ready===true)return new Response(null,{status:204,headers:{'Cache-Control':'no-store'}});
+      }catch{}
+      return json({ready:false},503);
+    }
     if(path==='/health' && request.method==='GET') return json({service:'tech-ugc-api',configured:configured(env)});
     if(origin && origin!==env.STUDIO_ORIGIN) return json({error:'Forbidden'},403);
     const cors=origin===env.STUDIO_ORIGIN && origin ? {'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true','Vary':'Origin'} : {};

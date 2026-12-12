@@ -170,6 +170,78 @@ for(const template of plannedPrompts){
 // GitHub Pages stays local-first. Browser edits are not committed to this public repository.
 try{localStorage.setItem('ugc-studio-v1',JSON.stringify(data))}catch{}
 let active='Dashboard';try{const last=sessionStorage.getItem('ugc-active')||localStorage.getItem('ugc-start-module');if(modules.includes(last))active=last}catch{}let month=new Date(2027,0,1);const stages=['Idea','Investigación','Guion','Grabación','Edición','Revisión','Listo','Programado','Publicado'];document.querySelector('#theme').onclick=()=>{document.body.classList.toggle('dark');try{localStorage.setItem('ugc-theme',document.body.classList.contains('dark')?'dark':'light')}catch{}};try{document.body.classList.toggle('dark',localStorage.getItem('ugc-theme')==='dark')}catch{}const nav=document.querySelector('#nav'),view=document.querySelector('#view');
+// Sync only after an authenticated owner explicitly opts in on this device.
+let mediaClient=null,queueWorkspace=()=>{};
+if(location.origin==='https://ugc.thelaunchera.com'){
+ const note=document.querySelector('main > p.muted');
+ const status=document.createElement('span'), action=document.createElement('button');
+ action.type='button';action.textContent='Sincronizar registros';
+ status.setAttribute('role','status');status.textContent='Guardado local. ';
+ note.replaceChildren(status,action);
+ const key='ugc-studio-v1', version='ugc-sync-revision-v1';
+ let session,revision=null,busy=false,pending=null,timer;
+ const say=text=>{status.textContent=text+' '};
+ const pause=err=>{
+  revision=null;clearTimeout(timer);pending=null;
+  say(err.code==='CONFLICT'?'Otra sesión guardó cambios. Se conserva tu copia local.':
+   err.code==='SESSION_EXPIRED'?'Inicia sesión para sincronizar.':'Sin sincronizar. Se conserva tu copia local.');
+  action.disabled=false;
+ };
+ async function flush(){
+  if(busy||revision===null||!pending)return;
+  busy=true;
+  try{
+   while(pending){
+    const snapshot=pending;pending=null;
+    if(localStorage.getItem(key)!==snapshot||localStorage.getItem(version)!==String(revision))
+     throw Object.assign(Error(),{code:'CONFLICT'});
+    const result=await session.saveWorkspace({records:JSON.parse(snapshot)},revision);
+    revision=result.revision;localStorage.setItem(version,String(revision));
+   }
+   say('Registros sincronizados.');
+  }catch(err){pause(err)}finally{busy=false}
+ }
+ queueWorkspace=()=>{
+  if(revision===null)return;
+  try{
+   pending=JSON.stringify(data);say('Guardado local. Sincronizando…');
+   clearTimeout(timer);timer=setTimeout(flush,800);
+  }catch(err){pause(err)}
+ };
+ action.onclick=async()=>{
+  if(busy)return;
+  action.disabled=true;
+  try{
+   const {createStudioSession}=await import('./studio-session-client.js');
+   session=createStudioSession({apiOrigin:location.origin});
+   if(!await session.restore())throw Object.assign(Error(),{code:'SESSION_EXPIRED'});
+   const {createDriveMediaClient}=await import('./drive-media-client.js');
+   mediaClient=createDriveMediaClient({apiOrigin:location.origin,sessionMode:true});
+   const remote=await session.readWorkspace();
+   const snapshot=JSON.stringify(data);
+   if(localStorage.getItem(key)!==snapshot)throw Object.assign(Error(),{code:'CONFLICT'});
+   if(remote.revision===0){
+    if(!confirm('¿Guardar tus registros actuales en tu cuenta y sincronizar futuros cambios durante esta sesión? El borrador del Portfolio y los archivos permanecen en este dispositivo.')){action.disabled=false;return}
+   }else{
+    const rows=remote.payload.records;
+    if(!rows||Array.isArray(rows)||typeof rows!=='object'||Object.keys(remote.payload).length!==1||
+       !Object.values(rows).every(Array.isArray))throw Error();
+    if(localStorage.getItem(version)!==String(remote.revision)){
+     if(!confirm('¿Abrir los registros de tu cuenta? Se conservará una copia local de los registros actuales y se recargará la página. Guarda primero cualquier edición pendiente.')){action.disabled=false;return}
+     localStorage.setItem('ugc-before-sync-'+crypto.randomUUID(),snapshot);
+     localStorage.setItem(key,JSON.stringify(rows));
+     localStorage.setItem(version,String(remote.revision));
+     location.reload();return;
+    }
+   }
+   revision=remote.revision;localStorage.setItem(version,String(revision));
+   if(remote.revision===0||JSON.stringify(remote.payload.records)!==snapshot){
+    if(remote.revision>0&&!confirm('¿Guardar los cambios locales en tu cuenta y activar la sincronización durante esta sesión?')){revision=null;action.disabled=false;return}
+    queueWorkspace();
+   }else say('Sincronización activa durante esta sesión.');
+  }catch(err){pause(err)}
+ };
+}
 const menu=document.querySelector('#nav-toggle');
 function setMenu(open){document.body.classList.toggle('nav-open',open);menu.setAttribute('aria-expanded',String(open))}
 menu.addEventListener('click',()=>setMenu(!document.body.classList.contains('nav-open')));
@@ -204,7 +276,7 @@ async function previewPromptImage(id,holder){
  const url=URL.createObjectURL(file);promptMediaUrls.add(url);
  const img=el('img');img.src=url;img.alt='Imagen de muestra local';holder.replaceChildren(img);
 }
-function save(){try{localStorage.setItem('ugc-studio-v1',JSON.stringify(data));return true}catch{alert('No se pudo guardar. Exporta tus datos.');return false}}function render(){for(const url of promptMediaUrls)URL.revokeObjectURL(url);promptMediaUrls.clear();try{sessionStorage.setItem('ugc-active',active)}catch{}nav.replaceChildren();
+function save(){try{localStorage.setItem('ugc-studio-v1',JSON.stringify(data));queueWorkspace();return true}catch{alert('No se pudo guardar. Exporta tus datos.');return false}}function render(){for(const url of promptMediaUrls)URL.revokeObjectURL(url);promptMediaUrls.clear();try{sessionStorage.setItem('ugc-active',active)}catch{}nav.replaceChildren();
 const groups=[
  ['Inicio',['Dashboard','Calendario','Tareas']],
  ['Contenido',['Ideas','Prompts','Producción','Biblioteca','Tendencias']],
@@ -230,7 +302,7 @@ view.append(summary);
 const more=el('details');more.className='home-more';
 more.append(el('summary','Ver todas las herramientas y registros'));
 const grid=el('div');grid.className='grid';for(const m of modules.slice(1)){const a=el('article');const link=el('button');link.className='module-link';if(moduleIcons[m]){const icon=el('img');icon.src='./assets/brand/'+moduleIcons[m];icon.alt='';icon.className='dashboard-icon';link.append(icon)}link.append(el('span',m));link.onclick=()=>navigateTo(m);a.append(link,el('p',String((data[m]||[]).length)+' registros'));grid.append(a)}more.append(grid);view.append(more);const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const tasks=[...(data.Tareas||[]).filter(r=>r.Estado!=='Completado').map(r=>({title:r.Título,date:r.Fecha,priority:r.Prioridad})),...(data.CRM||[]).filter(r=>r.Seguimiento&&/^\d{4}-\d{2}-\d{2}$/.test(r.Seguimiento)).map(r=>({title:'Seguimiento: '+r.Marca,date:r.Seguimiento,priority:'Alta'}))].sort((a,b)=>Number(b.date<=today)-Number(a.date<=today)||Number(b.priority==='Alta')-Number(a.priority==='Alta')||String(a.date||'9999').localeCompare(String(b.date||'9999')));const taskPanel=el('section');taskPanel.append(el('h3','Next Action'));for(const t of tasks.slice(0,5))taskPanel.append(el('p',t.title+' · '+(t.date||'Sin fecha')+' · '+(t.priority||'Normal')));if(!tasks.length)taskPanel.append(el('p','No hay tareas registradas.'));view.append(taskPanel);const next=(data.Calendario||[]).filter(x=>x.Estado!=='Publicado').sort((a,b)=>String(a.Fecha).localeCompare(String(b.Fecha)))[0];if(next){const a=el('section');a.append(el('h3','Próxima publicación pendiente'),el('p',next.Fecha+' · '+next['Hora ET']+' ET · '+next.Tema),el('p',next.Hook));view.append(a)}const backupButton=el('button','Descargar respaldo completo · incluye fotos y videos');backupButton.type='button';backupButton.onclick=()=>navigateTo('Ajustes');view.append(backupButton);const notice=el('p','Los datos son locales. Utiliza Ajustes → Respaldo completo para trasladarlos de dispositivo.');notice.className='muted';view.append(notice);return}if(active==='Ajustes'){settingsCenter(view,{modules,navigate:navigateTo});return}if(active==='Integraciones'){integrationCenter(view);return}if(active==='Notificaciones'){notificationCenter(view);return}if(active==='Portfolio'){
- portfolioEditor(view);
+ portfolioEditor(view,{mediaClient});
  const advanced=el('details');advanced.className='portfolio-internal';
  advanced.append(el('summary','Registro interno de trabajos · opcional'));
  const internal=el('div');internal.id='portfolio-internal-work';

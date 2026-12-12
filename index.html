@@ -177,7 +177,50 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  const status=document.createElement('span'), action=document.createElement('button');
  action.type='button';action.textContent='Sincronizar registros';
  status.setAttribute('role','status');status.textContent='Guardado local. ';
- note.replaceChildren(status,action);
+ const access=document.createElement('button');access.type='button';access.textContent='Acceso privado';
+ const panel=document.createElement('form');panel.hidden=true;panel.style.cssText='margin:12px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center';panel.style.display='none';
+ const email=document.createElement('input');email.type='email';email.autocomplete='email';email.placeholder='Tu correo';email.required=true;email.setAttribute('aria-label','Correo electrónico');
+ const code=document.createElement('input');code.type='text';code.inputMode='numeric';code.autocomplete='one-time-code';code.maxLength=6;code.placeholder='Código de 6 dígitos';code.setAttribute('aria-label','Código de acceso');code.hidden=true;
+ const submit=document.createElement('button');submit.type='submit';submit.textContent='Enviar código';
+ const close=document.createElement('button');close.type='button';close.textContent='Cancelar';
+ const feedback=document.createElement('span');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
+ panel.append(email,code,submit,close,feedback);note.replaceChildren(status,action,access);note.after(panel);
+ let loginClient=null,signedIn=false,codeSent=false;
+ const client=async()=>{if(!loginClient){const {createStudioSession}=await import('./studio-session-client.js');loginClient=createStudioSession({apiOrigin:location.origin})}return loginClient};
+ const setAccess=value=>{signedIn=value;access.textContent=value?'Cerrar sesión':'Acceso privado'};
+ const hideLogin=()=>{panel.hidden=true;panel.style.display='none';code.value='';code.hidden=true;email.readOnly=false;codeSent=false;submit.textContent='Enviar código';feedback.textContent=''};
+ close.onclick=hideLogin;
+ access.onclick=async()=>{
+  if(busy||access.disabled)return;
+  access.disabled=true;
+  try{
+   const c=await client();
+   if(signedIn){
+    if(pending){say('Hay cambios pendientes. Espera a que termine el guardado.');return}
+    await c.logout();revision=null;mediaClient=null;setAccess(false);hideLogin();say('Sesión cerrada. Se conserva tu copia local.');action.disabled=false;return;
+   }
+   if(await c.restore()){setAccess(true);say('Sesión activa. Puedes sincronizar tus registros.');return}
+   panel.hidden=false;panel.style.display='flex';email.focus();
+  }catch{say('El acceso privado aún no está disponible. Se conserva tu copia local.')}
+  finally{access.disabled=false}
+ };
+ panel.onsubmit=async event=>{
+  event.preventDefault();if(submit.disabled)return;
+  submit.disabled=true;close.disabled=true;
+  try{
+   const c=await client(),address=email.value.trim().toLowerCase();
+   if(!codeSent){
+    if(!await c.requestCode(address))throw Error();
+    codeSent=true;email.readOnly=true;code.hidden=false;submit.textContent='Entrar';feedback.textContent='Si tu correo está autorizado, recibirás un código.';code.focus();
+   }else{
+    if(!/^\d{6}$/.test(code.value)){feedback.textContent='Introduce los seis dígitos.';return}
+    if(!await c.verifyCode(address,code.value)){feedback.textContent='Código incorrecto o vencido. Cancela para solicitar otro.';return}
+    setAccess(true);hideLogin();say('Sesión iniciada. Puedes sincronizar tus registros.');
+   }
+  }catch{feedback.textContent='No se pudo completar el acceso. Inténtalo nuevamente.'}
+  finally{submit.disabled=false;close.disabled=false}
+ };
+ client().then(c=>c.restore()).then(setAccess).catch(()=>{});
  const key='ugc-studio-v1', version='ugc-sync-revision-v1';
  let session,revision=null,busy=false,pending=null,timer;
  const say=text=>{status.textContent=text+' '};

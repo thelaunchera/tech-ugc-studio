@@ -26,7 +26,7 @@ jobs:
       - name: Read-only Convex authentication
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-          EXPECTED_URL: ${{ inputs.deployment_url || vars.CONVEX_DEPLOYMENT_URL }}
+          EXPECTED_URL: https://quixotic-alpaca-416.convex.cloud
         shell: bash
         run: |
           if [ -z "$CONVEX_DEPLOY_KEY" ]; then

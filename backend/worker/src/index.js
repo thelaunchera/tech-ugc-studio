@@ -35,6 +35,23 @@ async function sessionIdentity(sql,token,env){
  const rows=await sql`SELECT * FROM ugc.read_session(${await hashSession(token)})`;
  return rows[0]?.auth_issuer===env.AUTH_ISSUER&&rows[0]?.auth_subject===env.OWNER_SUBJECT?rows[0].auth_subject:null;
 }
+// Managed Neon Auth consumes the OTP; its session token never reaches the browser.
+async function ownerOtp(env,action,email,otp,request=fetch){
+ const base=new URL(env.AUTH_ISSUER);
+ if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash||
+    !base.hostname.endsWith('.neon.tech')||!base.pathname.endsWith('/auth'))throw Error('Auth unavailable');
+ const send=action==='send';
+ const url=new URL(base.href.replace(/\/$/,'')+(send?'/email-otp/send-verification-otp':'/sign-in/email-otp'));
+ const response=await request(url,{method:'POST',redirect:'error',cache:'no-store',
+  headers:{'Content-Type':'application/json',Origin:env.STUDIO_ORIGIN},
+  body:JSON.stringify(send?{email,type:'sign-in'}:{email,otp})});
+ if(!response.ok){if(!send&&[400,401,403,429].includes(response.status))return null;throw Error('Auth unavailable');}
+ if(send)return true;
+ const data=await response.json();
+ if(typeof data?.token!=='string'||!data.token||data.user?.id!==env.OWNER_SUBJECT||
+    data.user?.email?.toLowerCase()!==email||data.user?.emailVerified!==true)return null;
+ return data.user.id;
+}
 async function boundedJson(request) {
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||'')) throw Error('invalid');
   const reader=request.body?.getReader();
@@ -48,7 +65,7 @@ async function boundedJson(request) {
     return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   } finally {reader.releaseLock();}
 }
-export function createHandler({authenticate=identity,connect=env=>neon(env.DATABASE_URL),beginUpload=beginDriveUpload,verifyUpload=verifyDriveUpload,readMedia=readDriveMedia}={}) {
+export function createHandler({authenticate=identity,connect=env=>neon(env.DATABASE_URL),beginUpload=beginDriveUpload,verifyUpload=verifyDriveUpload,readMedia=readDriveMedia,verifyOwnerOtp=ownerOtp}={}) {
   return async (request,env)=>{
     const path=new URL(request.url).pathname;
     const origin=request.headers.get('Origin');
@@ -74,7 +91,8 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const uploadRoute=['/v1/media/begin','/v1/media/complete'].includes(path);
     const mediaMatch=/^\/v1\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i.exec(path);
     const libraryRoute=path==='/v1/media'||!!mediaMatch;
-    const sessionRoute=['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
+    const otpRoute=['/v1/session/otp/send','/v1/session/otp/verify'].includes(path);
+    const sessionRoute=otpRoute||['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
     if(path!=='/v1/workspace' && !uploadRoute && !libraryRoute && !sessionRoute) return json({error:'Not found'},404,cors);
     if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):uploadRoute?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
@@ -85,6 +103,27 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       const token=cookieToken(request);
       if(sessionRoute){
         if(env.ENABLE_SESSIONS!=='true')return json({error:'Session unavailable'},503,cors);
+        if(otpRoute){
+          if(env.ENABLE_OWNER_OTP!=='true')return json({error:'Session unavailable'},503,cors);
+          let input;try{input=await boundedJson(request);}catch{return json({error:'Invalid request'},400,cors);}
+          const email=typeof input?.email==='string'?input.email.trim().toLowerCase():'';
+          const send=path.endsWith('/send');
+          if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||(!send&&(typeof input?.otp!=='string'||!/^\d{6}$/.test(input.otp))))return json({error:'Invalid request'},400,cors);
+          const rows=await sql`SELECT * FROM ugc.reserve_login(${await hashSession(email)},${send})`;
+          const allowed=rows[0]?.issuer===env.AUTH_ISSUER&&rows[0]?.subject===env.OWNER_SUBJECT;
+          if(send){
+            if(allowed)await verifyOwnerOtp(env,'send',email);
+            return json({accepted:true},202,cors);
+          }
+          if(!allowed)return json({error:'Invalid or expired code'},401,cors);
+          const subject=await verifyOwnerOtp(env,'verify',email,input.otp);
+          if(subject!==env.OWNER_SUBJECT)return json({error:'Invalid or expired code'},401,cors);
+          const fresh=hex(crypto.getRandomValues(new Uint8Array(32)));
+          const created=await sql`SELECT * FROM ugc.create_session(${env.AUTH_ISSUER},${subject},${await hashSession(fresh)})`;
+          if(!created.length)return json({error:'Forbidden'},403,cors);
+          if(token)await sql`SELECT ugc.revoke_session(${await hashSession(token)})`;
+          return json({authenticated:true},200,{...cors,'Set-Cookie':cookie(fresh,2592000)});
+        }
         if(path==='/v1/session/login'){
           const subject=await authenticate(request,env);
           if(!subject)return json({error:'Unauthorized'},401,cors);

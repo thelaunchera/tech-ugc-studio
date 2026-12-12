@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHandler} from '../src/index.js';
 const origin='https://studio.example.test', email='owner@example.test';
 const env={STUDIO_ORIGIN:origin,AUTH_ISSUER:'https://auth.example.neon.tech/auth',AUTH_AUDIENCE:'fixture',AUTH_JWKS_URL:'https://auth.example.test/jwks',OWNER_SUBJECT:'owner-fixture',DATABASE_URL:'fixture',ENABLE_SESSIONS:'true',ENABLE_OTP_LOGIN:'true'};
-const make=({allowed=true,providerId=env.OWNER_SUBJECT,verified=true}={})=>{
+const make=({allowed=true,providerId=env.OWNER_SUBJECT,verified=true,sendStatus=200,sendBody={success:true}}={})=>{
  const calls=[],sessions=[];
  const handle=createHandler({connect:()=>async(strings,...values)=>{
   const q=strings.join('?');
@@ -13,6 +13,7 @@ const make=({allowed=true,providerId=env.OWNER_SUBJECT,verified=true}={})=>{
  },authRequest:async(url,options)=>{
   calls.push({url,body:JSON.parse(options.body)});
   assert.equal(options.redirect,'error');assert.equal(options.headers.Origin,origin);
+  if(String(url).endsWith('/send-verification-otp'))return Response.json(sendBody,{status:sendStatus});
   return Response.json({user:{id:providerId,email,emailVerified:verified},token:'fixture'});
  }});
  const post=(route,body,config=env,requestOrigin=origin)=>handle(new Request(origin+'/v1/session/code/'+route,{method:'POST',headers:{Origin:requestOrigin,'Content-Type':'application/json'},body:JSON.stringify(body)}),config);
@@ -46,6 +47,14 @@ test('Wrong provider user or unverified email cannot create local session',async
  for(const settings of [{providerId:'someone-else'},{verified:false}]){
   const {post,sessions}=make(settings);
   assert.equal((await post('verify',{email,otp:'123456'})).status,401);
+  assert.equal(sessions.length,0);
+ }
+});
+
+test('A rejected or unacknowledged provider request never reports successful sending',async()=>{
+ for(const settings of [{sendStatus:429,sendBody:{error:'rate limited'}},{sendStatus:403,sendBody:{error:'forbidden'}},{sendBody:{success:false}}]){
+  const {post,sessions}=make(settings);
+  assert.equal((await post('send',{email})).status,503);
   assert.equal(sessions.length,0);
  }
 });

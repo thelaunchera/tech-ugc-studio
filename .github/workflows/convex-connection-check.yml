@@ -25,9 +25,23 @@ jobs:
             echo "::error::CONVEX_DEPLOY_KEY is missing"
             exit 1
           fi
-          if npx convex env list --names-only >/dev/null 2>&1; then
-            echo "Credential accepted by Convex; deployment identity and production scope must be verified separately. No changes made."
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          if npx convex env list --names-only >"$log" 2>&1; then
+            echo "Credential accepted; production identity must still be verified."
           else
-            echo "::error::Convex credential verification failed. Check key scope, CLI compatibility and env:view permission."
+            if grep -Eqi 'unknown option|unknown argument|unrecognized option' "$log"; then
+              echo "::error::CLI option unsupported"
+            elif grep -Eqi '401|unauthorized|invalid.*key|invalid.*token' "$log"; then
+              echo "::error::Credential rejected by Convex"
+            elif grep -Eqi '403|forbidden|permission' "$log"; then
+              echo "::error::Credential lacks required permission"
+            elif grep -Eqi 'preview' "$log"; then
+              echo "::error::Preview credential or deployment selection"
+            elif grep -Eqi 'deployment|project|login' "$log"; then
+              echo "::error::Deployment selection or authentication configuration failed"
+            else
+              echo "::error::Other CLI failure; raw output withheld to protect credentials"
+            fi
             exit 1
           fi

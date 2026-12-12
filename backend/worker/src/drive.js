@@ -16,11 +16,11 @@ export async function driveAccessToken(env,request=fetch){
   if(typeof data.access_token!=='string'||!data.access_token) throw Error('Drive authorization unavailable');
   return data.access_token;
 }
-export async function beginDriveUpload(env,input,request=fetch){
+export async function beginDriveUpload(env,input,request=fetch,marker=crypto.randomUUID()){
   const media=validateMedia(input);
   const token=await driveAccessToken(env,request);
   const folder=media.mime.startsWith('image/')?env.DRIVE_PHOTOS_FOLDER:env.DRIVE_VIDEOS_FOLDER;
-  const marker=crypto.randomUUID();
+  if(!/^[0-9a-f-]{36}$/i.test(marker)) throw Error('Invalid upload marker');
   const response=await request('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,mimeType,parents,appProperties,trashed,name',{
     method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','X-Upload-Content-Type':media.mime,'X-Upload-Content-Length':String(media.size)},
     body:JSON.stringify({name:media.name,mimeType:media.mime,parents:[folder],appProperties:{ugcUpload:marker}})
@@ -43,5 +43,4 @@ export async function verifyDriveUpload(env,fileId,grant,request=fetch){
   if(item.id!==fileId||item.trashed!==false||item.shared!==false||item.name!==expected.name||item.mimeType!==expected.mime||Number(item.size)!==expected.size||!Array.isArray(item.parents)||item.parents.length!==1||item.parents[0]!==folder||!grant.marker||item.appProperties?.ugcUpload!==grant.marker) throw Error('Drive file does not match upload grant');
   return {driveFileId:item.id,filename:item.name,mimeType:item.mimeType,sizeBytes:Number(item.size)};
 }
-// Not exposed as an HTTP route until the database grant, owner check, atomic consumption
-// and rate limits are implemented and tested. No public sharing or R2 fallback.
+// Route activation requires explicit configuration and integration QA. No R2 fallback.

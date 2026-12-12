@@ -51,3 +51,38 @@ test('OTP readiness distinguishes active sessions, disabled OTP, and unavailable
   await assert.rejects(client.accessStatus(),{code:'UNAVAILABLE'});
  }
 });
+
+import {readFileSync} from 'node:fs';
+import {mountStudioEntry} from '../studio-owner-access.js';
+test('HTML hides private shell before any JavaScript or session lookup',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ assert.match(html,/<body class="studio-locked">/);
+ assert.match(html,/<header hidden inert>/);
+ assert.match(html,/<main hidden inert>/);
+ assert.match(html,/function startStudio\(session,lock\)/);
+ assert.ok(html.indexOf('function startStudio(session,lock)')<html.indexOf("localStorage.getItem('ugc-studio-v1')"));
+ assert.ok(html.includes('initialize:startStudio'));
+});
+test('Private entry stays locked on failed readiness; email is editable and valid cookie unlocks',async()=>{
+ const make=()=>({hidden:false,disabled:false,readOnly:false,value:'',textContent:'',events:{},addEventListener(n,f){this.events[n]=f},focus(){},checkValidity(){return true},reportValidity(){}});
+ const form=make(),email=make(),otp=make(),codeLabel=make(),submit=make(),resend=make(),back=make(),status=make(),entry=make(),header=make(),main=make(),events={};
+ const map={'form':form,'#owner-email':email,'#owner-code':otp,'#owner-code-label':codeLabel,'button[type=submit]':submit,'#owner-resend':resend,'#owner-back':back,'[role=status]':status};
+ entry.querySelector=s=>map[s];const classes=new Set();
+ const oldDocument=globalThis.document,oldWindow=globalThis.window;
+ globalThis.document={querySelector:s=>({'#studio-entry':entry,'body > header':header,'body > main':main})[s],body:{classList:{add:s=>classes.add(s),remove:s=>classes.delete(s)}},addEventListener:(n,f)=>{events[n]=f}};
+ globalThis.window={addEventListener:(n,f)=>{events[n]=f}};
+ let initialized=0,sendCalls=0,verifyCalls=0,authenticated=false;
+ const tick=()=>new Promise(resolve=>setImmediate(resolve));
+ try{
+  mountStudioEntry({session:{accessStatus:async()=>{throw Error('Unavailable')},sendCode:async e=>{assert.equal(e,'owner@example.test');sendCalls++},verifyCode:async(e,c)=>{assert.equal(c,'123456');verifyCalls++;authenticated=true},restore:async()=>authenticated},initialize:()=>{initialized++}});
+  await tick();
+  assert.equal(header.hidden,true);assert.equal(main.inert,true);assert.equal(initialized,0);
+  assert.equal(email.disabled,false);assert.equal(submit.disabled,false);
+  email.value='owner@example.test';
+  await form.events.submit({preventDefault(){}});
+  assert.equal(sendCalls,1);assert.equal(initialized,0);assert.equal(codeLabel.hidden,false);
+  otp.value='123456';
+  await form.events.submit({preventDefault(){}});
+  assert.equal(verifyCalls,1);assert.equal(initialized,1);assert.equal(main.hidden,false);assert.equal(entry.hidden,true);
+ }finally{globalThis.document=oldDocument;globalThis.window=oldWindow}
+});

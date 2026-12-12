@@ -20,6 +20,21 @@ async function identity(request, env) {
     return payload.sub===env.OWNER_SUBJECT ? payload.sub : null;
   } catch { return null; }
 }
+const sessionCookie='__Host-ugc_session';
+const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+const hashSession=async token=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)));
+function cookieToken(request){
+ const matches=(request.headers.get('Cookie')||'').split(';').map(v=>v.trim()).filter(v=>v.startsWith(sessionCookie+'='));
+ if(matches.length!==1)return null;
+ const token=matches[0].slice(sessionCookie.length+1);
+ return /^[0-9a-f]{64}$/.test(token)?token:null;
+}
+const cookie=(token,age)=>sessionCookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age;
+async function sessionIdentity(sql,token,env){
+ if(!token)return null;
+ const rows=await sql`SELECT * FROM ugc.read_session(${await hashSession(token)})`;
+ return rows[0]?.auth_issuer===env.AUTH_ISSUER&&rows[0]?.auth_subject===env.OWNER_SUBJECT?rows[0].auth_subject:null;
+}
 async function boundedJson(request) {
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||'')) throw Error('invalid');
   const reader=request.body?.getReader();
@@ -39,20 +54,42 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const origin=request.headers.get('Origin');
     if(path==='/health' && request.method==='GET') return json({service:'tech-ugc-api',configured:configured(env)});
     if(origin && origin!==env.STUDIO_ORIGIN) return json({error:'Forbidden'},403);
-    const cors=origin===env.STUDIO_ORIGIN && origin ? {'Access-Control-Allow-Origin':origin,'Vary':'Origin'} : {};
+    const cors=origin===env.STUDIO_ORIGIN && origin ? {'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true','Vary':'Origin'} : {};
     if(request.method==='OPTIONS') return origin===env.STUDIO_ORIGIN && origin
       ? new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'GET,PUT,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type,Range','Access-Control-Max-Age':'600'}})
       : json({error:'Forbidden'},403);
     const uploadRoute=['/v1/media/begin','/v1/media/complete'].includes(path);
     const mediaMatch=/^\/v1\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i.exec(path);
     const libraryRoute=path==='/v1/media'||!!mediaMatch;
-    if(path!=='/v1/workspace' && !uploadRoute && !libraryRoute) return json({error:'Not found'},404,cors);
-    if(!(uploadRoute?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
+    const sessionRoute=['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
+    if(path!=='/v1/workspace' && !uploadRoute && !libraryRoute && !sessionRoute) return json({error:'Not found'},404,cors);
+    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):uploadRoute?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
-    const subject=await authenticate(request,env);
-    if(!subject) return json({error:'Unauthorized'},401,cors);
+    // Browser mutations require the exact trusted Origin, including cookie-authenticated writes.
+    if(request.method!=='GET'&&origin!==env.STUDIO_ORIGIN)return json({error:'Forbidden'},403,cors);
     try {
       const sql=connect(env);
+      const token=cookieToken(request);
+      if(sessionRoute){
+        if(env.ENABLE_SESSIONS!=='true')return json({error:'Session unavailable'},503,cors);
+        if(path==='/v1/session/login'){
+          const subject=await authenticate(request,env);
+          if(!subject)return json({error:'Unauthorized'},401,cors);
+          const fresh=hex(crypto.getRandomValues(new Uint8Array(32)));
+          const rows=await sql`SELECT * FROM ugc.create_session(${env.AUTH_ISSUER},${subject},${await hashSession(fresh)})`;
+          if(!rows.length)return json({error:'Forbidden'},403,cors);
+          if(token)await sql`SELECT ugc.revoke_session(${await hashSession(token)})`;
+          return json({authenticated:true},200,{...cors,'Set-Cookie':cookie(fresh,2592000)});
+        }
+        if(path==='/v1/session/logout'){
+          if(token)await sql`SELECT ugc.revoke_session(${await hashSession(token)})`;
+          return json({authenticated:false},200,{...cors,'Set-Cookie':cookie('',0)});
+        }
+        const subject=await sessionIdentity(sql,token,env);
+        return json({authenticated:!!subject},subject?200:401,cors);
+      }
+      const subject=env.ENABLE_SESSIONS==='true'?await sessionIdentity(sql,token,env):await authenticate(request,env);
+      if(!subject)return json({error:'Unauthorized'},401,cors);
       if(libraryRoute){
         if(env.ENABLE_DRIVE_READS!=='true')return json({error:'Library unavailable'},503,cors);
         if(!mediaMatch){

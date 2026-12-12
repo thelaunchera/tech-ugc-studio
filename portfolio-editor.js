@@ -1,4 +1,4 @@
-import {renderPortfolioPage} from "./portfolio-public.js";
+import {renderPortfolioPage,bindPortfolioVideo} from "./portfolio-public.js";
 export function portfolioEditor(root){
 const key='ugc-portfolio-draft-v1';
 const defaults={name:'',headline:'Making tech feel human.',about:'Screen-led product demos, practical tutorials and creative technology storytelling.',services:'App demos\nUGC videos\nCreative workflows',contact:'',email:'',instagram:'',tiktok:'',youtube:'',linkedin:'',cta:'Let’s work together',showSocial:true,showInquiry:true,showMediaKit:false,showRates:false,showStats:false,formats:'Short-form UGC videos\nScreen-recorded app demos\nVoiceover tutorials',rates:'UGC video (15–30s): from $125\nApp demo (30–60s): from $175\n3-video package: from $350',terms:'Usage rights, exclusivity and additional revisions quoted separately.',stats:'',statsPeriod:'',photo:'',items:[],showAbout:true,showServices:true,showWork:true,showContact:true,backgroundColor:'#FAF8F3',textColor:'#191919',accentColor:'#315887',cardColor:'#FFFFFF',titleFont:'Georgia',bodyFont:'System',headingSize:'56',servicesHeading:'Making digital feel personal.',servicesIntro:'Clear, creative content that helps people see what technology can do for them.',workHeading:'Ideas worth showing.',workIntro:'A curated collection of demos, creative workflows and thoughtful digital stories.',contactFormTitle:'Tell me about your project.',contactFormIntro:'A few details help me understand the scope, goals and timeline.'};
@@ -77,6 +77,15 @@ const picker=(parent,obj,k,video=false)=>{
  format.onchange=()=>setMedia('Format',format.value);
  for(const [suffix,label,min,max,initial] of [['Radius','Bordes redondeados',0,40,8],['X','Posición horizontal',0,100,50],['Y','Posición vertical',0,100,50],...(!video?[['Zoom','Zoom (%)',100,200,100]]:[])]){const l=el('label'),range=el('input');range.type='range';range.min=String(min);range.max=String(max);range.value=String(obj[k+suffix]??initial);const caption=el('span',label+' · '+range.value);l.append(caption,range);range.oninput=()=>{obj[k+suffix]=Number(range.value);caption.textContent=label+' · '+range.value;refreshMedia()};range.onchange=()=>save();settings.append(l)}
  zone.append(settings);
+ if(video){
+ const playback=el('details');playback.className='portfolio-design';playback.append(el('summary','Reproducción y duración'));
+ const duration=el('p','Duración: carga un video para conocerla.');playback.append(duration);
+ const applyPlayback=()=>{const n=visual.querySelector('video');if(!n)return;n.dataset.clipStart=String(obj.videoStart||0);n.dataset.clipEnd=String(obj.videoEnd||0);n.muted=!!obj.videoMuted||!!obj.videoAutoplay;n.loop=!!obj.videoLoop;n.autoplay=!!obj.videoAutoplay;bindPortfolioVideo(n)};
+ const times={};for(const [key,label] of [['videoStart','Inicio (segundos)'],['videoEnd','Final (segundos; vacío = completo)']]){const l=el('label',label),input=el('input');input.type='number';input.min='0';input.step='0.1';input.value=obj[key]||'';times[key]=input;l.append(input);playback.append(l);input.onchange=()=>{const start=Number(times.videoStart.value||0),end=Number(times.videoEnd.value||0),n=visual.querySelector('video');if(start<0||end<0||(end&&end<=start)||(n&&Number.isFinite(n.duration)&&(start>=n.duration||end>n.duration))){alert('Selecciona un intervalo válido dentro del video.');input.value=obj[key]||'';return}obj.videoStart=start;obj.videoEnd=end;applyPlayback();if(n)n.currentTime=start;save()}}
+ for(const [key,label] of [['videoMuted','Silenciar por defecto'],['videoLoop','Repetir video'],['videoAutoplay','Reproducción automática sin sonido']]){const l=el('label',label),input=el('input');input.type='checkbox';input.style.width='auto';input.checked=!!obj[key];input.onchange=()=>{obj[key]=input.checked;applyPlayback();save()};l.prepend(input);playback.append(l)}
+ const reset=el('button','Restaurar duración original');reset.type='button';reset.onclick=()=>{obj.videoStart=0;obj.videoEnd=0;times.videoStart.value='';times.videoEnd.value='';applyPlayback();const n=visual.querySelector('video');if(n)n.currentTime=0;save()};playback.append(reset);zone.append(playback);
+ const observer=new MutationObserver(()=>{const n=visual.querySelector('video');if(!n)return;applyPlayback();const update=()=>{if(Number.isFinite(n.duration)){duration.textContent='Duración original: '+n.duration.toFixed(1)+' s';times.videoStart.max=String(n.duration);times.videoEnd.max=String(n.duration)}};n.addEventListener('loadedmetadata',update,{once:true});update()});observer.observe(visual,{childList:true});
+ }
 
  input.onchange=async()=>{
   const file=input.files?.[0];if(!file)return;
@@ -86,7 +95,7 @@ const picker=(parent,obj,k,video=false)=>{
   status.textContent='Guardando archivo en este dispositivo…';
   try{
    const id=crypto.randomUUID(),before={...obj};await media(id,file);
-   obj[k+'File']=id;obj[k+'Name']=file.name;delete obj[k];
+   obj[k+'File']=id;obj[k+'Name']=file.name;delete obj[k];if(video){obj.videoStart=0;obj.videoEnd=0;}
    if('approved'in obj)obj.approved=false;
    if(!save()){Object.keys(obj).forEach(key=>delete obj[key]);Object.assign(obj,before);throw Error('No se pudo guardar el borrador')}
    draw();
@@ -147,7 +156,8 @@ frame.onload=()=>{
   const doc=frame.contentDocument;if(!doc?.body)return;
   const fit=()=>{const height=Math.max(doc.documentElement?.scrollHeight||0,doc.body?.scrollHeight||0);frame.style.height=Math.min(Math.max(height+12,520),20000)+'px'};
   fit();
-  for(const node of doc.querySelectorAll('img,video')){node.addEventListener('load',fit);node.addEventListener('loadedmetadata',fit)}
+  for(const video of doc.querySelectorAll('video[data-clip-start]'))bindPortfolioVideo(video);
+   for(const node of doc.querySelectorAll('img,video')){node.addEventListener('load',fit);node.addEventListener('loadedmetadata',fit)}
   if(typeof ResizeObserver!=='undefined'){frameObserver=new ResizeObserver(fit);frameObserver.observe(doc.body)}
  }catch{frame.style.height='800px'}
 };const showPreview=async publicOnly=>{

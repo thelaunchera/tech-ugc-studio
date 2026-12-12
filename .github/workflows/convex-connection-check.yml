@@ -1,0 +1,37 @@
+name: Convex connection check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/convex-connection-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Verify deployment credential without exposing values
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        shell: bash
+        run: |
+          if [ -z "$CONVEX_DEPLOY_KEY" ]; then
+            echo "::error::CONVEX_DEPLOY_KEY is missing"
+            exit 1
+          fi
+          if [[ "$CONVEX_DEPLOY_KEY" != prod:* ]]; then
+            echo "::error::A production deployment key is required"
+            exit 1
+          fi
+          if npx convex env list --names-only >/dev/null 2>&1; then
+            echo "Production deployment credential accepted; no data or configuration changed."
+          else
+            echo "::error::Convex credential verification failed. Check deployment scope and env:view permission."
+            exit 1
+          fi

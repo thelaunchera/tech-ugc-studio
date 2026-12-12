@@ -27,7 +27,7 @@ jobs:
           fi
           log=$(mktemp)
           trap 'rm -f "$log"' EXIT
-          if npx convex env list --names-only >"$log" 2>&1; then
+          if npx convex env list >"$log" 2>&1; then
             echo "Credential accepted; production identity must still be verified."
           else
             if grep -Eqi 'unknown option|unknown argument|unrecognized option' "$log"; then
@@ -41,7 +41,7 @@ jobs:
             elif grep -Eqi 'deployment|project|login' "$log"; then
               echo "::error::Deployment selection or authentication configuration failed"
             else
-              echo "::error::Other CLI failure; raw output withheld to protect credentials"
+              echo "::error::CLI failed without a recognized error; verify deployment selection and credential scope"
             fi
             exit 1
           fi

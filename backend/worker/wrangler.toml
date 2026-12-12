@@ -1,8 +1,11 @@
-name = "tech-ugc-api"
+# Reuse the existing production Worker; never provision a second Worker.
+name = "tech-ugc-studio"
 main = "src/index.js"
 compatibility_date = "2026-12-12"
 workers_dev = false
 preview_urls = false
+# Preserve dashboard-managed runtime settings on subsequent deploys.
+keep_vars = true
 [vars]
 STUDIO_ORIGIN = "https://ugc.thelaunchera.com"
 # Set AUTH_ISSUER, AUTH_AUDIENCE, AUTH_JWKS_URL, OWNER_SUBJECT and DATABASE_URL securely before deployment.

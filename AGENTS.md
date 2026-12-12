@@ -21,4 +21,6 @@ Independent project. Production branch: main. Proposed hostname: ugc.thelauncher
 Test authorization, persistence, mobile navigation, error handling, and cross-device synchronization. Never claim deployment or tests succeeded without evidence.
 
 ## Backend decision — 2026-12-11
-Owner approved replacing Convex with Neon PostgreSQL, a dedicated Cloudflare Worker and a private R2 bucket. Implementation begins December 12, 2026. Do not deploy Convex or run further credential diagnostics. Preserve existing frontend, local drafts, media and export flows; legacy Convex source is reference only until replacement is verified. Use separate resources for Tech UGC Studio, never other brands' databases, workers or buckets. Do not enable paid resources without owner approval. Follow BACKEND-MIGRATION.md.
+Owner approved replacing Convex with Neon PostgreSQL, a dedicated Cloudflare Worker and private Google Drive storage. Implementation begins December 12, 2026. Do not deploy Convex or run further credential diagnostics. Preserve existing frontend, local drafts, media and export flows; legacy Convex source is reference only until replacement is verified. Use separate resources for Tech UGC Studio, never other brands' databases, workers, folders or buckets. Do not enable paid resources without owner approval. Follow BACKEND-MIGRATION.md.
+
+No new R2 buckets or uploads; any later limited public-media R2 use requires separate owner approval. Validate Drive OAuth, quotas and video playback before enabling public publishing.

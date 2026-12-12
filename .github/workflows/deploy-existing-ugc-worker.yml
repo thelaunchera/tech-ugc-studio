@@ -1,4 +1,6 @@
-name: Deploy existing Tech UGC Worker
+# Cloudflare Workers Builds is the sole deployment path for tech-ugc-studio.
+# This workflow only verifies public authentication boundaries, never deploys.
+name: Verify existing Tech UGC Worker
 on:
   workflow_dispatch:
   push:
@@ -7,82 +9,26 @@ on:
       - '.github/workflows/deploy-existing-ugc-worker.yml'
 permissions:
   contents: read
-concurrency:
-  group: tech-ugc-worker-production
-  cancel-in-progress: false
 jobs:
-  deploy:
-    if: github.ref == 'refs/heads/main'
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Test Worker
-        working-directory: backend/worker
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund
-          npm run check
-          npm test
-      - name: Verify existing Worker and safe configuration
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CF_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || vars.CF_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || ! [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[a-fA-F0-9]{32}$ ]]; then
-            echo "::error::Existing Cloudflare deployment credentials are unavailable in this repository."
-            exit 1
-          fi
-          file=$(mktemp)
-          trap 'rm -f "$file"' EXIT
-          status=$(curl --silent --show-error --max-time 30 --output "$file" --write-out '%{http_code}' \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/tech-ugc-studio/settings")
-          if [ "$status" != 200 ]; then
-            echo "::error::Existing Worker verification failed (HTTP $status). No deployment attempted."
-            exit 1
-          fi
-          python3 - "$file" <<'PY'
-          import json,sys
-          data=json.load(open(sys.argv[1]))
-          if data.get('success') is not True:
-              sys.exit('Worker verification failed.')
-          bindings=data.get('result',{}).get('bindings')
-          if not isinstance(bindings,list):
-              sys.exit('Cannot safely verify existing bindings.')
-          if any(b.get('type') not in ('plain_text','secret_text') for b in bindings):
-              sys.exit('Unexpected binding types; preserve them before deploying.')
-          names={b.get('name') for b in bindings}
-          if not {'DATABASE_URL','AUTH_ISSUER','OWNER_SUBJECT'}.issubset(names):
-              sys.exit('Required existing runtime bindings are missing. No deployment attempted.')
-          if any(b.get('name')=='ENABLE_OTP_LOGIN' and (b.get('type')!='plain_text' or b.get('text')=='true') for b in bindings):
-              sys.exit('OTP already enabled or cannot verify flag; do not overwrite an active configuration.')
-          print('Existing Worker verified; required bindings present.')
-          PY
-      - name: Deploy to verified existing Worker
-        working-directory: backend/worker
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CF_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || vars.CF_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: 'false'
-        run: |
-          npx --no-install wrangler deploy --config wrangler.toml --name tech-ugc-studio --keep-vars --var ENABLE_SESSIONS:true --var ENABLE_OTP_LOGIN:false
-      - name: Verify production endpoints without authentication
+      - name: Verify deployed session and access boundaries
         run: |
           set -euo pipefail
           file=$(mktemp)
           trap 'rm -f "$file"' EXIT
+          failed=0
           for endpoint in session workspace media; do
             status=$(curl --silent --show-error --max-time 20 --output "$file" --write-out '%{http_code}' "https://ugc.thelaunchera.com/v1/$endpoint")
             echo "$endpoint: HTTP $status"
-            test "$status" = 401
-            if [ "$endpoint" = session ]; then
-              python3 -c 'import json,sys; x=json.load(open(sys.argv[1])); assert x.get("authenticated") is False and x.get("otpAvailable") is False' "$file"
+            if [ "$status" != 401 ]; then failed=1; fi
+            if [ "$endpoint" = session ] && [ "$status" = 401 ]; then
+              python3 -c 'import json,sys; x=json.load(open(sys.argv[1])); assert x.get("authenticated") is False and isinstance(x.get("otpAvailable"),bool); print("OTP available:",x["otpAvailable"])' "$file" || failed=1
             fi
           done
           status=$(curl --silent --show-error --max-time 20 --output "$file" --write-out '%{http_code}' -X POST -H 'Origin: https://unauthorized.example.test' -H 'Content-Type: application/json' --data '{}' 'https://ugc.thelaunchera.com/v1/session/code/send')
           echo "Cross-origin code request: HTTP $status"
-          test "$status" = 403
+          if [ "$status" != 403 ]; then failed=1; fi
+          exit "$failed"

@@ -53,3 +53,43 @@ test('Session creation requires trusted origin and verified identity; logout rev
  assert.equal(sessions.size,0);
  assert.equal((await handle(req('/v1/session',{headers:{Cookie:cookie}}),env)).status,401);
 });
+
+test('OTP only calls provider for reserved owner, rejects wrong code, and persists a valid session',async()=>{
+ const e={...env,ENABLE_OWNER_OTP:'true'};
+ let reserved=false, sends=0, verifies=0;
+ const sessions=new Map();
+ const expected=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('owner@example.test'))),b=>b.toString(16).padStart(2,'0')).join('');
+ const connect=()=>async(strings,...values)=>{
+  const sql=strings.join('?');
+  if(sql.includes('ugc.reserve_login')){
+   if(values[0]!==expected)return [];
+   if(values[1]){if(reserved)return [];reserved=true;}
+   else if(!reserved)return [];
+   return [{issuer:e.AUTH_ISSUER,subject:e.OWNER_SUBJECT}];
+  }
+  if(sql.includes('ugc.create_session')){sessions.set(values[2],true);return [{expires_at:'fixture'}];}
+  if(sql.includes('ugc.read_session'))return sessions.has(values[0])?[{auth_issuer:e.AUTH_ISSUER,auth_subject:e.OWNER_SUBJECT}]:[];
+  throw Error('Unexpected SQL');
+ };
+ const handle=createHandler({connect,verifyOwnerOtp:async(_env,action,email,otp)=>{
+  assert.equal(email,'owner@example.test');
+  if(action==='send'){sends++;return true;}
+  verifies++;return otp==='123456'?e.OWNER_SUBJECT:null;
+ }});
+ const post=(action,body,site=origin)=>new Request(origin+'/v1/session/otp/'+action,{method:'POST',headers:{Origin:site,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await handle(post('send',{email:'owner@example.test'}),{...e,ENABLE_OWNER_OTP:'false'})).status,503);
+ assert.equal((await handle(post('send',{email:'owner@example.test'},'https://other.example.test'),e)).status,403);
+ assert.equal((await handle(post('send',{email:'other@example.test'}),e)).status,202);
+ assert.equal(sends,0);
+ assert.equal((await handle(post('send',{email:'OWNER@example.test'}),e)).status,202);
+ assert.equal((await handle(post('send',{email:'owner@example.test'}),e)).status,202);
+ assert.equal(sends,1);
+ assert.equal((await handle(post('verify',{email:'other@example.test',otp:'123456'}),e)).status,401);
+ assert.equal(verifies,0);
+ assert.equal((await handle(post('verify',{email:'owner@example.test',otp:'000000'}),e)).status,401);
+ const valid=await handle(post('verify',{email:'owner@example.test',otp:'123456'}),e);
+ assert.equal(valid.status,200);
+ assert.equal(sessions.size,1);
+ const cookie=valid.headers.get('Set-Cookie').split(';')[0];
+ assert.equal((await handle(req('/v1/session',{headers:{Cookie:cookie}}),e)).status,200);
+});

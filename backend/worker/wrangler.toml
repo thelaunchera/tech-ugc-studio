@@ -11,6 +11,6 @@ STUDIO_ORIGIN = "https://ugc.thelaunchera.com"
 AUTH_ISSUER = "https://ep-noisy-mountain-bds28lxs.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth"
 AUTH_JWKS_URL = "https://ep-noisy-mountain-bds28lxs.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json"
 ENABLE_SESSIONS = "true"
-ENABLE_OTP_LOGIN = "false"
+ENABLE_OTP_LOGIN = "true"
 # DATABASE_URL and OWNER_SUBJECT must remain dashboard-managed; never commit them.
 # AUTH_AUDIENCE is only needed for legacy JWT login.

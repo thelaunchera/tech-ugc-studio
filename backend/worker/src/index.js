@@ -85,7 +85,8 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const uploadRoute=['/v1/media/begin','/v1/media/complete'].includes(path);
     const mediaMatch=/^\/v1\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i.exec(path);
     const mediaStatus=path==='/v1/media/status';
-    const libraryRoute=mediaStatus||path==='/v1/media'||!!mediaMatch;
+    const importsRoute=path==='/v1/imports';
+    const libraryRoute=importsRoute||mediaStatus||path==='/v1/media'||!!mediaMatch;
     const otpRoute=['/v1/session/code/send','/v1/session/code/verify'].includes(path);
     const sessionRoute=otpRoute||['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
     if(path!=='/v1/workspace' && !uploadRoute && !libraryRoute && !sessionRoute) return json({error:'Not found'},404,cors);
@@ -155,6 +156,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       }
       const subject=env.ENABLE_SESSIONS==='true'?await sessionIdentity(sql,token,env):await authenticate(request,env);
       if(!subject)return json({error:'Unauthorized'},401,cors);
+      if(importsRoute){const rows=await sql`SELECT * FROM ugc.read_pending_imports(${env.AUTH_ISSUER},${subject})`;return json({imports:rows.map(r=>({key:r.import_key,records:r.payload}))},200,cors);}
       if(mediaStatus)return json(await checkDriveReadiness(env),200,cors);
       if(libraryRoute){
         if(env.ENABLE_DRIVE_READS!=='true')return json({error:'Library unavailable'},503,cors);

@@ -149,6 +149,17 @@ header .header-actions button{border-radius:11px;border-color:#d1dfe7;background
  .ugc-upload{padding:12px}
  .home-intro h2{font-size:29px}
 }
+.owner-access{width:min(420px,calc(100% - 32px));padding:0;border:1px solid #d1dfe7;border-radius:20px;background:#faf8f3;color:#191919;box-shadow:0 18px 80px #19191930}
+.owner-access::backdrop{background:#19191970}
+.owner-access form{margin:0;padding:24px;border:0;box-shadow:none;background:transparent}
+.owner-access h2{margin:0 0 10px;font-family:Georgia,serif;font-weight:400;font-size:28px}
+.owner-access label{display:block;margin:16px 0 0;font-size:13px;font-weight:600}
+.owner-access label[hidden],.owner-access button[hidden]{display:none!important}
+.owner-access input{display:block;width:100%;margin:7px 0 0;min-height:46px}
+.owner-access-actions{display:flex;flex-wrap:wrap;gap:8px}
+.owner-access-actions button[type=submit]{background:#193960;color:white;border-color:#193960}
+.owner-access [role=status]{min-height:1.5em;font-size:13px}
+.dark .owner-access{background:#252e3c;color:#f4f6fa;border-color:#48586e}
 </style></head><body><header><small>CREATOR WORKSPACE · 2027</small><img class="brand-logo light-logo" src="./assets/brand/logo-claro.png" width="720" height="230" alt="Tech UGC Studio"><img class="brand-logo dark-logo" src="./assets/brand/logo-oscuro.png" width="720" height="230" alt="" aria-hidden="true"><h1 class="visually-hidden">Tech UGC Studio</h1><div>Making tech feel human.</div><div class="header-actions"><button id="nav-toggle" aria-controls="nav" aria-expanded="false" type="button">☰ Menú</button><button id="theme" type="button">◐ Apariencia</button></div></header><main><p class="muted">GitHub Studio · funciona sin AppDeploy. Los datos se guardan en este dispositivo, no en el repositorio. Usa Ajustes → Copias de seguridad antes de cambiar de teléfono.</p><nav id="nav"></nav><div id="view"></div></main><script type="module">
 import starter from "./starter-data.js";
 import plannedPrompts from "./planned-prompts.js";
@@ -156,6 +167,8 @@ import {portfolioEditor} from "./portfolio-editor.js";
 import {notificationCenter} from "./notification-center.js";
 import {integrationCenter} from "./integration-center.js";
 import {settingsCenter} from "./settings-center.js";
+import {createStudioSession} from "./studio-session-client.js";
+import {mountOwnerAccess} from "./studio-owner-access.js";
 if("serviceWorker" in navigator && window.isSecureContext)navigator.serviceWorker.register("./studio-sw.js").catch(console.warn);
 const modules=['Dashboard','Calendario','Producción','Biblioteca','Tendencias','Oportunidades','Inquiries','CRM','Campañas','Entregas','Portfolio','Ingresos','Analytics','Tareas','Ideas','Prompts','Integraciones','Notificaciones','Ajustes'];
 const moduleIcons={Dashboard:'dashboard.png',Calendario:'calendario.png','Producción':'produccion.png',Biblioteca:'biblioteca.png',Oportunidades:'oportunidades.png',Inquiries:'inquiries.png',CRM:'crm.png','Campañas':'campanas.png',Entregas:'entregas.png',Portfolio:'portfolio.png',Ingresos:'ingresos.png',Ideas:'ideas.png',Integraciones:'integraciones.png',Notificaciones:'notificaciones.png',Ajustes:'ajustes.png'};
@@ -179,12 +192,20 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  status.setAttribute('role','status');status.textContent='Guardado local. ';
  note.replaceChildren(status,action);
  const key='ugc-studio-v1', version='ugc-sync-revision-v1';
- let session,revision=null,busy=false,pending=null,timer;
+ const session=createStudioSession({apiOrigin:location.origin});
+ let revision=null,busy=false,pending=null,timer;
+ let syncStarting=false;
+ const account=mountOwnerAccess({session,host:document.querySelector('.header-actions'),
+  canLogout:()=>{if(busy||syncStarting){say('Espera a que termine la sincronización.');return false}return true},
+  onLogout:()=>{revision=null;pending=null;clearTimeout(timer);mediaClient=null;action.disabled=false;say('Sesión cerrada. Tus borradores siguen en este dispositivo.');},
+  onLogin:()=>{say('Sesión iniciada. Puedes sincronizar tus registros.');action.disabled=false;}
+ });
  const say=text=>{status.textContent=text+' '};
  const pause=err=>{
   revision=null;clearTimeout(timer);pending=null;
   say(err.code==='CONFLICT'?'Otra sesión guardó cambios. Se conserva tu copia local.':
    err.code==='SESSION_EXPIRED'?'Inicia sesión para sincronizar.':'Sin sincronizar. Se conserva tu copia local.');
+  if(err.code==='SESSION_EXPIRED')account.markSignedOut();
   action.disabled=false;
  };
  async function flush(){
@@ -209,11 +230,9 @@ if(location.origin==='https://ugc.thelaunchera.com'){
   }catch(err){pause(err)}
  };
  action.onclick=async()=>{
-  if(busy)return;
-  action.disabled=true;
+  if(busy||syncStarting)return;
+  syncStarting=true;action.disabled=true;
   try{
-   const {createStudioSession}=await import('./studio-session-client.js');
-   session=createStudioSession({apiOrigin:location.origin});
    if(!await session.restore())throw Object.assign(Error(),{code:'SESSION_EXPIRED'});
    const {createDriveMediaClient}=await import('./drive-media-client.js');
    mediaClient=createDriveMediaClient({apiOrigin:location.origin,sessionMode:true});
@@ -239,7 +258,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
     if(remote.revision>0&&!confirm('¿Guardar los cambios locales en tu cuenta y activar la sincronización durante esta sesión?')){revision=null;action.disabled=false;return}
     queueWorkspace();
    }else say('Sincronización activa durante esta sesión.');
-  }catch(err){pause(err)}
+  }catch(err){pause(err)}finally{syncStarting=false;}
  };
 }
 const menu=document.querySelector('#nav-toggle');

@@ -15,7 +15,7 @@ async function identity(request, env) {
     if(url.protocol!=='https:') return null;
     if(!jwksCache.has(url.href)) jwksCache.set(url.href,createRemoteJWKSet(url));
     const {payload} = await jwtVerify(auth.slice(7),jwksCache.get(url.href),{
-      issuer:env.AUTH_ISSUER,audience:env.AUTH_AUDIENCE,algorithms:['RS256','ES256'],requiredClaims:['sub','exp','iat']
+      issuer:env.AUTH_ISSUER,audience:env.AUTH_AUDIENCE,algorithms:['RS256','ES256','EdDSA'],requiredClaims:['sub','exp','iat']
     });
     return payload.sub===env.OWNER_SUBJECT ? payload.sub : null;
   } catch { return null; }

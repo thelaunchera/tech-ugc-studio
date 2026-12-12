@@ -38,6 +38,8 @@ test('fully configured contact form prepares email only, without fake delivery',
 });
 test('missing email is explained in editor preview and hidden publicly',()=>{
  assert.match(renderPortfolioPage(base,{preview:true}),/Add your business email/);
+ assert.match(renderPortfolioPage(base,{preview:true}),/data-contact-form/);
+ assert.match(renderPortfolioPage(base,{preview:true}),/Contact form preview/);
  assert.doesNotMatch(renderPortfolioPage(base,{preview:false}),/id="contact"/);
 });
 test('section titles and contact wording stay owner-editable',()=>{

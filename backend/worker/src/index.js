@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { validateMedia, beginDriveUpload, verifyDriveUpload } from './drive.js';
 
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), {
   status, headers: {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}
@@ -32,7 +33,7 @@ async function boundedJson(request) {
     return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   } finally {reader.releaseLock();}
 }
-export function createHandler({authenticate=identity,connect=env=>neon(env.DATABASE_URL)}={}) {
+export function createHandler({authenticate=identity,connect=env=>neon(env.DATABASE_URL),beginUpload=beginDriveUpload,verifyUpload=verifyDriveUpload}={}) {
   return async (request,env)=>{
     const path=new URL(request.url).pathname;
     const origin=request.headers.get('Origin');
@@ -40,15 +41,37 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     if(origin && origin!==env.STUDIO_ORIGIN) return json({error:'Forbidden'},403);
     const cors=origin===env.STUDIO_ORIGIN && origin ? {'Access-Control-Allow-Origin':origin,'Vary':'Origin'} : {};
     if(request.method==='OPTIONS') return origin===env.STUDIO_ORIGIN && origin
-      ? new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'GET,PUT,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Max-Age':'600'}})
+      ? new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'GET,PUT,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Max-Age':'600'}})
       : json({error:'Forbidden'},403);
-    if(path!=='/v1/workspace') return json({error:'Not found'},404,cors);
-    if(!['GET','PUT'].includes(request.method)) return json({error:'Method not allowed'},405,cors);
+    const uploadRoute=['/v1/media/begin','/v1/media/complete'].includes(path);
+    if(path!=='/v1/workspace' && !uploadRoute) return json({error:'Not found'},404,cors);
+    if(!(uploadRoute?['POST']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
     const subject=await authenticate(request,env);
     if(!subject) return json({error:'Unauthorized'},401,cors);
     try {
       const sql=connect(env);
+      if(uploadRoute){
+        if(env.ENABLE_DRIVE_UPLOADS!=='true') return json({error:'Uploads unavailable'},503,cors);
+        let input;try{input=await boundedJson(request);}catch{return json({error:'Invalid request'},400,cors);}
+        if(!input || typeof input!=='object' || Array.isArray(input)) return json({error:'Invalid request'},400,cors);
+        if(path==='/v1/media/begin'){
+          let media;try{media=validateMedia(input);}catch{return json({error:'Unsupported file or size'},400,cors);}
+          const marker=crypto.randomUUID();
+          const rows=await sql`SELECT * FROM ugc.create_upload_grant(${env.AUTH_ISSUER},${subject},${marker}::uuid,${media.name},${media.mime},${media.size}::bigint)`;
+          if(!rows.length) return json({error:'Upload unavailable or limit reached'},429,cors);
+          const upload=await beginUpload(env,media,fetch,marker);
+          return json({grantId:rows[0].grant_id,expiresAt:rows[0].expires_at,sessionUrl:upload.sessionUrl},201,cors);
+        }
+        if(typeof input.grantId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.grantId)||typeof input.fileId!=='string'||!/^[A-Za-z0-9_-]{1,200}$/.test(input.fileId)) return json({error:'Invalid upload confirmation'},400,cors);
+        const grants=await sql`SELECT * FROM ugc.read_upload_grant(${env.AUTH_ISSUER},${subject},${input.grantId}::uuid)`;
+        if(!grants.length) return json({error:'Upload authorization unavailable'},404,cors);
+        const grant=grants[0];
+        const media=await verifyUpload(env,input.fileId,{...grant,size:Number(grant.size)});
+        const rows=await sql`SELECT * FROM ugc.complete_upload_grant(${env.AUTH_ISSUER},${subject},${input.grantId}::uuid,${media.driveFileId})`;
+        if(!rows.length) return json({error:'Upload cannot be confirmed'},409,cors);
+        return json({mediaId:rows[0].media_id,filename:media.filename,mimeType:media.mimeType,sizeBytes:media.sizeBytes},200,cors);
+      }
       if(request.method==='GET'){
         const rows=await sql`SELECT * FROM ugc.read_workspace(${env.AUTH_ISSUER},${subject})`;
         if(!rows.length) return json({error:'Forbidden'},403,cors);

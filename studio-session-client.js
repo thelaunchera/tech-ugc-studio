@@ -11,6 +11,13 @@ export function createStudioSession({apiOrigin,request=fetch}){
   if(typeof data.authenticated!=='boolean')throw Error('Invalid session response');
   return data.authenticated;
  }
+ async function accessStatus(){
+  const res=await request(new URL('/v1/session',base),{method:'GET',credentials:'include',cache:'no-store',redirect:'error'});
+  if(res.status!==200&&res.status!==401)throw Object.assign(Error('Session unavailable'),{code:'UNAVAILABLE'});
+  const data=await res.json();
+  if(typeof data?.authenticated!=='boolean'||data.authenticated!==(res.status===200))throw Object.assign(Error('Invalid session response'),{code:'UNAVAILABLE'});
+  return {authenticated:data.authenticated,otpAvailable:data.otpAvailable===true};
+ }
  async function code(route,email,otp){
   if(typeof email!=='string'||email.length>254||!/^\S+@\S+\.\S+$/.test(email.trim()))throw Object.assign(Error('Invalid email'),{code:'INVALID_EMAIL'});
   if(route==='verify'&&(typeof otp!=='string'||!/^\d{6}$/.test(otp)))throw Object.assign(Error('Invalid code'),{code:'INVALID_CODE'});
@@ -47,6 +54,7 @@ export function createStudioSession({apiOrigin,request=fetch}){
   readWorkspace:()=>workspace(),
   saveWorkspace:(payload,revision)=>workspace({payload,revision}),
   restore:()=>call('/v1/session'),
+  accessStatus,
   login:async token=>{if(typeof token!=='string'||!token||token.length>16000)throw Error('Sign in required');return call('/v1/session/login','POST',token);},
   logout:()=>call('/v1/session/logout','POST')
  });

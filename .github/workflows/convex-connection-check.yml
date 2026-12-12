@@ -1,11 +1,6 @@
 name: Convex connection check
 on:
   workflow_dispatch:
-    inputs:
-      deployment_url:
-        description: "Production Deployment URL from Convex Settings (not a key)"
-        required: false
-        type: string
   push:
     branches: [main]
     paths: ['.github/workflows/convex-connection-check.yml']
@@ -16,54 +11,53 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --ignore-scripts --no-audit --no-fund
-      - name: Read-only Convex authentication
+      - name: Authenticate against the confirmed production endpoint
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-          EXPECTED_URL: https://quixotic-alpaca-416.convex.cloud
         shell: bash
         run: |
-          if [ -z "$CONVEX_DEPLOY_KEY" ]; then
-            echo "::error::CONVEX_DEPLOY_KEY is missing"
-            exit 1
-          fi
-          export CI=true
-          if [ -n "$EXPECTED_URL" ]; then
-            python3 - <<'PY'
-          import os, urllib.request, urllib.error, urllib.parse, re, sys
-          url = urllib.parse.urlsplit(os.environ["EXPECTED_URL"].strip())
-          if url.scheme != "https" or not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*\.convex\.cloud", url.netloc) or url.path not in ("", "/") or url.query or url.fragment:
-              sys.exit("::error::Use the HTTPS .convex.cloud Deployment URL from Convex Settings")
+          python3 - <<'PY'
+          import os, urllib.request, urllib.error, json, sys
+          target = "quixotic-alpaca-416"
+          key = os.environ.get("CONVEX_DEPLOY_KEY", "").strip()
+          if not key:
+              sys.exit("::error::Missing deployment credential")
+          if key.startswith("Convex "):
+              key = key[len("Convex "):].strip()
+          if "|" in key:
+              scope, token = key.split("|", 1)
+              if scope != "prod:" + target:
+                  sys.exit("::error::Credential targets a different deployment or environment")
+              if not token:
+                  sys.exit("::error::Credential token is empty")
+              candidates = [token, key]
+          else:
+              candidates = [key]
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
                   return None
           opener = urllib.request.build_opener(NoRedirect())
-          key = os.environ["CONVEX_DEPLOY_KEY"].strip()
-          req = urllib.request.Request("https://" + url.netloc + "/api/v1/list_environment_variables", headers={"Authorization": "Convex " + key, "Accept": "application/json"})
-          try:
-              with opener.open(req, timeout=20) as response:
-                  if response.status != 200:
-                      sys.exit("::error::Unexpected HTTP status")
-                  print("Convex authenticated read-only request returned HTTP 200. No response values logged.")
-          except urllib.error.HTTPError as exc:
-              sys.exit("::error::Convex returned HTTP " + str(exc.code))
-          except (urllib.error.URLError, ValueError, TimeoutError):
-              sys.exit("::error::Convex endpoint connection failed")
+          for i, candidate in enumerate(candidates):
+              req = urllib.request.Request("https://" + target + ".convex.cloud/api/v1/list_environment_variables", headers={"Authorization": "Convex " + candidate, "Accept": "application/json"})
+              try:
+                  with opener.open(req, timeout=20) as response:
+                      data = json.load(response)
+                      if response.status != 200 or not isinstance(data.get("environmentVariables"), dict):
+                          sys.exit("::error::Unexpected authenticated response schema")
+                      print("Verified production deployment: " + target + " (HTTP 200). No values logged or changed.")
+                      sys.exit(0)
+              except urllib.error.HTTPError as exc:
+                  # Report only allowlisted classifications, never response bodies or credential fragments.
+                  raw = exc.read(8192).decode("utf-8", "replace").lower()
+                  reason = "unclassified"
+                  for category, terms in [("malformed authorization", ["malformed", "invalid authorization", "invalid admin key"]), ("permission denied", ["permission", "forbidden"]), ("invalid credential", ["invalid key", "invalid token", "unauthorized"]), ("incorrect deployment", ["deployment mismatch", "wrong deployment"]), ("bad request", ["bad request"])]:
+                      if any(term in raw for term in terms):
+                          reason = category
+                          break
+                  print("Credential representation " + str(i+1) + ": HTTP " + str(exc.code) + " (" + reason + ")")
+                  if exc.code not in (400,401,403):
+                      break
+              except (urllib.error.URLError, ValueError, TimeoutError):
+                  sys.exit("::error::Connection or response validation failed")
+          sys.exit("::error::No credential representation authenticated against the confirmed production endpoint")
           PY
-          else
-            log=$(mktemp)
-            trap 'rm -f "$log"' EXIT
-            if npx convex env list --names-only >"$log" 2>&1; then
-              echo "Convex CLI authenticated successfully. Explicit production URL required to confirm target."
-            else
-              echo "::error::CLI could not resolve or authenticate deployment. Set repository variable CONVEX_DEPLOYMENT_URL to the exact production HTTPS URL; the next run will use the official deployment API without interpreting key format."
-              exit 1
-            fi
-          fi
-          echo "No deployment performed. Confirm production identity separately before deploying."

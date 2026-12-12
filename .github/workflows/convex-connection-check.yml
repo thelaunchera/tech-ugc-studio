@@ -1,94 +1,10 @@
-name: Convex connection check
+name: Convex connection check (retired)
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/convex-connection-check.yml']
 permissions:
   contents: read
 jobs:
-  verify:
+  retired:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --ignore-scripts --no-audit --no-fund
-      - name: Official CLI authentication check
-        env:
-          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-          CI: 'true'
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import os, subprocess, sys
-          env = os.environ.copy()
-          key = env.get("CONVEX_DEPLOY_KEY", "").strip()
-          if not key:
-              sys.exit("::error::Missing credential")
-          if key.startswith("CONVEX_DEPLOY_KEY="):
-              key = key.split("=",1)[1].strip()
-          if len(key)>1 and key[0]==key[-1] and key[0] in ("'", '"'):
-              key = key[1:-1].strip()
-          # Let the official CLI interpret credential formats; do not reject unknown prefixes.
-          # No writes are performed by this diagnostic.
-          env["CONVEX_DEPLOY_KEY"] = key
-          env.pop("CONVEX_DEPLOYMENT", None)
-          env.pop("CONVEX_URL", None)
-          help_result = subprocess.run(["npx","--no-install","convex","env","list","--help"],capture_output=True,text=True,env=env)
-          if help_result.returncode:
-              sys.exit("::error::CLI help failed")
-          help_text = help_result.stdout + help_result.stderr
-          cmd = ["npx","--no-install","convex","env","list"]
-          if "--names-only" in help_text:
-              cmd.append("--names-only")
-          result = subprocess.run(cmd,capture_output=True,text=True,env=env,timeout=90)
-          if result.returncode == 0:
-              print("Official CLI accepted credential; no environment values logged.")
-              if key.startswith("prod:quixotic-alpaca-416|"):
-                  print("Production scope verified.")
-                  sys.exit(0)
-              # Independently verify the explicit production URL using the original credential.
-              import urllib.request, urllib.error
-              class NoRedirect(urllib.request.HTTPRedirectHandler):
-                  def redirect_request(self, req, fp, code, msg, headers, newurl):
-                      return None
-              opener = urllib.request.build_opener(NoRedirect())
-              req = urllib.request.Request("https://quixotic-alpaca-416.convex.cloud/api/v1/list_environment_variables", headers={"Authorization": "Convex " + key})
-              try:
-                  with opener.open(req, timeout=20) as response:
-                      if response.status == 200:
-                          print("Explicit production endpoint authenticated. No values logged.")
-                          sys.exit(0)
-              except urllib.error.HTTPError as exc:
-                  print("Explicit production endpoint HTTP status: " + str(exc.code))
-              sys.exit("::error::CLI accepted credential but production endpoint not independently verified")
-          import re
-          output = result.stdout + result.stderr
-          # Never expose credential fragments or unexpected server response text.
-          output = re.sub(r"\x1b\[[0-9;]*m", "", output)
-          output = output.replace(key, "[REDACTED]")
-          for part in key.split("|"):
-              if len(part)>5:
-                  output = output.replace(part, "[REDACTED]")
-          # Only emit fixed diagnostic phrases; report actual deployment scope separately.
-          scope = key.split("|",1)[0] if "|" in key else ""
-          print("Scope classification: " + ("expected production" if scope=="prod:quixotic-alpaca-416" else "other production" if scope.startswith("prod:") else "preview" if scope.startswith("preview:") else "development" if scope.startswith("dev:") else "project" if scope.startswith("project:") else "team" if scope.startswith("team:") else "target admin key" if scope=="quixotic-alpaca-416" else "unrecognized"))
-          phrases = ["Invalid Convex deploy key", "Invalid deployment key", "Invalid admin key", "Invalid deployment name", "Invalid access token", "Invalid deploy key", "Could not authenticate", "Failed to authenticate", "Unauthorized", "Forbidden", "Deployment not found", "Project not found", "Unknown deployment", "Invalid project", "Invalid token", "Not authenticated", "401", "403", "404"]
-          for phrase in phrases:
-              if phrase.lower() in output.lower():
-                  print("CLI exact matched diagnostic: "+phrase)
-          raw = output.lower()
-          categories = {"invalid deploy key": ["invalid deploy key","invalid deployment key","malformed"],"authentication": ["unauthorized","authentication","401"],"permission": ["forbidden","403"],"deployment selection": ["deployment","project"],"network": ["fetch failed","network","timeout","enotfound"],"unsupported command": ["unknown option","unknown command"],"login required": ["log in","login","logged in"]}
-          print("CLI exit code: "+str(result.returncode))
-          print("CLI output present: "+str(bool(raw.strip())))
-          print("Credential has deployment scope delimiter: "+str("|" in key))
-          for category, terms in categories.items():
-              if any(term in raw for term in terms):
-                  print("Diagnostic category: "+category)
-          sys.exit("::error::Official CLI authentication failed")
-          PY
+      - run: echo "Convex retired by owner decision. See BACKEND-MIGRATION.md. No credentials accessed."

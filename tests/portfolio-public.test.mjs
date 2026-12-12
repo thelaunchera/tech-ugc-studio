@@ -15,6 +15,7 @@ test('responsive semantic editorial portfolio with an empty project gallery',()=
 test('public portfolio hides empty selected work rather than a blank section',()=>{
  const html=renderPortfolioPage(base,{preview:false});
  assert.doesNotMatch(html,/id="work"/);
+ assert.doesNotMatch(html,/<a href="#work">Work<\/a>/);
  assert.doesNotMatch(html,/<div class="work-empty"/);
 });
 test('approved projects appear publicly and video has playback controls',()=>{

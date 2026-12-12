@@ -53,3 +53,11 @@ test('Session creation requires trusted origin and verified identity; logout rev
  assert.equal(sessions.size,0);
  assert.equal((await handle(req('/v1/session',{headers:{Cookie:cookie}}),env)).status,401);
 });
+
+test('Cookie sessions do not require unused JWT configuration',async()=>{
+ const {handle}=fixture();const cookieEnv={...env,AUTH_AUDIENCE:'',AUTH_JWKS_URL:''};
+ assert.equal((await handle(req('/v1/session'),cookieEnv)).status,401);
+ assert.equal((await handle(req('/v1/workspace'),cookieEnv)).status,401);
+ assert.equal((await handle(req('/v1/session/login',{method:'POST',headers:{Origin:origin,Authorization:'Bearer valid-fixture'}}),cookieEnv)).status,503);
+ assert.equal((await handle(req('/v1/session'),{...cookieEnv,OWNER_SUBJECT:''})).status,503);
+});

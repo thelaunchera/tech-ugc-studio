@@ -33,6 +33,7 @@ jobs:
           for file in ./*.js; do node --check "$file"; done
           node --test tests/portfolio-public.test.mjs
           node --test tests/workspace-handler.test.mjs
+          node --test tests/studio-session-client.test.mjs
           python3 - <<'PY'
           import json, struct
           from pathlib import Path

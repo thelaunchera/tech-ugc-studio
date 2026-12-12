@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHandler} from '../src/index.js';
 const origin='https://studio.example.test', email='owner@example.test';
-const env={STUDIO_ORIGIN:origin,AUTH_ISSUER:'https://auth.example.test/auth',AUTH_AUDIENCE:'fixture',AUTH_JWKS_URL:'https://auth.example.test/jwks',OWNER_SUBJECT:'owner-fixture',DATABASE_URL:'fixture',ENABLE_SESSIONS:'true',ENABLE_OTP_LOGIN:'true'};
+const env={STUDIO_ORIGIN:origin,AUTH_ISSUER:'https://auth.example.neon.tech/auth',AUTH_AUDIENCE:'fixture',AUTH_JWKS_URL:'https://auth.example.test/jwks',OWNER_SUBJECT:'owner-fixture',DATABASE_URL:'fixture',ENABLE_SESSIONS:'true',ENABLE_OTP_LOGIN:'true'};
 const make=({allowed=true,providerId=env.OWNER_SUBJECT,verified=true}={})=>{
  const calls=[],sessions=[];
  const handle=createHandler({connect:()=>async(strings,...values)=>{
@@ -34,7 +34,7 @@ test('Denied reservation never calls identity provider; send response is uniform
 test('Verified matching owner exchanges OTP for a secure local session',async()=>{
  const {post,calls,sessions}=make();
  assert.equal((await post('send',{email})).status,202);
- assert.equal(calls[0].url,env.AUTH_ISSUER+'/email-otp/send-verification-otp');
+ assert.equal(String(calls[0].url),env.AUTH_ISSUER+'/email-otp/send-verification-otp');
  const response=await post('verify',{email,otp:'123456'});
  assert.equal(calls[1].url,env.AUTH_ISSUER+'/sign-in/email-otp');
  assert.equal(response.status,200);

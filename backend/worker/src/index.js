@@ -59,7 +59,7 @@ async function boundedJson(request) {
     return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   } finally {reader.releaseLock();}
 }
-export function createHandler({authenticate=identity,connect=env=>neon(env.DATABASE_URL),beginUpload=beginDriveUpload,verifyUpload=verifyDriveUpload,readMedia=readDriveMedia,authRequest=fetch}={}) {
+export function createHandler({authenticate=identity,connect=env=>neon(env.DATABASE_URL),beginUpload=beginDriveUpload,verifyUpload=verifyDriveUpload,readMedia=readDriveMedia,authRequest=(url,options)=>globalThis.fetch(url,options)}={}) {
   return async (request,env)=>{
     const path=new URL(request.url).pathname;
     const origin=request.headers.get('Origin');
@@ -110,12 +110,18 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
             return send?accepted():json({error:'Invalid or expired code'},401,cors);
           if(send){
             // A uniform response does not disclose which address is authorized.
-            try{
-              const delivery=await ownerOtp(env,'/email-otp/send-verification-otp',{email,type:'sign-in'},authRequest);
-              if(!delivery.ok){console.warn('UGC OTP provider rejected request',delivery.status);return json({error:'Service unavailable'},503,cors);}
-              const result=await delivery.json();
-              if(result?.success!==true){console.warn('UGC OTP provider did not acknowledge request');return json({error:'Service unavailable'},503,cors);}
-            }catch{console.warn('UGC OTP provider unavailable');return json({error:'Service unavailable'},503,cors);}
+            const record=async(state,http=null)=>{
+              try{await sql`SELECT ugc.record_otp_delivery(${owner.issuer},${owner.subject},${state},${http}::integer)`;}catch{console.warn('UGC OTP diagnostic unavailable');}
+            };
+            await record('requested');
+            let delivery;
+            try{delivery=await ownerOtp(env,'/email-otp/send-verification-otp',{email,type:'sign-in'},authRequest);}
+            catch(err){await record(err?.message==='Invalid auth configuration'?'config_error':'network_error');return json({error:'Service unavailable'},503,cors);}
+            if(!delivery.ok){await record('http_error',delivery.status);return json({error:'Service unavailable'},503,cors);}
+            let result;
+            try{result=await delivery.json();}catch{await record('invalid_response',delivery.status);return json({error:'Service unavailable'},503,cors);}
+            if(result?.success!==true){await record('invalid_response',delivery.status);return json({error:'Service unavailable'},503,cors);}
+            await record('accepted',delivery.status);
             return accepted();
           }
           const response=await ownerOtp(env,'/sign-in/email-otp',{email,otp},authRequest);

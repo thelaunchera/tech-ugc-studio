@@ -28,22 +28,17 @@ jobs:
           export CI=true
           log=$(mktemp)
           trap 'rm -f "$log"' EXIT
-          # Trim accidental whitespace from copied credentials without exposing them.
-          CONVEX_DEPLOY_KEY=$(printf '%s' "$CONVEX_DEPLOY_KEY" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-          export CONVEX_DEPLOY_KEY
-          npx convex --version
-          if npx convex env list >"$log" 2>&1; then
-            echo "Convex read-only authentication passed; production identity pending."
+          export CONVEX_DEPLOY_KEY=$(printf '%s' "$CONVEX_DEPLOY_KEY" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          case "$CONVEX_DEPLOY_KEY" in
+            prod:*\|*) echo "Credential format: production deployment";;
+            dev:*\|*) echo "::error::Development key supplied"; exit 1;;
+            preview:*\|*) echo "::error::Preview key supplied"; exit 1;;
+            project:*\|*|team:*\|*) echo "::error::Project or team key supplied; deployment-specific key required"; exit 1;;
+            *) echo "::error::Secret is not in Convex deployment key format (type:deployment|token). Check that the copied value is the full key, not its name."; exit 1;;
+          esac
+          if npx convex env list --names-only >"$log" 2>&1; then
+            echo "Production-scoped credential accepted by Convex. No changes made."
           else
-            python3 - "$log" <<'PY'
-          import os, re, sys
-          s=open(sys.argv[1]).read()
-          s=s.replace(os.environ.get("CONVEX_DEPLOY_KEY",""),"[REDACTED]")
-          s=re.sub(r'(?i)(?:prod|dev|preview|project|team):[^\s]+', '[REDACTED]', s)
-          s=re.sub(r'[A-Za-z0-9_./+=|:-]{25,}', '[REDACTED]', s)
-          for line in s.splitlines():
-              if re.search(r'error|failed|could not|unable|invalid|requires|not found|unexpected|denied',line,re.I):
-                  print(line[:250])
-          PY
+            echo "::error::Production-formatted key failed authenticated read-only request."
             exit 1
           fi

@@ -86,3 +86,12 @@ test('Private entry stays locked on failed readiness; email is editable and vali
   assert.equal(verifyCalls,1);assert.equal(initialized,1);assert.equal(main.hidden,false);assert.equal(entry.hidden,true);
  }finally{globalThis.document=oldDocument;globalThis.window=oldWindow}
 });
+
+import {sameRecords,canResumeWorkspace} from '../studio-sync-state.js';
+test('Automatic sync only resumes after consent and matching server snapshot',()=>{
+ const localRecords={b:[{z:1,a:2}],a:[]},remote={revision:2,payload:{records:{a:[],b:[{a:2,z:1}]}}};
+ const state={enabled:true,localRevision:'2',localRecords,remote};
+ assert.equal(sameRecords(localRecords,remote.payload.records),true);
+ assert.equal(canResumeWorkspace(state),true);
+ for(const change of [{enabled:false},{localRevision:'1'},{localRecords:{a:[1]}},{remote:{revision:0,payload:{}}},{remote:{revision:2,payload:{records:null}}}])assert.equal(canResumeWorkspace({...state,...change}),false);
+});

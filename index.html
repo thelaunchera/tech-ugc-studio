@@ -181,6 +181,7 @@ import {integrationCenter} from "./integration-center.js";
 import {settingsCenter} from "./settings-center.js";
 import {createStudioSession} from "./studio-session-client.js?v=private-entry-1";
 import {mountStudioEntry} from "./studio-owner-access.js?v=private-entry-1";
+import {sameRecords,canResumeWorkspace} from "./studio-sync-state.js";
 if("serviceWorker" in navigator && window.isSecureContext)navigator.serviceWorker.register("./studio-sw.js").catch(console.warn);
 function startStudio(session,lock){
  const modules=['Dashboard','Calendario','Producción','Biblioteca','Tendencias','Oportunidades','Inquiries','CRM','Campañas','Entregas','Portfolio','Ingresos','Analytics','Tareas','Ideas','Prompts','Integraciones','Notificaciones','Ajustes'];
@@ -204,7 +205,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  action.type='button';action.textContent='Sincronizar registros';
  status.setAttribute('role','status');status.textContent='Guardado local. ';
  note.replaceChildren(status,action);
- const key='ugc-studio-v1', version='ugc-sync-revision-v1';
+ const key='ugc-studio-v1', version='ugc-sync-revision-v1', consent='ugc-sync-enabled-v1';
  
  let revision=null,busy=false,pending=null,timer;
  let syncStarting=false;
@@ -216,7 +217,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
    logout.disabled=true;
    try{
     if(await session.logout()!==false)throw Error();
-    revision=null;clearTimeout(timer);pending=null;mediaClient=null;lock();location.reload();
+    revision=null;clearTimeout(timer);pending=null;mediaClient=null;localStorage.removeItem(consent);lock();location.reload();
    }catch{say('No pudimos cerrar la sesión. Inténtalo de nuevo.');}
    finally{logout.disabled=false;}
   };
@@ -237,7 +238,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
     if(localStorage.getItem(key)!==snapshot||localStorage.getItem(version)!==String(revision))
      throw Object.assign(Error(),{code:'CONFLICT'});
     const result=await session.saveWorkspace({records:JSON.parse(snapshot)},revision);
-    revision=result.revision;localStorage.setItem(version,String(revision));
+    revision=result.revision;localStorage.setItem(version,String(revision));localStorage.setItem(consent,'yes');
    }
    say('Registros sincronizados.');
   }catch(err){pause(err)}finally{busy=false}
@@ -249,7 +250,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
    clearTimeout(timer);timer=setTimeout(flush,800);
   }catch(err){pause(err)}
  };
- action.onclick=async()=>{
+ async function connectWorkspace(automatic=false){
   if(busy||syncStarting)return;
   syncStarting=true;action.disabled=true;
   try{
@@ -259,8 +260,14 @@ if(location.origin==='https://ugc.thelaunchera.com'){
    const remote=await session.readWorkspace();
    const snapshot=JSON.stringify(data);
    if(localStorage.getItem(key)!==snapshot)throw Object.assign(Error(),{code:'CONFLICT'});
+   if(automatic){
+    if(!canResumeWorkspace({enabled:localStorage.getItem(consent)==='yes',localRevision:localStorage.getItem(version),localRecords:data,remote})){
+     say('Revisa tus registros antes de reactivar la sincronización.');action.disabled=false;return;
+    }
+    revision=remote.revision;say('Registros sincronizados.');return;
+   }
    if(remote.revision===0){
-    if(!confirm('¿Guardar tus registros actuales en tu cuenta y sincronizar futuros cambios durante esta sesión? El borrador del Portfolio y los archivos permanecen en este dispositivo.')){action.disabled=false;return}
+    if(!confirm('¿Guardar tus registros actuales en tu cuenta y sincronizar futuros cambios automáticamente en este dispositivo? El borrador del Portfolio y los archivos permanecen en este dispositivo.')){action.disabled=false;return}
    }else{
     const rows=remote.payload.records;
     if(!rows||Array.isArray(rows)||typeof rows!=='object'||Object.keys(remote.payload).length!==1||
@@ -269,17 +276,19 @@ if(location.origin==='https://ugc.thelaunchera.com'){
      if(!confirm('¿Abrir los registros de tu cuenta? Se conservará una copia local de los registros actuales y se recargará la página. Guarda primero cualquier edición pendiente.')){action.disabled=false;return}
      localStorage.setItem('ugc-before-sync-'+crypto.randomUUID(),snapshot);
      localStorage.setItem(key,JSON.stringify(rows));
-     localStorage.setItem(version,String(remote.revision));
+     localStorage.setItem(version,String(remote.revision));localStorage.setItem(consent,'yes');
      location.reload();return;
     }
    }
    revision=remote.revision;localStorage.setItem(version,String(revision));
-   if(remote.revision===0||JSON.stringify(remote.payload.records)!==snapshot){
-    if(remote.revision>0&&!confirm('¿Guardar los cambios locales en tu cuenta y activar la sincronización durante esta sesión?')){revision=null;action.disabled=false;return}
+   if(remote.revision===0||!sameRecords(remote.payload.records,data)){
+    if(remote.revision>0&&!confirm('¿Guardar los cambios locales en tu cuenta y activar la sincronización automática?')){revision=null;action.disabled=false;return}
     queueWorkspace();
-   }else say('Sincronización activa durante esta sesión.');
+   }else {localStorage.setItem(consent,'yes');say('Registros sincronizados.');}
   }catch(err){pause(err)}finally{syncStarting=false;}
- };
+ }
+ action.onclick=()=>void connectWorkspace(false);
+ if(localStorage.getItem(consent)==='yes')void connectWorkspace(true);
 }
 const menu=document.querySelector('#nav-toggle');
 function setMenu(open){document.body.classList.toggle('nav-open',open);menu.setAttribute('aria-expanded',String(open))}

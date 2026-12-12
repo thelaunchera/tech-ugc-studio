@@ -34,3 +34,28 @@ jobs:
           echo "Cross-origin code request: HTTP $status"
           if [ "$status" != 403 ]; then failed=1; fi
           exit "$failed"
+      - name: Verify Neon Auth endpoint contract without sending a code
+        run: |
+          set -euo pipefail
+          file=$(mktemp)
+          trap 'rm -f "$file"' EXIT
+          auth='https://ep-noisy-mountain-bds28lxs.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth'
+          status=$(curl --silent --show-error --max-time 20 --output "$file" --write-out '%{http_code}' "$auth/open-api/generate-schema" -H 'Origin: https://ugc.thelaunchera.com')
+          echo "Neon schema: HTTP $status"
+          if [ "$status" = 200 ]; then
+            python3 - "$file" <<'PY'
+          import json,sys
+          doc=json.load(open(sys.argv[1]))
+          paths=doc.get('paths',{})
+          for path in ('/email-otp/send-verification-otp','/sign-in/email-otp'):
+              print(path, 'available' if 'post' in paths.get(path,{}) else 'not listed')
+          PY
+          fi
+          status=$(curl --silent --show-error --max-time 20 --output "$file" --write-out '%{http_code}' -X POST -H 'Origin: https://ugc.thelaunchera.com' -H 'Content-Type: application/json' --data '{}' "$auth/email-otp/send-verification-otp")
+          echo "Neon OTP invalid input (no recipient): HTTP $status"
+          if [ "$status" != 400 ] && [ "$status" != 422 ]; then
+            echo "::warning::Neon OTP endpoint did not return expected validation status."
+          fi
+          status=$(curl --silent --show-error --max-time 20 --output "$file" --write-out '%{http_code}' -X POST -H 'Origin: https://ugc.thelaunchera.com' -H 'Content-Type: application/json' --data '{"email":"qa@example.invalid"}' 'https://ugc.thelaunchera.com/v1/session/code/send')
+          echo "Worker reserved non-owner probe (no email): HTTP $status"
+          test "$status" = 202

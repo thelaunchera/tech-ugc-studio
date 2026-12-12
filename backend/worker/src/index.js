@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { validateMedia, beginDriveUpload, verifyDriveUpload, readDriveMedia } from './drive.js';
+import { validateMedia, beginDriveUpload, verifyDriveUpload, readDriveMedia, checkDriveReadiness } from './drive.js';
 
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), {
   status, headers: {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}
@@ -84,7 +84,8 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       : json({error:'Forbidden'},403);
     const uploadRoute=['/v1/media/begin','/v1/media/complete'].includes(path);
     const mediaMatch=/^\/v1\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i.exec(path);
-    const libraryRoute=path==='/v1/media'||!!mediaMatch;
+    const mediaStatus=path==='/v1/media/status';
+    const libraryRoute=mediaStatus||path==='/v1/media'||!!mediaMatch;
     const otpRoute=['/v1/session/code/send','/v1/session/code/verify'].includes(path);
     const sessionRoute=otpRoute||['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
     if(path!=='/v1/workspace' && !uploadRoute && !libraryRoute && !sessionRoute) return json({error:'Not found'},404,cors);
@@ -154,6 +155,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       }
       const subject=env.ENABLE_SESSIONS==='true'?await sessionIdentity(sql,token,env):await authenticate(request,env);
       if(!subject)return json({error:'Unauthorized'},401,cors);
+      if(mediaStatus)return json(await checkDriveReadiness(env),200,cors);
       if(libraryRoute){
         if(env.ENABLE_DRIVE_READS!=='true')return json({error:'Library unavailable'},503,cors);
         if(!mediaMatch){

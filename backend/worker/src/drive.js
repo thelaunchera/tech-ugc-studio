@@ -70,3 +70,23 @@ export async function readDriveMedia(env,media,range=null,request=fetch){
  if(response.status!==(range!==null?206:200)||!response.body||Number(response.headers.get('Content-Length'))!==length||(range!==null&&response.headers.get('Content-Range')!=='bytes '+start+'-'+end+'/'+size)){await response.body?.cancel();throw Error('Media response mismatch');}
  return new Response(response.body,{status:response.status,headers:{'Content-Type':mime,'Content-Length':String(length),'Accept-Ranges':'bytes',...(range!==null?{'Content-Range':'bytes '+start+'-'+end+'/'+size}:{})}});
 }
+
+// Read-only production check, available only to an authenticated Studio owner.
+// No folder IDs, tokens, email addresses or raw provider responses are returned.
+export async function checkDriveReadiness(env,request=(url,options)=>globalThis.fetch(url,options)){
+ const uploadsEnabled=env.ENABLE_DRIVE_UPLOADS==='true',readsEnabled=env.ENABLE_DRIVE_READS==='true';
+ const result=(state)=>({state,uploadsEnabled,readsEnabled});
+ try{settings(env)}catch{return result('configuration_required')}
+ if(env.DRIVE_PHOTOS_FOLDER===env.DRIVE_VIDEOS_FOLDER)return result('folders_invalid');
+ let token;
+ try{token=await driveAccessToken(env,request)}catch{return result('authorization_failed')}
+ try{
+  for(const id of [env.DRIVE_PHOTOS_FOLDER,env.DRIVE_VIDEOS_FOLDER]){
+   const res=await request('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?fields=id,mimeType,trashed,shared,capabilities(canAddChildren,canListChildren)',{headers:{Authorization:'Bearer '+token},redirect:'manual'});
+   if(!res.ok)return result('folders_unavailable');
+   const file=await res.json();
+   if(file.id!==id||file.mimeType!=='application/vnd.google-apps.folder'||file.trashed!==false||file.shared!==false||file.capabilities?.canAddChildren!==true||file.capabilities?.canListChildren!==true)return result('folders_invalid');
+  }
+  return result('ready');
+ }catch{return result('folders_unavailable')}
+}

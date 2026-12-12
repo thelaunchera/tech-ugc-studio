@@ -39,3 +39,16 @@ test('Reject shared, moved, deleted or substituted media',async()=>{
  for(const change of [{shared:true},{parents:['other']},{trashed:true},{id:'other'},{size:2},{mimeType:'image/png'}])
   await assert.rejects(readDriveMedia(env,item,null,drive(change)),/unavailable/);
 });
+
+import {checkDriveReadiness} from '../src/drive.js';
+test('Drive readiness checks private folders without writes or returning IDs or credentials',async()=>{
+ const calls=[];
+ const provider=async(url,opts)=>{calls.push(url);if(url==='https://oauth2.googleapis.com/token')return Response.json({access_token:'secret-fixture'});const id=url.split('/').pop().split('?')[0];return Response.json({id,mimeType:'application/vnd.google-apps.folder',trashed:false,shared:false,capabilities:{canAddChildren:true,canListChildren:true}})};
+ assert.deepEqual(await checkDriveReadiness({},provider),{state:'configuration_required',uploadsEnabled:false,readsEnabled:false});
+ assert.equal(calls.length,0);
+ assert.deepEqual(await checkDriveReadiness(env,provider),{state:'ready',uploadsEnabled:false,readsEnabled:false});
+ assert.equal(calls.length,3);
+ assert.equal((await checkDriveReadiness({...env,DRIVE_VIDEOS_FOLDER:'photos'},provider)).state,'folders_invalid');
+ const shared=async(url,opts)=>url.includes('oauth2.googleapis.com')?Response.json({access_token:'fixture'}):Response.json({id:'photos',mimeType:'application/vnd.google-apps.folder',trashed:false,shared:true,capabilities:{canAddChildren:true,canListChildren:true}});
+ assert.equal((await checkDriveReadiness(env,shared)).state,'folders_invalid');
+});

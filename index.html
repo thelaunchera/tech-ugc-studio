@@ -204,7 +204,21 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  const status=document.createElement('span'), action=document.createElement('button');
  action.type='button';action.textContent='Sincronizar registros';
  status.setAttribute('role','status');status.textContent='Guardado local. ';
- note.replaceChildren(status,action);
+ const driveButton=document.createElement('button'),driveStatus=document.createElement('span');
+ driveButton.type='button';driveButton.textContent='Comprobar biblioteca';driveStatus.setAttribute('role','status');
+ driveButton.onclick=async()=>{
+  driveButton.disabled=true;driveStatus.textContent='Comprobando…';
+  try{
+   const res=await fetch('/v1/media/status',{credentials:'include',cache:'no-store',redirect:'error'});
+   if(res.status===401){lock();return}
+   if(!res.ok)throw Error();
+   const info=await res.json();
+   const copy={configuration_required:'Biblioteca pendiente de conexión.',authorization_failed:'La autorización de Drive necesita revisión.',folders_unavailable:'No se pudieron comprobar las carpetas.',folders_invalid:'Las carpetas necesitan permisos privados de lectura y escritura.'};
+   driveStatus.textContent=info.state==='ready'?(info.readsEnabled&&info.uploadsEnabled?'Biblioteca conectada.':'Carpetas verificadas; biblioteca pendiente de activación.'):copy[info.state]||'No se pudo comprobar la biblioteca.';
+  }catch{driveStatus.textContent='No se pudo comprobar la biblioteca.'}
+  finally{driveButton.disabled=false;}
+ };
+ note.replaceChildren(status,action,driveButton,driveStatus);
  const key='ugc-studio-v1', version='ugc-sync-revision-v1', consent='ugc-sync-enabled-v1';
  
  let revision=null,busy=false,pending=null,timer;

@@ -25,23 +25,25 @@ jobs:
             echo "::error::CONVEX_DEPLOY_KEY is missing"
             exit 1
           fi
+          export CI=true
           log=$(mktemp)
           trap 'rm -f "$log"' EXIT
+          # Trim accidental whitespace from copied credentials without exposing them.
+          CONVEX_DEPLOY_KEY=$(printf '%s' "$CONVEX_DEPLOY_KEY" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          export CONVEX_DEPLOY_KEY
+          npx convex --version
           if npx convex env list >"$log" 2>&1; then
-            echo "Credential accepted; production identity must still be verified."
+            echo "Convex read-only authentication passed; production identity pending."
           else
-            if grep -Eqi 'unknown option|unknown argument|unrecognized option' "$log"; then
-              echo "::error::CLI option unsupported"
-            elif grep -Eqi '401|unauthorized|invalid.*key|invalid.*token' "$log"; then
-              echo "::error::Credential rejected by Convex"
-            elif grep -Eqi '403|forbidden|permission' "$log"; then
-              echo "::error::Credential lacks required permission"
-            elif grep -Eqi 'preview' "$log"; then
-              echo "::error::Preview credential or deployment selection"
-            elif grep -Eqi 'deployment|project|login' "$log"; then
-              echo "::error::Deployment selection or authentication configuration failed"
-            else
-              echo "::error::CLI failed without a recognized error; verify deployment selection and credential scope"
-            fi
+            python3 - "$log" <<'PY'
+          import os, re, sys
+          s=open(sys.argv[1]).read()
+          s=s.replace(os.environ.get("CONVEX_DEPLOY_KEY",""),"[REDACTED]")
+          s=re.sub(r'(?i)(?:prod|dev|preview|project|team):[^\s]+', '[REDACTED]', s)
+          s=re.sub(r'[A-Za-z0-9_./+=|:-]{25,}', '[REDACTED]', s)
+          for line in s.splitlines():
+              if re.search(r'error|failed|could not|unable|invalid|requires|not found|unexpected|denied',line,re.I):
+                  print(line[:250])
+          PY
             exit 1
           fi

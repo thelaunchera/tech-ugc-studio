@@ -1,20 +1,17 @@
 // Browser adapter; host supplies a short-lived authenticated token.
 // No credentials or upload session URLs are persisted or logged.
-export function createDriveMediaClient({apiOrigin,getToken,request=fetch}){
+export function createDriveMediaClient({apiOrigin,getToken,sessionMode=false,request=fetch}){
  const base=new URL(apiOrigin);
  if(base.protocol!=='https:'||base.username||base.password||base.pathname!=='/'||base.search||base.hash)throw Error('Invalid API origin');
- if(typeof getToken!=='function')throw Error('Authentication required');
+ if(!sessionMode&&typeof getToken!=='function')throw Error('Authentication required');
+ async function authHeaders(){if(sessionMode)return {};const token=await getToken();if(typeof token!=='string'||!token)throw Error('Please sign in');return {Authorization:'Bearer '+token};}
  async function post(path,body,signal){
-  const token=await getToken();
-  if(typeof token!=='string'||!token)throw Error('Please sign in');
-  const res=await request(new URL(path,base),{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),signal,credentials:'omit',redirect:'error',cache:'no-store'});
+  const res=await request(new URL(path,base),{method:'POST',headers:{...await authHeaders(),'Content-Type':'application/json'},body:JSON.stringify(body),signal,credentials:sessionMode?'include':'omit',redirect:'error',cache:'no-store'});
   if(!res.ok)throw Error(res.status===401?'Please sign in':res.status===429?'Upload limit reached. Try again later.':'Unable to save file. Please retry.');
   return res.json();
  }
  async function get(path,signal){
-  const token=await getToken();
-  if(typeof token!=='string'||!token)throw Error('Please sign in');
-  const res=await request(new URL(path,base),{headers:{Authorization:'Bearer '+token},signal,credentials:'omit',redirect:'error',cache:'no-store'});
+  const res=await request(new URL(path,base),{headers:await authHeaders(),signal,credentials:sessionMode?'include':'omit',redirect:'error',cache:'no-store'});
   if(!res.ok)throw Error(res.status===401?'Please sign in':'Library unavailable. Please retry.');
   return res;
  }

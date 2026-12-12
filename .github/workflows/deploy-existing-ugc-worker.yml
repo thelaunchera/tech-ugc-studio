@@ -22,7 +22,7 @@ jobs:
           file=$(mktemp)
           trap 'rm -f "$file"' EXIT
           failed=0
-          for endpoint in session workspace media; do
+          for endpoint in session workspace media media/status; do
             status=$(curl --silent --show-error --max-time 20 --output "$file" --write-out '%{http_code}' "https://ugc.thelaunchera.com/v1/$endpoint")
             echo "$endpoint: HTTP $status"
             if [ "$status" != 401 ]; then failed=1; fi

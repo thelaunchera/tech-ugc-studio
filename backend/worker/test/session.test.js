@@ -28,9 +28,9 @@ test('Missing config and disabled sessions fail closed',async()=>{
  assert.equal((await handle(req('/v1/session'),{...env,DATABASE_URL:''})).status,503);
  assert.equal((await handle(req('/v1/session'),{...env,ENABLE_SESSIONS:'false'})).status,503);
 });
-test('Anonymous requests cannot read workspace, session or private media',async()=>{
+test('Anonymous requests cannot read workspace, session or private media readiness',async()=>{
  const {handle}=fixture();
- for(const path of ['/v1/session','/v1/workspace','/v1/media']){
+ for(const path of ['/v1/session','/v1/workspace','/v1/media','/v1/media/status']){
   assert.equal((await handle(req(path),env)).status,401);
  }
 });

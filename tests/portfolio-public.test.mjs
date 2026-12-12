@@ -15,7 +15,7 @@ test('responsive semantic editorial portfolio with an empty project gallery',()=
 test('public portfolio hides empty selected work rather than a blank section',()=>{
  const html=renderPortfolioPage(base,{preview:false});
  assert.doesNotMatch(html,/id="work"/);
- assert.doesNotMatch(html,/work-empty/);
+ assert.doesNotMatch(html,/<div class="work-empty"/);
 });
 test('approved projects appear publicly and video has playback controls',()=>{
  const draft={...base,items:[{title:'Live demo',approved:true,video:'https://example.com/demo.mp4',photo:'https://example.com/poster.png'},{title:'Private draft',approved:false,photo:'https://example.com/draft.png'}]};

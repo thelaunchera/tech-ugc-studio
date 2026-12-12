@@ -196,7 +196,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  let revision=null,busy=false,pending=null,timer;
  let syncStarting=false;
  const account=mountOwnerAccess({session,host:document.querySelector('.header-actions'),
-  canLogout:()=>{if(busy||syncStarting){say('Espera a que termine la sincronización.');return false}return true},
+  canLogout:()=>{if(busy||syncStarting||pending){say('Espera a que termine la sincronización.');return false}return true},
   onLogout:()=>{revision=null;pending=null;clearTimeout(timer);mediaClient=null;action.disabled=false;say('Sesión cerrada. Tus borradores siguen en este dispositivo.');},
   onLogin:()=>{say('Sesión iniciada. Puedes sincronizar tus registros.');action.disabled=false;}
  });

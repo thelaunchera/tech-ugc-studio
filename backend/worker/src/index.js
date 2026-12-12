@@ -5,9 +5,13 @@ import { validateMedia, beginDriveUpload, verifyDriveUpload, readDriveMedia } fr
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), {
   status, headers: {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}
 });
-const configured = env => ['AUTH_ISSUER','AUTH_AUDIENCE','AUTH_JWKS_URL','OWNER_SUBJECT','DATABASE_URL','STUDIO_ORIGIN'].every(k=>typeof env[k]==='string' && env[k].length>0);
+const required = (env,keys) => keys.every(k=>typeof env[k]==='string' && env[k].length>0);
+const sessionConfigured = env => required(env,['AUTH_ISSUER','OWNER_SUBJECT','DATABASE_URL','STUDIO_ORIGIN']);
+const jwtConfigured = env => sessionConfigured(env) && required(env,['AUTH_AUDIENCE','AUTH_JWKS_URL']);
+const configured = env => env.ENABLE_SESSIONS==='true'?sessionConfigured(env):jwtConfigured(env);
 const jwksCache = new Map();
 async function identity(request, env) {
+  if(!jwtConfigured(env))return null;
   const auth = request.headers.get('Authorization') || '';
   if (!auth.startsWith('Bearer ') || auth.length>16384) return null;
   try {
@@ -38,7 +42,7 @@ async function sessionIdentity(sql,token,env){
 // Only call the configured, trusted Neon Auth service, never a URL supplied by the browser.
 async function ownerOtp(env,path,body,request){
  const base=new URL(env.AUTH_ISSUER);
- if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash)throw Error('Invalid auth configuration');
+ if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash||!base.hostname.endsWith('.neon.tech')||!base.pathname.endsWith('/auth'))throw Error('Invalid auth configuration');
  const url=base.href.replace(/\/$/,'')+path;
  return request(url,{method:'POST',headers:{'Content-Type':'application/json',Origin:env.STUDIO_ORIGIN},body:JSON.stringify(body),redirect:'error'});
 }
@@ -121,6 +125,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
           return json({authenticated:true},200,{...cors,'Set-Cookie':cookie(fresh,2592000)});
         }
         if(path==='/v1/session/login'){
+          if(!jwtConfigured(env))return json({error:'Session unavailable'},503,cors);
           const subject=await authenticate(request,env);
           if(!subject)return json({error:'Unauthorized'},401,cors);
           const fresh=hex(crypto.getRandomValues(new Uint8Array(32)));

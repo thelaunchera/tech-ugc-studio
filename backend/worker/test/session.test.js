@@ -93,3 +93,13 @@ test('OTP only calls provider for reserved owner, rejects wrong code, and persis
  const cookie=valid.headers.get('Set-Cookie').split(';')[0];
  assert.equal((await handle(req('/v1/session',{headers:{Cookie:cookie}}),e)).status,200);
 });
+
+test('Cookie sessions do not require unused JWT configuration',async()=>{
+ const {handle}=fixture();
+ const cookieEnv={...env,AUTH_AUDIENCE:'',AUTH_JWKS_URL:''};
+ assert.equal((await handle(req('/v1/session'),cookieEnv)).status,401);
+ assert.equal((await handle(req('/v1/workspace'),cookieEnv)).status,401);
+ assert.equal((await handle(req('/v1/session/login',{method:'POST',headers:{Origin:origin,Authorization:'Bearer valid-fixture'}}),cookieEnv)).status,503);
+ assert.equal((await handle(req('/v1/session'),{...cookieEnv,OWNER_SUBJECT:''})).status,503);
+ assert.equal((await handle(req('/v1/workspace'),{...cookieEnv,ENABLE_SESSIONS:'false'})).status,503);
+});

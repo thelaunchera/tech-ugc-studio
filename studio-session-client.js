@@ -1,4 +1,4 @@
-// No tokens are persisted. The identity provider must supply the initial verified JWT.
+// No tokens or OTP codes are persisted in browser storage.
 export function createStudioSession({apiOrigin,request=fetch}){
  const base=new URL(apiOrigin);
  if(base.protocol!=='https:'||base.username||base.password||base.pathname!=='/'||base.search||base.hash)throw Error('Invalid API origin');
@@ -10,6 +10,17 @@ export function createStudioSession({apiOrigin,request=fetch}){
   const data=await res.json();
   if(typeof data.authenticated!=='boolean')throw Error('Invalid session response');
   return data.authenticated;
+ }
+ async function code(route,email,otp){
+  if(typeof email!=='string'||email.length>254||!/^\S+@\S+\.\S+$/.test(email.trim()))throw Object.assign(Error('Invalid email'),{code:'INVALID_EMAIL'});
+  if(route==='verify'&&(typeof otp!=='string'||!/^\d{6}$/.test(otp)))throw Object.assign(Error('Invalid code'),{code:'INVALID_CODE'});
+  const res=await request(new URL('/v1/session/code/'+route,base),{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',cache:'no-store',redirect:'error',body:JSON.stringify(route==='send'?{email:email.trim()}:{email:email.trim(),otp})});
+  if(res.status===401)throw Object.assign(Error('Invalid or expired code'),{code:'INVALID_CODE'});
+  if(res.status===429)throw Object.assign(Error('Try again later'),{code:'RATE_LIMIT'});
+  if(!res.ok)throw Object.assign(Error('Session unavailable'),{code:'UNAVAILABLE'});
+  const data=await res.json();
+  if(route==='send'?res.status!==202||data.accepted!==true:res.status!==200||data.authenticated!==true)throw Error('Invalid session response');
+  return true;
  }
  const validPayload=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
  const validRevision=value=>Number.isSafeInteger(value)&&value>=0;
@@ -31,6 +42,8 @@ export function createStudioSession({apiOrigin,request=fetch}){
   return data;
  }
  return Object.freeze({
+  sendCode:email=>code('send',email),
+  verifyCode:(email,otp)=>code('verify',email,otp),
   readWorkspace:()=>workspace(),
   saveWorkspace:(payload,revision)=>workspace({payload,revision}),
   restore:()=>call('/v1/session'),

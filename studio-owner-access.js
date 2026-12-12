@@ -21,7 +21,7 @@ export function mountOwnerAccess({session,host,canLogout=()=>true,onLogout=()=>{
  const message=t=>{status.textContent=t};
  const display=()=>{button.textContent=signedIn?'Cerrar sesión':'Iniciar sesión'};
  const busy=v=>{sending=v;submit.disabled=v;resend.disabled=v;close.disabled=v;button.disabled=v};
- const reset=()=>{step='send';reservedEmail='';email.value='';email.readOnly=false;otp.value='';otp.disabled=true;otp.required=false;otpLabel.hidden=true;resend.hidden=true;submit.textContent='Enviar código';message('')};
+ const reset=()=>{step='send';reservedEmail='';email.disabled=false;submit.disabled=false;email.value='';email.readOnly=false;otp.value='';otp.disabled=true;otp.required=false;otpLabel.hidden=true;resend.hidden=true;submit.textContent='Enviar código';message('')};
  const showCode=()=>{step='verify';email.readOnly=true;otp.disabled=false;otp.required=true;otpLabel.hidden=false;resend.hidden=false;submit.textContent='Entrar al Studio';otp.focus()};
  async function send(){
   if(Date.now()<nextSend){message('Puedes solicitar otro código después de un minuto.');return;}
@@ -34,7 +34,7 @@ export function mountOwnerAccess({session,host,canLogout=()=>true,onLogout=()=>{
   finally{busy(false)}
  }
  form.addEventListener('submit',async e=>{
-  e.preventDefault();if(sending)return;
+  e.preventDefault();if(sending||email.disabled)return;
   if(step==='send'){await send();return;}
   busy(true);message('');
   try{
@@ -49,7 +49,23 @@ export function mountOwnerAccess({session,host,canLogout=()=>true,onLogout=()=>{
  dialog.addEventListener('close',reset);
  button.addEventListener('click',async()=>{
   if(sending)return;
-  if(!signedIn){reset();dialog.showModal();email.focus();return;}
+  if(!signedIn){
+   reset();dialog.showModal();busy(true);
+   message('Comprobando el acceso privado…');
+   try{
+    const state=await session.accessStatus();
+    if(state.authenticated){signedIn=true;display();dialog.close();onLogin();return;}
+    if(!state.otpAvailable)throw Error('Unavailable');
+    message('');email.focus();
+   }catch{
+    message('El acceso privado aún no está disponible. Tus borradores siguen guardados en este dispositivo. Cierra esta ventana para volver a intentarlo.');
+    email.disabled=true;
+   }finally{
+    busy(false);
+    if(email.disabled)submit.disabled=true;
+   }
+   return;
+  }
   if(!canLogout())return;
   if(!confirm('¿Cerrar sesión? Los borradores guardados en este dispositivo se conservarán.'))return;
   busy(true);

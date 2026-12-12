@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { validateMedia, beginDriveUpload, verifyDriveUpload } from './drive.js';
+import { validateMedia, beginDriveUpload, verifyDriveUpload, readDriveMedia } from './drive.js';
 
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), {
   status, headers: {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}
@@ -33,7 +33,7 @@ async function boundedJson(request) {
     return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   } finally {reader.releaseLock();}
 }
-export function createHandler({authenticate=identity,connect=env=>neon(env.DATABASE_URL),beginUpload=beginDriveUpload,verifyUpload=verifyDriveUpload}={}) {
+export function createHandler({authenticate=identity,connect=env=>neon(env.DATABASE_URL),beginUpload=beginDriveUpload,verifyUpload=verifyDriveUpload,readMedia=readDriveMedia}={}) {
   return async (request,env)=>{
     const path=new URL(request.url).pathname;
     const origin=request.headers.get('Origin');
@@ -41,16 +41,36 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     if(origin && origin!==env.STUDIO_ORIGIN) return json({error:'Forbidden'},403);
     const cors=origin===env.STUDIO_ORIGIN && origin ? {'Access-Control-Allow-Origin':origin,'Vary':'Origin'} : {};
     if(request.method==='OPTIONS') return origin===env.STUDIO_ORIGIN && origin
-      ? new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'GET,PUT,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Max-Age':'600'}})
+      ? new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'GET,PUT,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type,Range','Access-Control-Max-Age':'600'}})
       : json({error:'Forbidden'},403);
     const uploadRoute=['/v1/media/begin','/v1/media/complete'].includes(path);
-    if(path!=='/v1/workspace' && !uploadRoute) return json({error:'Not found'},404,cors);
-    if(!(uploadRoute?['POST']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
+    const mediaMatch=/^\/v1\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i.exec(path);
+    const libraryRoute=path==='/v1/media'||!!mediaMatch;
+    if(path!=='/v1/workspace' && !uploadRoute && !libraryRoute) return json({error:'Not found'},404,cors);
+    if(!(uploadRoute?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
     const subject=await authenticate(request,env);
     if(!subject) return json({error:'Unauthorized'},401,cors);
     try {
       const sql=connect(env);
+      if(libraryRoute){
+        if(env.ENABLE_DRIVE_READS!=='true')return json({error:'Library unavailable'},503,cors);
+        if(!mediaMatch){
+          const offset=Number(new URL(request.url).searchParams.get('offset')||0);
+          if(!Number.isSafeInteger(offset)||offset<0||offset>10000)return json({error:'Invalid page'},400,cors);
+          const rows=await sql`SELECT * FROM ugc.list_media(${env.AUTH_ISSUER},${subject},${offset}::integer)`;
+          return json({items:rows.slice(0,50).map(m=>({mediaId:m.media_id,filename:m.filename,mimeType:m.mime_type,sizeBytes:Number(m.size_bytes),createdAt:m.created_at})),nextOffset:rows.length>50&&offset<10000?offset+50:null},200,cors);
+        }
+        const rows=await sql`SELECT * FROM ugc.read_media(${env.AUTH_ISSUER},${subject},${mediaMatch[1]}::uuid)`;
+        if(!rows.length)return json({error:'File not found'},404,cors);
+        const response=await readMedia(env,rows[0],request.headers.get('Range'));
+        const headers=new Headers(response.headers);
+        for(const [k,v] of Object.entries(cors))headers.set(k,v);
+        headers.set('Cache-Control','private, no-store');
+        headers.set('X-Content-Type-Options','nosniff');
+        headers.set('Access-Control-Expose-Headers','Content-Length,Content-Range,Accept-Ranges');
+        return new Response(response.body,{status:response.status,headers});
+      }
       if(uploadRoute){
         if(env.ENABLE_DRIVE_UPLOADS!=='true') return json({error:'Uploads unavailable'},503,cors);
         let input;try{input=await boundedJson(request);}catch{return json({error:'Invalid request'},400,cors);}

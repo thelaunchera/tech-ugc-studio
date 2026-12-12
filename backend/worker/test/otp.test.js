@@ -4,10 +4,11 @@ import {createHandler} from '../src/index.js';
 const origin='https://studio.example.test', email='owner@example.test';
 const env={STUDIO_ORIGIN:origin,AUTH_ISSUER:'https://auth.example.neon.tech/auth',AUTH_AUDIENCE:'fixture',AUTH_JWKS_URL:'https://auth.example.test/jwks',OWNER_SUBJECT:'owner-fixture',DATABASE_URL:'fixture',ENABLE_SESSIONS:'true',ENABLE_OTP_LOGIN:'true'};
 const make=({allowed=true,providerId=env.OWNER_SUBJECT,verified=true,sendStatus=200,sendBody={success:true}}={})=>{
- const calls=[],sessions=[];
+ const calls=[],sessions=[],diagnostics=[];
  const handle=createHandler({connect:()=>async(strings,...values)=>{
   const q=strings.join('?');
   if(q.includes('ugc.reserve_login')){assert.match(values[0],/^[a-f0-9]{64}$/);return allowed?[{issuer:env.AUTH_ISSUER,subject:env.OWNER_SUBJECT}]:[]}
+  if(q.includes('ugc.record_otp_delivery')){diagnostics.push({state:values[2],http:values[3]});return []}
   if(q.includes('ugc.create_session')){sessions.push(values);return [{}]}
   throw Error('Unexpected query');
  },authRequest:async(url,options)=>{
@@ -17,7 +18,7 @@ const make=({allowed=true,providerId=env.OWNER_SUBJECT,verified=true,sendStatus=
   return Response.json({user:{id:providerId,email,emailVerified:verified},token:'fixture'});
  }});
  const post=(route,body,config=env,requestOrigin=origin)=>handle(new Request(origin+'/v1/session/code/'+route,{method:'POST',headers:{Origin:requestOrigin,'Content-Type':'application/json'},body:JSON.stringify(body)}),config);
- return {post,calls,sessions};
+ return {post,calls,sessions,diagnostics};
 };
 test('OTP is gated, same-origin, and format checked',async()=>{
  const {post,calls}=make();
@@ -57,4 +58,13 @@ test('A rejected or unacknowledged provider request never reports successful sen
   assert.equal((await post('send',{email})).status,503);
   assert.equal(sessions.length,0);
  }
+});
+
+test('Only the approved owner request records sanitized provider status',async()=>{
+ const denied=make({allowed:false});
+ await denied.post('send',{email});assert.deepEqual(denied.diagnostics,[]);
+ const ok=make();await ok.post('send',{email});
+ assert.deepEqual(ok.diagnostics,[{state:'requested',http:null},{state:'accepted',http:200}]);
+ const fail=make({sendStatus:403});assert.equal((await fail.post('send',{email})).status,503);
+ assert.deepEqual(fail.diagnostics,[{state:'requested',http:null},{state:'http_error',http:403}]);
 });

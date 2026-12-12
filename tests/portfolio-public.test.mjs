@@ -40,6 +40,12 @@ test('missing email is explained in editor preview and hidden publicly',()=>{
  assert.match(renderPortfolioPage(base,{preview:true}),/Add your business email/);
  assert.doesNotMatch(renderPortfolioPage(base,{preview:false}),/id="contact"/);
 });
+test('section titles and contact wording stay owner-editable',()=>{
+ const html=renderPortfolioPage({...base,email:'hello@example.com',servicesHeading:'My creative tools',workHeading:'Featured launches',contactFormTitle:'Share your brief'});
+ assert.match(html,/My creative tools/);
+ assert.match(html,/Featured launches/);
+ assert.match(html,/Share your brief/);
+});
 test('user supplied HTML is escaped and unsafe media schemes are ignored',()=>{
  const html=renderPortfolioPage({...base,headline:'<img src=x onerror=alert(1)>',items:[{title:'<script>alert(1)</script>',approved:true,photo:'javascript:alert(1)'}]});
  assert.match(html,/&lt;img/);

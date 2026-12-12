@@ -110,7 +110,12 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
             return send?accepted():json({error:'Invalid or expired code'},401,cors);
           if(send){
             // A uniform response does not disclose which address is authorized.
-            try{await ownerOtp(env,'/email-otp/send-verification-otp',{email,type:'sign-in'},authRequest);}catch{}
+            try{
+              const delivery=await ownerOtp(env,'/email-otp/send-verification-otp',{email,type:'sign-in'},authRequest);
+              if(!delivery.ok){console.warn('UGC OTP provider rejected request',delivery.status);return json({error:'Service unavailable'},503,cors);}
+              const result=await delivery.json();
+              if(result?.success!==true){console.warn('UGC OTP provider did not acknowledge request');return json({error:'Service unavailable'},503,cors);}
+            }catch{console.warn('UGC OTP provider unavailable');return json({error:'Service unavailable'},503,cors);}
             return accepted();
           }
           const response=await ownerOtp(env,'/sign-in/email-otp',{email,otp},authRequest);

@@ -13,7 +13,7 @@ const make=({allowed=true,providerId=env.OWNER_SUBJECT,verified=true,sendStatus=
   throw Error('Unexpected query');
  },authRequest:async(url,options)=>{
   calls.push({url,body:JSON.parse(options.body)});
-  assert.equal(options.redirect,'error');assert.equal(options.headers.Origin,origin);
+  assert.equal(options.redirect,'manual');assert.equal(options.headers.Origin,origin);
   if(String(url).endsWith('/send-verification-otp'))return Response.json(sendBody,{status:sendStatus});
   return Response.json({user:{id:providerId,email,emailVerified:verified},token:'fixture'});
  }});
@@ -53,7 +53,7 @@ test('Wrong provider user or unverified email cannot create local session',async
 });
 
 test('A rejected or unacknowledged provider request never reports successful sending',async()=>{
- for(const settings of [{sendStatus:429,sendBody:{error:'rate limited'}},{sendStatus:403,sendBody:{error:'forbidden'}},{sendBody:{success:false}}]){
+ for(const settings of [{sendStatus:429,sendBody:{error:'rate limited'}},{sendStatus:403,sendBody:{error:'forbidden'}},{sendStatus:307,sendBody:{success:true}},{sendBody:{success:false}}]){
   const {post,sessions}=make(settings);
   assert.equal((await post('send',{email})).status,503);
   assert.equal(sessions.length,0);

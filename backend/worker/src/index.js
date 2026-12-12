@@ -44,7 +44,7 @@ async function ownerOtp(env,path,body,request){
  const base=new URL(env.AUTH_ISSUER);
  if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash||!base.hostname.endsWith('.neon.tech')||!base.pathname.endsWith('/auth'))throw Error('Invalid auth configuration');
  const url=base.href.replace(/\/$/,'')+path;
- return request(url,{method:'POST',headers:{'Content-Type':'application/json',Origin:env.STUDIO_ORIGIN},body:JSON.stringify(body),redirect:'error'});
+ return request(url,{method:'POST',headers:{'Content-Type':'application/json',Origin:env.STUDIO_ORIGIN},body:JSON.stringify(body),redirect:'manual'}); // Any non-2xx is rejected by both OTP routes; never follow a redirect.
 }
 async function boundedJson(request) {
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||'')) throw Error('invalid');

@@ -139,7 +139,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
           return json({authenticated:false},200,{...cors,'Set-Cookie':cookie('',0)});
         }
         const subject=await sessionIdentity(sql,token,env);
-        return json({authenticated:!!subject},subject?200:401,cors);
+        return json({authenticated:!!subject,otpAvailable:env.ENABLE_OTP_LOGIN==='true'},subject?200:401,cors);
       }
       const subject=env.ENABLE_SESSIONS==='true'?await sessionIdentity(sql,token,env):await authenticate(request,env);
       if(!subject)return json({error:'Unauthorized'},401,cors);

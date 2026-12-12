@@ -44,3 +44,29 @@ export async function verifyDriveUpload(env,fileId,grant,request=fetch){
   return {driveFileId:item.id,filename:item.name,mimeType:item.mimeType,sizeBytes:Number(item.size)};
 }
 // Route activation requires explicit configuration and integration QA. No R2 fallback.
+
+export async function readDriveMedia(env,media,range=null,request=fetch){
+ const id=media.drive_file_id, mime=media.mime_type, size=Number(media.size_bytes);
+ if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,200}$/.test(id)||!ALLOWED.has(mime)||!Number.isSafeInteger(size)||size<1||size>LIMIT)throw Error('Invalid media');
+ const token=await driveAccessToken(env,request);
+ const folder=mime.startsWith('image/')?env.DRIVE_PHOTOS_FOLDER:env.DRIVE_VIDEOS_FOLDER;
+ const endpoint='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id);
+ const auth={Authorization:'Bearer '+token};
+ const meta=await request(endpoint+'?fields=id,name,size,mimeType,parents,trashed,shared',{headers:auth,redirect:'error'});
+ if(!meta.ok)throw Error('Media unavailable');
+ const item=await meta.json();
+ if(item.id!==id||item.trashed!==false||item.shared!==false||item.mimeType!==mime||Number(item.size)!==size||item.parents?.length!==1||item.parents[0]!==folder)throw Error('Media unavailable');
+ let start=0,end=size-1;
+ if(range!==null){
+  const m=/^bytes=(\d*)-(\d*)$/.exec(range);
+  if(!m||(!m[1]&&!m[2]))return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});
+  if(!m[1]){const n=Number(m[2]);if(!Number.isSafeInteger(n)||n<1)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});start=Math.max(0,size-n);}
+  else{start=Number(m[1]);end=m[2]?Math.min(size-1,Number(m[2])):size-1;}
+  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});
+ }
+ const headers={...auth,...(range!==null?{Range:'bytes='+start+'-'+end}:{})};
+ const response=await request(endpoint+'?alt=media',{headers,redirect:'error'});
+ const length=end-start+1;
+ if(response.status!==(range!==null?206:200)||!response.body||Number(response.headers.get('Content-Length'))!==length||(range!==null&&response.headers.get('Content-Range')!=='bytes '+start+'-'+end+'/'+size)){await response.body?.cancel();throw Error('Media response mismatch');}
+ return new Response(response.body,{status:response.status,headers:{'Content-Type':mime,'Content-Length':String(length),'Accept-Ranges':'bytes',...(range!==null?{'Content-Range':'bytes '+start+'-'+end+'/'+size}:{})}});
+}

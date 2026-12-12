@@ -43,7 +43,7 @@ test('missing email is explained in editor preview and hidden publicly',()=>{
  assert.doesNotMatch(renderPortfolioPage(base,{preview:false}),/id="contact"/);
 });
 test('section titles and contact wording stay owner-editable',()=>{
- const html=renderPortfolioPage({...base,email:'hello@example.com',servicesHeading:'My creative tools',workHeading:'Featured launches',contactFormTitle:'Share your brief'});
+ const html=renderPortfolioPage({...base,email:'hello@example.com',servicesHeading:'My creative tools',workHeading:'Featured launches',contactFormTitle:'Share your brief',items:[{title:'Sample campaign',approved:true,photo:'https://example.com/photo.png'}]});
  assert.match(html,/My creative tools/);
  assert.match(html,/Featured launches/);
  assert.match(html,/Share your brief/);

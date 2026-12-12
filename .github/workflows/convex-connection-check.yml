@@ -1,6 +1,11 @@
 name: Convex connection check
 on:
   workflow_dispatch:
+    inputs:
+      deployment_url:
+        description: "Production Deployment URL from Convex Settings (not a key)"
+        required: false
+        type: string
   push:
     branches: [main]
     paths: ['.github/workflows/convex-connection-check.yml']
@@ -12,13 +17,16 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm install --ignore-scripts --no-audit --no-fund
-      - name: Verify deployment credential without exposing values
+      - name: Read-only Convex authentication
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          EXPECTED_URL: ${{ inputs.deployment_url || vars.CONVEX_DEPLOYMENT_URL }}
         shell: bash
         run: |
           if [ -z "$CONVEX_DEPLOY_KEY" ]; then
@@ -26,19 +34,36 @@ jobs:
             exit 1
           fi
           export CI=true
-          log=$(mktemp)
-          trap 'rm -f "$log"' EXIT
-          export CONVEX_DEPLOY_KEY=$(printf '%s' "$CONVEX_DEPLOY_KEY" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-          case "$CONVEX_DEPLOY_KEY" in
-            prod:*\|*) echo "Credential format: production deployment";;
-            dev:*\|*) echo "::error::Development key supplied"; exit 1;;
-            preview:*\|*) echo "::error::Preview key supplied"; exit 1;;
-            project:*\|*|team:*\|*) echo "::error::Project or team key supplied; deployment-specific key required"; exit 1;;
-            *) echo "::error::Secret is not in Convex deployment key format (type:deployment|token). Check that the copied value is the full key, not its name."; exit 1;;
-          esac
-          if npx convex env list --names-only >"$log" 2>&1; then
-            echo "Production-scoped credential accepted by Convex. No changes made."
+          if [ -n "$EXPECTED_URL" ]; then
+            python3 - <<'PY'
+          import os, urllib.request, urllib.error, urllib.parse, re, sys
+          url = urllib.parse.urlsplit(os.environ["EXPECTED_URL"].strip())
+          if url.scheme != "https" or not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*\.convex\.cloud", url.netloc) or url.path not in ("", "/") or url.query or url.fragment:
+              sys.exit("::error::Use the HTTPS .convex.cloud Deployment URL from Convex Settings")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect())
+          key = os.environ["CONVEX_DEPLOY_KEY"].strip()
+          req = urllib.request.Request("https://" + url.netloc + "/api/v1/list_environment_variables", headers={"Authorization": "Convex " + key, "Accept": "application/json"})
+          try:
+              with opener.open(req, timeout=20) as response:
+                  if response.status != 200:
+                      sys.exit("::error::Unexpected HTTP status")
+                  print("Convex authenticated read-only request returned HTTP 200. No response values logged.")
+          except urllib.error.HTTPError as exc:
+              sys.exit("::error::Convex returned HTTP " + str(exc.code))
+          except (urllib.error.URLError, ValueError, TimeoutError):
+              sys.exit("::error::Convex endpoint connection failed")
+          PY
           else
-            echo "::error::Production-formatted key failed authenticated read-only request."
-            exit 1
+            log=$(mktemp)
+            trap 'rm -f "$log"' EXIT
+            if npx convex env list --names-only >"$log" 2>&1; then
+              echo "Convex CLI authenticated successfully. Explicit production URL required to confirm target."
+            else
+              echo "::error::CLI could not resolve or authenticate deployment. Set repository variable CONVEX_DEPLOYMENT_URL to the exact production HTTPS URL; the next run will use the official deployment API without interpreting key format."
+              exit 1
+            fi
           fi
+          echo "No deployment performed. Confirm production identity separately before deploying."

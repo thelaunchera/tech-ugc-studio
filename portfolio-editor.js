@@ -1,4 +1,4 @@
-import {renderPortfolioPage,bindPortfolioVideo} from "./portfolio-public.js";
+import {renderPortfolioPage,bindPortfolioVideo,bindPortfolioMotion} from "./portfolio-public.js";
 export function portfolioEditor(root){
 const key='ugc-portfolio-draft-v1';
 const defaults={name:'',headline:'Making tech feel human.',about:'Screen-led product demos, practical tutorials and creative technology storytelling.',services:'App demos\nUGC videos\nCreative workflows',contact:'',email:'',instagram:'',tiktok:'',youtube:'',linkedin:'',cta:'Let’s work together',showSocial:true,showInquiry:true,showMediaKit:false,showRates:false,showStats:false,formats:'Short-form UGC videos\nScreen-recorded app demos\nVoiceover tutorials',rates:'UGC video (15–30s): from $125\nApp demo (30–60s): from $175\n3-video package: from $350',terms:'Usage rights, exclusivity and additional revisions quoted separately.',stats:'',statsPeriod:'',photo:'',items:[],showAbout:true,showServices:true,showWork:true,showContact:true,backgroundColor:'#FAF8F3',textColor:'#191919',accentColor:'#315887',cardColor:'#FFFFFF',titleFont:'Georgia',bodyFont:'System',headingSize:'56',servicesHeading:'Making digital feel personal.',servicesIntro:'Clear, creative content that helps people see what technology can do for them.',workHeading:'Ideas worth showing.',workIntro:'A curated collection of demos, creative workflows and thoughtful digital stories.',contactFormTitle:'Tell me about your project.',contactFormIntro:'A few details help me understand the scope, goals and timeline.'};
@@ -57,7 +57,8 @@ const readLocal=async({approvedOnly=false,maxBytes=14*1024*1024,objectUrls=false
  }
  return local;
 };
-const picker=(parent,obj,k,video=false)=>{
+const motionControls=(parent,obj,k,target)=>{const panel=el('details');panel.className='portfolio-design';panel.append(el('summary','Motion Studio · efectos'));const options=[['','Sin movimiento'],['fade','Fade in'],['rise','Scroll reveal'],['mask','Reveal mask'],['scale','Soft scale'],['depth','Reactive depth']];const select=el('select');for(const [value,label] of options){const op=el('option',label);op.value=value;select.append(op)}select.value=obj[k+'Motion']||'';const label=el('label','Efecto');label.append(select);panel.append(label);select.onchange=()=>{obj[k+'Motion']=select.value;save()};for(const [suffix,title,min,max,step,initial] of [['MotionDuration','Duración (ms)',200,2000,100,900],['MotionIntensity','Intensidad',1,30,1,15]]){const l=el('label',title),input=el('input');input.type='range';input.min=String(min);input.max=String(max);input.step=String(step);input.value=String(obj[k+suffix]||initial);const value=el('span',' · '+input.value);l.append(value,input);input.oninput=()=>{obj[k+suffix]=Number(input.value);value.textContent=' · '+input.value};input.onchange=()=>save();panel.append(l)}const test=el('button','Probar efecto');test.type='button';test.onclick=()=>{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const n=target();if(!n||!select.value)return;const d=Number(obj[k+'MotionIntensity'])||15;const frames=select.value==='mask'?[{clipPath:'inset('+d+'% 0 0 0)',opacity:.4},{clipPath:'inset(0 0 0 0)',opacity:1}]:select.value==='scale'?[{transform:'scale('+(1-d/100)+')',opacity:.5},{transform:'scale(1)',opacity:1}]:['rise','depth'].includes(select.value)?[{transform:'translateY('+d+'px)',opacity:.35},{transform:'translateY(0)',opacity:1}]:[{opacity:.2},{opacity:1}];n.animate?.(frames,{duration:Number(obj[k+'MotionDuration'])||900,easing:'cubic-bezier(.22,.66,.25,1)'})};panel.append(test);parent.append(panel)};
+ const picker=(parent,obj,k,video=false)=>{
  const zone=el('div');zone.className='ugc-upload';
  const title=el('strong',video?'Video del proyecto':'Foto desde tu dispositivo');
  const input=el('input');input.type='file';input.accept=video?'video/mp4,video/quicktime':'image/jpeg,image/png,image/webp,image/heic,image/heif';
@@ -76,7 +77,7 @@ const picker=(parent,obj,k,video=false)=>{
  const setMedia=(suffix,value)=>{obj[k+suffix]=value;refreshMedia();save()};
  format.onchange=()=>setMedia('Format',format.value);
  for(const [suffix,label,min,max,initial] of [['Radius','Bordes redondeados',0,40,8],['X','Posición horizontal',0,100,50],['Y','Posición vertical',0,100,50],...(!video?[['Zoom','Zoom (%)',100,200,100]]:[])]){const l=el('label'),range=el('input');range.type='range';range.min=String(min);range.max=String(max);range.value=String(obj[k+suffix]??initial);const caption=el('span',label+' · '+range.value);l.append(caption,range);range.oninput=()=>{obj[k+suffix]=Number(range.value);caption.textContent=label+' · '+range.value;refreshMedia()};range.onchange=()=>save();settings.append(l)}
- zone.append(settings);
+ zone.append(settings);motionControls(zone,obj,k,()=>visual);
  if(video){
  const playback=el('details');playback.className='portfolio-design';playback.append(el('summary','Reproducción y duración'));
  const duration=el('p','Duración: carga un video para conocerla.');playback.append(duration);
@@ -133,7 +134,7 @@ for(const [key,label,choices] of [['titleFont','Letra de títulos',['Georgia','S
  input.value=draft[key];input.onchange=()=>draft[key]=input.value;l.append(input);design.append(l);
 }
 const titleSize=el('label','Tamaño de títulos'),slider=el('input');slider.type='range';slider.min='24';slider.max='80';slider.value=draft.headingSize||'56';slider.oninput=()=>{draft.headingSize=slider.value};titleSize.append(slider);design.append(titleSize);
-profile.append(design);
+profile.append(design);const motionTitle=el('h3',draft.headline||'Making tech feel human.');const motionDemo=el('div');motionDemo.append(motionTitle);motionControls(motionDemo,draft,'headline',()=>motionTitle);profile.append(motionDemo);
 const copy=el('details');copy.className='portfolio-design';
 copy.append(el('summary','✍️ Textos y títulos de la presentación'));
 for(const [k,label] of Object.entries({
@@ -156,7 +157,7 @@ frame.onload=()=>{
   const doc=frame.contentDocument;if(!doc?.body)return;
   const fit=()=>{const height=Math.max(doc.documentElement?.scrollHeight||0,doc.body?.scrollHeight||0);frame.style.height=Math.min(Math.max(height+12,520),20000)+'px'};
   fit();
-  for(const video of doc.querySelectorAll('video[data-clip-start]'))bindPortfolioVideo(video);
+  for(const video of doc.querySelectorAll('video[data-clip-start]'))bindPortfolioVideo(video);bindPortfolioMotion(doc);
    for(const node of doc.querySelectorAll('img,video')){node.addEventListener('load',fit);node.addEventListener('loadedmetadata',fit)}
   if(typeof ResizeObserver!=='undefined'){frameObserver=new ResizeObserver(fit);frameObserver.observe(doc.body)}
  }catch{frame.style.height='800px'}

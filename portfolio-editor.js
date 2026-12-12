@@ -1,5 +1,5 @@
 import {renderPortfolioPage,bindPortfolioVideo,bindPortfolioMotion,playPortfolioText} from "./portfolio-public.js";
-export function portfolioEditor(root){
+export function portfolioEditor(root,{mediaClient=null}={}){
 const key='ugc-portfolio-draft-v1';
 const defaults={name:'',headline:'Making tech feel human.',about:'Screen-led product demos, practical tutorials and creative technology storytelling.',services:'App demos\nUGC videos\nCreative workflows',contact:'',email:'',instagram:'',tiktok:'',youtube:'',linkedin:'',cta:'Let’s work together',showSocial:true,showInquiry:true,showMediaKit:false,showRates:false,showStats:false,formats:'Short-form UGC videos\nScreen-recorded app demos\nVoiceover tutorials',rates:'UGC video (15–30s): from $125\nApp demo (30–60s): from $175\n3-video package: from $350',terms:'Usage rights, exclusivity and additional revisions quoted separately.',stats:'',statsPeriod:'',photo:'',items:[],showAbout:true,showServices:true,showWork:true,showContact:true,backgroundColor:'#FAF8F3',textColor:'#191919',accentColor:'#315887',cardColor:'#FFFFFF',titleFont:'Georgia',bodyFont:'System',headingSize:'56',servicesHeading:'Making digital feel personal.',servicesIntro:'Clear, creative content that helps people see what technology can do for them.',workHeading:'Ideas worth showing.',workIntro:'A curated collection of demos, creative workflows and thoughtful digital stories.',contactFormTitle:'Tell me about your project.',contactFormIntro:'A few details help me understand the scope, goals and timeline.'};
 let draft;try{draft={...defaults,...JSON.parse(localStorage.getItem(key)||'{}')}}catch{draft={...defaults}}
@@ -126,6 +126,37 @@ const motionControls=(parent,obj,k,target)=>{const panel=el('details');panel.cla
    if(save())draw();else Object.assign(obj,before);
   };
   zone.append(clear);
+  // Explicit backup; the local editor and preview remain available without a backend.
+  if(mediaClient && typeof mediaClient.upload==='function'){
+   const backup=el('button','Guardar copia en la nube');backup.type='button';
+   const progress=el('progress');progress.max=100;progress.value=0;progress.hidden=true;
+   const cloudStatus=el('p','');cloudStatus.className='ugc-upload-status';cloudStatus.setAttribute('role','status');
+   const cancel=el('button','Cancelar subida');cancel.type='button';cancel.hidden=true;
+   let receipt=null,controller=null;
+   const mapKey='ugc-private-media-map-v1';
+   function lookup(){try{return JSON.parse(localStorage.getItem(mapKey)||'{}')[storedId]||null}catch{return null}}
+   function remember(result){try{const map=JSON.parse(localStorage.getItem(mapKey)||'{}');map[storedId]=result.mediaId;localStorage.setItem(mapKey,JSON.stringify(map));return true}catch{return false}}
+   if(lookup()){cloudStatus.textContent='Copia en la nube confirmada.';backup.disabled=true}
+   backup.onclick=async()=>{
+    if(controller)return;
+    controller=new AbortController();backup.disabled=true;clear.disabled=true;input.disabled=true;cancel.hidden=false;progress.hidden=false;progress.value=0;
+    cloudStatus.textContent='Preparando subida segura…';
+    try{
+     const file=await media(storedId);
+     if(!(file instanceof Blob))throw Error('No local file');
+     const result=receipt?await mediaClient.confirm(receipt,controller.signal):await mediaClient.upload(file,{signal:controller.signal,onProgress:({phase,percent})=>{progress.value=phase==='saved'?99:percent;cloudStatus.textContent=phase==='confirming'?'Verificando archivo…':'Subiendo archivo… '+progress.value+'%'}});
+     receipt=null;progress.value=100;
+     const persisted=remember(result);cloudStatus.textContent=persisted?'Copia en la nube confirmada.':'Copia confirmada; no se pudo guardar la referencia en este dispositivo.';
+     backup.textContent='Copia guardada';
+    }catch(error){
+     if(error?.receipt)receipt=error.receipt;
+     cloudStatus.textContent=controller.signal.aborted?'Subida cancelada. Tu archivo local sigue guardado.':receipt?'Falta confirmar el archivo. Puedes reintentar.':'No se pudo guardar la copia. Tu archivo local sigue guardado.';
+     backup.textContent=receipt?'Reintentar confirmación':'Reintentar subida';backup.disabled=false;
+    }finally{controller=null;clear.disabled=false;input.disabled=false;cancel.hidden=true}
+   };
+   cancel.onclick=()=>controller?.abort();
+   zone.append(backup,progress,cancel,cloudStatus);
+  }
  }
  parent.append(zone);
 };

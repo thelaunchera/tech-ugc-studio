@@ -68,6 +68,16 @@ const picker=(parent,obj,k,video=false)=>{
  status.className='ugc-upload-status';
  const visual=el('div');visual.className='ugc-media-preview';
  zone.append(title,instruction,input,status,visual);
+ const settings=el('details');settings.className='portfolio-design';settings.append(el('summary','Tamaño, encuadre y bordes'));
+ const format=el('select');for(const [value,label] of [['original','Original (sin recorte)'],['1:1','Cuadrado 1:1'],['4:5','Retrato 4:5'],['9:16','Vertical 9:16'],['16:9','Horizontal 16:9']]){const option=el('option',label);option.value=value;format.append(option)}
+ format.value=obj[k+'Format']||'original';
+ const formatLabel=el('label','Proporción');formatLabel.append(format);settings.append(formatLabel);
+ const refreshMedia=()=>{const f=obj[k+'Format']||'original',ratio={'1:1':'1 / 1','4:5':'4 / 5','9:16':'9 / 16','16:9':'16 / 9'}[f];visual.style.aspectRatio=ratio||'auto';visual.style.overflow='hidden';visual.style.borderRadius=(obj[k+'Radius']??8)+'px';const n=visual.firstElementChild;if(n){n.style.width='100%';n.style.height=ratio?'100%':'auto';n.style.maxHeight='none';n.style.objectFit=ratio?'cover':'contain';n.style.objectPosition=(obj[k+'X']??50)+'% '+(obj[k+'Y']??50)+'%';if(!video){n.style.transform='scale('+((obj[k+'Zoom']??100)/100)+')';n.style.transformOrigin=n.style.objectPosition}}};
+ const setMedia=(suffix,value)=>{obj[k+suffix]=value;refreshMedia();save()};
+ format.onchange=()=>setMedia('Format',format.value);
+ for(const [suffix,label,min,max,initial] of [['Radius','Bordes redondeados',0,40,8],['X','Posición horizontal',0,100,50],['Y','Posición vertical',0,100,50],...(!video?[['Zoom','Zoom (%)',100,200,100]]:[])]){const l=el('label'),range=el('input');range.type='range';range.min=String(min);range.max=String(max);range.value=String(obj[k+suffix]??initial);const caption=el('span',label+' · '+range.value);l.append(caption,range);range.oninput=()=>{obj[k+suffix]=Number(range.value);caption.textContent=label+' · '+range.value;refreshMedia()};range.onchange=()=>save();settings.append(l)}
+ zone.append(settings);
+
  input.onchange=async()=>{
   const file=input.files?.[0];if(!file)return;
   const allowed=video?['video/mp4','video/quicktime']:['image/jpeg','image/png','image/webp','image/heic','image/heif'];
@@ -92,7 +102,7 @@ const picker=(parent,obj,k,video=false)=>{
    node.src=url;node.className='ugc-preview-object';
    if(video){node.controls=true;node.playsInline=true;node.preload='metadata'}
    else node.alt='Vista previa de '+(obj[k+'Name']||'foto');
-   visual.replaceChildren(node);
+   visual.replaceChildren(node);refreshMedia();
   }).catch(e=>{status.textContent=e.message});
   const clear=el('button','Quitar '+(video?'video':'foto'));clear.type='button';
   clear.onclick=()=>{

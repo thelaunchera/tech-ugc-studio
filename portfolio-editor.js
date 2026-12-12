@@ -108,6 +108,54 @@ const motionControls=(parent,obj,k,target)=>{const panel=el('details');panel.cla
    draw();
   }catch(e){status.textContent='Error al subir: '+e.message}
  };
+ if(mediaClient && typeof mediaClient.list==='function' && typeof mediaClient.download==='function'){
+  const library=el('details');library.className='portfolio-design';
+  library.append(el('summary','Elegir de mi biblioteca'));
+  const feedback=el('p','Abre la biblioteca para ver tus archivos.');feedback.setAttribute('role','status');
+  const results=el('div');results.style.cssText='display:grid;gap:8px;min-width:0';
+  const more=el('button','Cargar más');more.type='button';more.hidden=true;
+  const cancel=el('button','Cancelar');cancel.type='button';cancel.hidden=true;
+  let offset=0,loaded=false,busy=false,controller=null;
+  const allowed=video?['video/mp4','video/quicktime']:['image/jpeg','image/png','image/webp'];
+  async function loadPage(){
+   if(busy)return;busy=true;more.disabled=true;
+   controller=new AbortController();cancel.hidden=false;feedback.textContent='Cargando biblioteca…';
+   try{
+    const page=await mediaClient.list({offset,signal:controller.signal});
+    if(!zone.isConnected||controller.signal.aborted)return;
+    for(const item of page.items.filter(m=>allowed.includes(m.mimeType))){
+     const row=el('div');row.style.cssText='display:grid;gap:5px;padding:10px;border:1px solid #c6d9e6;border-radius:10px;overflow-wrap:anywhere';
+     row.append(el('strong',item.filename),el('small',(item.sizeBytes/1048576).toFixed(1)+' MB'));
+     const choose=el('button','Usar este archivo');choose.type='button';
+     if(item.sizeBytes>35*1048576){choose.disabled=true;row.append(el('small','Supera el límite actual del editor local (35 MB).'));}
+     choose.onclick=async()=>{
+      if(busy)return;busy=true;controller=new AbortController();cancel.hidden=false;input.disabled=true;more.disabled=true;choose.disabled=true;
+      feedback.textContent='Recuperando archivo privado…';
+      const before={...obj};
+      try{
+       const file=await mediaClient.download(item,{signal:controller.signal});
+       if(!zone.isConnected||controller.signal.aborted)return;
+       if(!(file instanceof Blob)||file.size>35*1048576||!allowed.includes(file.type))throw Error('Invalid media');
+       const id=crypto.randomUUID();await media(id,file);
+       if(!zone.isConnected||controller.signal.aborted)return;
+       obj[k+'File']=id;obj[k+'Name']=file.name;delete obj[k];if(video){obj.videoStart=0;obj.videoEnd=0;}if('approved'in obj)obj.approved=false;
+       if(!save()){Object.keys(obj).forEach(key=>delete obj[key]);Object.assign(obj,before);throw Error('Save failed');}
+       try{const map=JSON.parse(localStorage.getItem('ugc-private-media-map-v1')||'{}');map[id]=item.mediaId;localStorage.setItem('ugc-private-media-map-v1',JSON.stringify(map));}catch{}
+       draw();
+      }catch{feedback.textContent=controller.signal.aborted?'Descarga cancelada. Tu borrador sigue intacto.':'No se pudo recuperar el archivo. Tu borrador sigue intacto.';}
+      finally{busy=false;controller=null;cancel.hidden=true;input.disabled=false;more.disabled=false;choose.disabled=false;}
+     };
+     row.append(choose);results.append(row);
+    }
+    loaded=true;more.hidden=page.nextOffset===null;offset=page.nextOffset??offset;
+    feedback.textContent=results.children.length?'Selecciona '+(video?'un video.':'una foto.'):more.hidden?'No hay archivos compatibles.':'No hay archivos compatibles en esta página. Puedes cargar más.';
+   }catch{feedback.textContent=controller.signal.aborted?'Consulta cancelada.':'No se pudo cargar la biblioteca. Intenta nuevamente.';more.hidden=false;more.textContent='Reintentar';}
+   finally{busy=false;controller=null;cancel.hidden=true;more.disabled=false;}
+  }
+  library.addEventListener('toggle',()=>{if(library.open&&!loaded&&!busy)loadPage();else if(!library.open)controller?.abort();});
+  more.onclick=()=>{more.textContent='Cargar más';loadPage();};cancel.onclick=()=>controller?.abort();
+  library.append(feedback,results,more,cancel);zone.append(library);
+ }
  if(obj[k+'File']){
   const storedId=obj[k+'File'];
   media(storedId).then(file=>{

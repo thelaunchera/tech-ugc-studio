@@ -396,7 +396,7 @@ for(const [section,items] of groups){
  const draw=()=>{results.replaceChildren();samples.forEach((sample,i)=>{if(filter.value&&filter.value!==(sample.Tipo||'Sin categoría'))return;const l=el('label');l.className='shoot-check';const c=el('input');c.type='checkbox';c.checked=selected.has(i);c.onchange=()=>{if(c.checked)selected.add(i);else selected.delete(i)};l.append(c,document.createTextNode(sample.Título+' · '+(sample.Tipo||'Sin categoría')));results.append(l)});if(!results.children.length)results.append(el('p','No hay muestras autorizadas y terminadas en esta categoría.'))};filter.onchange=draw;draw();
  const copy=el('button','Copiar propuesta');copy.type='button';const status=el('p');status.setAttribute('role','status');copy.onclick=async()=>{if(!draft.value.startsWith('Hi '))return;try{await navigator.clipboard.writeText(draft.value);status.textContent='Propuesta copiada.'}catch{draft.focus();draft.select();status.textContent='Selecciona y copia el texto manualmente.'}};
  smart.append(el('p',samples.length+' muestras disponibles para propuestas'),filter,results,brand,generate,draft,copy,status);view.append(smart);
- portfolioEditor(view,{mediaClient});
+ const disposePortfolio=portfolioEditor(view,{mediaClient});if(typeof disposePortfolio==='function')mediaDisposers.add(disposePortfolio);
  const advanced=el('details');advanced.className='portfolio-internal';
  advanced.append(el('summary','Registro interno de trabajos · opcional'));
  const internal=el('div');internal.id='portfolio-internal-work';

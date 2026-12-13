@@ -33,8 +33,8 @@ const save=()=>{try{localStorage.setItem(key,JSON.stringify(draft));return true}
 const field=(parent,label,obj,k,multi=false)=>{const l=el('label',label),i=el(multi?'textarea':'input');i.value=obj[k]||'';i.oninput=()=>{if(obj[k]!==i.value&&'approved'in obj){obj.approved=false;const check=parent.querySelector('input[data-approval]');if(check)check.checked=false}obj[k]=i.value};l.append(i);parent.append(l)};
 const db=()=>new Promise((resolve,reject)=>{const req=indexedDB.open('ugc-portfolio-media',1);req.onupgradeneeded=()=>req.result.createObjectStore('files');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
 const media=async(id,file)=>{const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction('files',file?'readwrite':'readonly');const req=file?tx.objectStore('files').put(file,id):tx.objectStore('files').get(id);tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}finally{d.close()}};
-const previews=new Set();
-const clearPreviews=()=>{for(const url of previews)URL.revokeObjectURL(url);previews.clear()};
+const previewObservers=new Set();const previews=new Set();const presentationUrls=new Set();let activeEditorVideo=null;
+const clearPresentation=()=>{for(const url of presentationUrls)URL.revokeObjectURL(url);presentationUrls.clear()};const clearPreviews=()=>{for(const observer of previewObservers)observer.disconnect();previewObservers.clear();for(const node of panel.querySelectorAll('video')){node.pause();node.removeAttribute('src');node.load()}activeEditorVideo=null;for(const frame of panel.querySelectorAll('iframe'))frame.removeAttribute('srcdoc');clearPresentation();for(const url of previews)URL.revokeObjectURL(url);previews.clear()};
 const asDataURL=blob=>new Promise((resolve,reject)=>{
  const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('No se pudo leer el archivo local'));reader.readAsDataURL(blob);
 });
@@ -46,12 +46,12 @@ const readLocal=async({approvedOnly=false,maxBytes=14*1024*1024,objectUrls=false
   const file=await media(id);
   if(!(file instanceof Blob))throw Error('Archivo local no encontrado. Revisa tu respaldo antes de continuar.');
   if(objectUrls){
-   const url=URL.createObjectURL(file);previews.add(url);local[key]=url;
+   const url=URL.createObjectURL(file);presentationUrls.add(url);local[key]=url;
   }else{
    total+=file.size;
    if(total>maxBytes)throw Error('La descarga HTML admite hasta 14 MB en archivos locales. Para videos grandes hará falta almacenamiento publicado autorizado.');
    const url=await asDataURL(file);
-   if(!/^data:(image\/(jpeg|png|webp|heic|heif)|video\/(mp4|quicktime));base64,/i.test(url))throw Error('Formato multimedia no compatible con la exportación.');
+   if(!/^data:(image\/(jpeg|png|webp|heic|heif)|video\/(mp4|quicktime|webm));base64,/i.test(url))throw Error('Formato multimedia no compatible con la exportación.');
    local[key]=url;
   }
  }
@@ -158,16 +158,17 @@ const motionControls=(parent,obj,k,target)=>{const panel=el('details');panel.cla
  }
  if(obj[k+'File']){
   const storedId=obj[k+'File'];
-  media(storedId).then(file=>{
+  const loadStored=()=>media(storedId).then(file=>{
    if(!(file instanceof Blob))throw Error('No encontramos este archivo en el dispositivo');
    if(!zone.isConnected)return;
    const url=URL.createObjectURL(file);previews.add(url);
    const node=el(video?'video':'img');
    node.src=url;node.className='ugc-preview-object';
-   if(video){node.controls=true;node.playsInline=true;node.preload='metadata'}
-   else node.alt='Vista previa de '+(obj[k+'Name']||'foto');
+   if(video){node.controls=true;node.playsInline=true;node.preload='none';node.addEventListener('play',()=>{if(activeEditorVideo&&activeEditorVideo!==node)activeEditorVideo.pause();activeEditorVideo=node})}
+   else {node.alt='Vista previa de '+(obj[k+'Name']||'foto');node.loading='lazy';node.decoding='async'}
    visual.replaceChildren(node);refreshMedia();
   }).catch(e=>{status.textContent=e.message});
+  if(video){const open=el('button','Abrir vista del video');open.type='button';open.onclick=()=>{open.disabled=true;void loadStored().finally(()=>{open.disabled=false})};visual.append(open)}else if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{if(entries.some(x=>x.isIntersecting)){observer.disconnect();void loadStored()}},{rootMargin:'100px'});observer.observe(visual);previewObservers.add(observer)}else void loadStored();
   const clear=el('button','Quitar '+(video?'video':'foto'));clear.type='button';
   clear.onclick=()=>{
    const before={...obj};delete obj[k+'File'];delete obj[k+'Name'];if('approved'in obj)obj.approved=false;
@@ -254,12 +255,12 @@ frame.onload=()=>{
   if(typeof ResizeObserver!=='undefined'){frameObserver=new ResizeObserver(fit);frameObserver.observe(doc.body)}
  }catch{contentHeight=800;applyViewport()}
 };const showPreview=async publicOnly=>{
- preview.disabled=publicPreview.disabled=true;
+ preview.disabled=publicPreview.disabled=true;frame.removeAttribute('srcdoc');clearPresentation();
  try{
   const local=await readLocal({approvedOnly:publicOnly,objectUrls:true});
-  frame.srcdoc=html(!publicOnly,local);frame.hidden=false;
+  if(!frame.isConnected){clearPresentation();return}frame.srcdoc=html(!publicOnly,local);frame.hidden=false;
   frame.scrollIntoView({behavior:'smooth',block:'nearest'});
- }catch(e){alert('No se puede mostrar la vista previa: '+e.message)}
+ }catch(e){clearPresentation();alert('No se puede mostrar la vista previa: '+e.message)}
  finally{preview.disabled=publicPreview.disabled=false}
 };
 preview.onclick=()=>showPreview(false);
@@ -300,7 +301,7 @@ const projectActions=el('div');projectActions.className='portfolio-editor-action
 projects.prepend(projectActions);
 const publishing=el('div');publishing.className='portfolio-page';
 const actions=el('div');actions.className='portfolio-editor-actions';
-actions.append(preview,publicPreview,release,review,exportButton);
+const closePreview=el('button','Cerrar vista previa');closePreview.type='button';closePreview.onclick=()=>{frame.removeAttribute('srcdoc');frame.hidden=true;clearPresentation()};actions.append(preview,publicPreview,closePreview,release,review,exportButton);
 publishing.append(el('h3','Vista previa de tu presentación'),el('p','Revisa la presentación completa como la verá una marca. Descarga el HTML con medios aprobados pequeños cuando esté lista.'),actions,releaseStatus,deviceBar,sizeNote,previewShell);
 saveState=el('p','✓ Autoguardado local activo');saveState.className='portfolio-save-status';
 panel.append(tabs,saveState);
@@ -317,5 +318,5 @@ if(['perfil','trabajos','videos','photos','media','layout'].includes(currentTab)
  if(currentTab==='media'){const next=el('button','Siguiente: revisar →');next.type='button';next.onclick=()=>{currentTab='publicar';draw()};footer.append(next)}
  panel.append(footer);
 }
-};draw();
+};draw();return clearPreviews;
 }

@@ -99,12 +99,12 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const uploadRoute=['/v1/media/begin','/v1/media/complete'].includes(path);
     const mediaMatch=/^\/v1\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i.exec(path);
     const mediaStatus=path==='/v1/media/status';
-    const importsRoute=path==='/v1/imports';const gmailRoute=['/v1/gmail/status','/v1/gmail/draft'].includes(path);
+    const importsRoute=path==='/v1/imports';const gmailRoute=['/v1/gmail/status','/v1/gmail/draft','/v1/gmail/messages'].includes(path);
     const libraryRoute=importsRoute||mediaStatus||path==='/v1/media'||!!mediaMatch;
     const otpRoute=['/v1/session/code/send','/v1/session/code/verify'].includes(path);
     const sessionRoute=otpRoute||['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
     if(path!=='/v1/workspace' && !uploadRoute && !libraryRoute && !sessionRoute && !gmailRoute) return json({error:'Not found'},404,cors);
-    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/status'?['GET']:['POST']):uploadRoute?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
+    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):uploadRoute?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
     // Browser mutations require the exact trusted Origin, including cookie-authenticated writes.
     if(request.method!=='GET'&&origin!==env.STUDIO_ORIGIN)return json({error:'Forbidden'},403,cors);
@@ -178,6 +178,19 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
  }
  let access;try{access=await gmailAccess(env,authRequest)}catch{return json({state:'authorization_required'},path==='/v1/gmail/status'?200:503,cors)}
  if(path==='/v1/gmail/status')return json({state:'ready',email:access.email,mode:'draft'},200,cors);
+ if(path==='/v1/gmail/messages'){
+  const query=new URL(request.url).searchParams;const folder=query.get('folder')||'INBOX';
+  if(!['INBOX','SENT','DRAFT'].includes(folder))return json({error:'Invalid folder'},400,cors);
+  try{
+   const base='https://gmail.googleapis.com/gmail/v1/users/me/messages';
+   const params=new URLSearchParams({labelIds:folder,maxResults:'15'});
+   const page=query.get('page');if(page){if(page.length>512)return json({error:'Invalid page'},400,cors);params.set('pageToken',page)}
+   const get=async url=>{const response=await authRequest(url,{headers:access.headers,redirect:'error',signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('gmail');return response.json()};
+   const list=await get(base+'?'+params);const ids=(list.messages||[]).slice(0,15).filter(x=>typeof x.id==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(x.id));
+   const messages=[];for(let i=0;i<ids.length;i+=5){const batch=await Promise.all(ids.slice(i,i+5).map(async ({id})=>{const params=new URLSearchParams({format:'metadata'});for(const name of ['From','To','Subject','Date'])params.append('metadataHeaders',name);const m=await get(base+'/'+encodeURIComponent(id)+'?'+params);const header=name=>String(m.payload?.headers?.find(x=>String(x.name).toLowerCase()===name.toLowerCase())?.value||'').slice(0,1000);return {id,threadId:String(m.threadId||''),from:header('From'),to:header('To'),subject:header('Subject'),date:header('Date'),snippet:String(m.snippet||'').slice(0,500),unread:Array.isArray(m.labelIds)&&m.labelIds.includes('UNREAD')}}));messages.push(...batch)}
+   return json({state:'ready',email:access.email,messages,nextPage:typeof list.nextPageToken==='string'?list.nextPageToken:null},200,cors);
+  }catch{return json({error:'Gmail messages unavailable'},502,cors)}
+ }
  const subjectParts=Array.from(input.subject).reduce((parts,ch)=>{const i=parts.length-1;if(i<0||new TextEncoder().encode(parts[i]+ch).length>36)parts.push(ch);else parts[i]+=ch;return parts},[]);
  const encodedSubject=subjectParts.map(part=>'=?UTF-8?B?'+b64text(part)+'?=').join('\r\n ');
  const body=b64text(input.body.replace(/\r?\n/g,'\r\n')).match(/.{1,76}/g).join('\r\n');

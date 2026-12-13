@@ -62,3 +62,22 @@ test('local media is included in owner preview and exported HTML with controlled
  assert.match(html,/blob:https:\/\/thelaunchera.github.io\/abc/);
  assert.match(html,/blob:https:\/\/thelaunchera.github.io\/def/);
 });
+
+test('WebM exports use explicit playback without autoplay',()=>{
+ const draft={...base,items:[{title:'Approved WebM',collection:'videos',approved:true,videoFile:'webm-id',videoAutoplay:true}]};
+ const html=renderPortfolioPage(draft,{local:{'webm-id':'data:video/webm;base64,AAAA'}});
+ assert.match(html,/src="data:video\/webm;base64,AAAA"/);
+ assert.match(html,/<video controls playsinline preload="none"/);
+ assert.doesNotMatch(html,/<video[^>]*\sautoplay(?:\s|>)/);
+});
+test('private work and hidden media kit metrics are not exported',()=>{
+ const draft={...base,showMediaKit:true,showStats:false,showRates:false,stats:'PRIVATE-METRIC-123',statsPeriod:'2026-12-01',rates:'PRIVATE-RATE-123',formats:'UGC video',items:[{title:'Private sample 123',collection:'videos',approved:false,video:'https://example.com/private.mp4'},{title:'Approved sample 123',collection:'videos',approved:true,video:'https://example.com/approved.mp4'}]};
+ const html=renderPortfolioPage(draft,{interactive:true});
+ assert.match(html,/Approved sample 123/);
+ assert.doesNotMatch(html,/Private sample 123|private\.mp4|PRIVATE-METRIC-123|PRIVATE-RATE-123/);
+ const visible=renderPortfolioPage({...draft,showStats:true,showRates:true});
+ assert.match(visible,/PRIVATE-METRIC-123/);
+ assert.match(visible,/PRIVATE-RATE-123/);
+ const noPeriod=renderPortfolioPage({...draft,showStats:true,statsPeriod:''});
+ assert.doesNotMatch(noPeriod,/PRIVATE-METRIC-123/);
+});

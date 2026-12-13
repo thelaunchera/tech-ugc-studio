@@ -45,6 +45,26 @@ jobs:
               w,h=struct.unpack('>II',b[16:24])
               assert icon['sizes']==f'{w}x{h}', str(p)
           PY
+      - name: Validate local media inventory and sync guards
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {inspectMediaReferences} from './migration-diagnostics.js';
+          import {sameRecords,canResumeWorkspace} from './studio-sync-state.js';
+          const records={Productos:[{LocalPhotoId:'photo'}],Clips:[{LocalMediaId:'clip'}],Prompts:[{'Imagen de muestra':'local-media:sample'}]};
+          const draft={photoFile:'profile',items:[{photoFile:'photo',videoFile:'missing'}]};
+          const entries=['photo','clip','sample','profile','orphan'].map(id=>({id,size:100}));
+          assert.deepEqual(inspectMediaReferences(records,draft,entries),{referenced:4,missing:1,unreferenced:1,unreferencedBytes:100});
+          assert.deepEqual(inspectMediaReferences({}, {}, []),{referenced:0,missing:0,unreferenced:0,unreferencedBytes:0});
+          assert.equal(sameRecords({a:[{x:1,y:2}]},{a:[{y:2,x:1}]}),true);
+          const base={enabled:true,localRevision:'1',localRecords:records,remote:{revision:1,payload:{records}}};
+          assert.equal(canResumeWorkspace(base),true);
+          assert.equal(canResumeWorkspace({...base,enabled:false}),false);
+          assert.equal(canResumeWorkspace({...base,localRevision:'0'}),false);
+          assert.equal(canResumeWorkspace({...base,localRecords:{}}),false);
+          assert.equal(canResumeWorkspace({...base,remote:{revision:2,payload:{records}}}),false);
+          console.log('Media inventory and sync guards validated');
+          JS
       - name: Validate private Worker
         working-directory: backend/worker
         run: |

@@ -59,6 +59,20 @@ async function boundedJson(request) {
     return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   } finally {reader.releaseLock();}
 }
+// Gmail credentials are dedicated Worker secrets; never return tokens or log message content.
+const gmailConfigured=env=>env.ENABLE_GMAIL_DRAFTS==='true'&&required(env,['UGC_GMAIL_CLIENT_ID','UGC_GMAIL_CLIENT_SECRET','UGC_GMAIL_REFRESH_TOKEN','UGC_GMAIL_ACCOUNT']);
+const emailValid=v=>typeof v==='string'&&v.length<=254&&/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(v);
+const b64text=value=>btoa(Array.from(new TextEncoder().encode(value),b=>String.fromCharCode(b)).join(''));
+async function gmailAccess(env,request){
+ const tokenResponse=await request('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:env.UGC_GMAIL_CLIENT_ID,client_secret:env.UGC_GMAIL_CLIENT_SECRET,refresh_token:env.UGC_GMAIL_REFRESH_TOKEN,grant_type:'refresh_token'}),redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!tokenResponse.ok)throw Error('authorization');
+ const token=await tokenResponse.json();if(typeof token.access_token!=='string'||!token.access_token)throw Error('authorization');
+ const headers={Authorization:'Bearer '+token.access_token};
+ const response=await request('https://gmail.googleapis.com/gmail/v1/users/me/profile',{headers,redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!response.ok)throw Error('authorization');const profile=await response.json();
+ if(!emailValid(profile.emailAddress)||profile.emailAddress.toLowerCase()!==env.UGC_GMAIL_ACCOUNT.trim().toLowerCase())throw Error('account_mismatch');
+ return {headers,email:profile.emailAddress};
+}
 export function createHandler({authenticate=identity,connect=env=>neon(env.DATABASE_URL),beginUpload=beginDriveUpload,verifyUpload=verifyDriveUpload,readMedia=readDriveMedia,authRequest=(url,options)=>globalThis.fetch(url,options)}={}) {
   return async (request,env)=>{
     const path=new URL(request.url).pathname;
@@ -85,12 +99,12 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const uploadRoute=['/v1/media/begin','/v1/media/complete'].includes(path);
     const mediaMatch=/^\/v1\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i.exec(path);
     const mediaStatus=path==='/v1/media/status';
-    const importsRoute=path==='/v1/imports';
+    const importsRoute=path==='/v1/imports';const gmailRoute=['/v1/gmail/status','/v1/gmail/draft'].includes(path);
     const libraryRoute=importsRoute||mediaStatus||path==='/v1/media'||!!mediaMatch;
     const otpRoute=['/v1/session/code/send','/v1/session/code/verify'].includes(path);
     const sessionRoute=otpRoute||['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
-    if(path!=='/v1/workspace' && !uploadRoute && !libraryRoute && !sessionRoute) return json({error:'Not found'},404,cors);
-    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):uploadRoute?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
+    if(path!=='/v1/workspace' && !uploadRoute && !libraryRoute && !sessionRoute && !gmailRoute) return json({error:'Not found'},404,cors);
+    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/status'?['GET']:['POST']):uploadRoute?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
     // Browser mutations require the exact trusted Origin, including cookie-authenticated writes.
     if(request.method!=='GET'&&origin!==env.STUDIO_ORIGIN)return json({error:'Forbidden'},403,cors);
@@ -156,7 +170,22 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       }
       const subject=env.ENABLE_SESSIONS==='true'?await sessionIdentity(sql,token,env):await authenticate(request,env);
       if(!subject)return json({error:'Unauthorized'},401,cors);
-      if(importsRoute){const rows=await sql`SELECT * FROM ugc.read_pending_imports(${env.AUTH_ISSUER},${subject})`;return json({imports:rows.map(r=>({key:r.import_key,records:r.payload}))},200,cors);}
+      if(gmailRoute){
+ if(!gmailConfigured(env))return path==='/v1/gmail/status'?json({state:'configuration_required'},200,cors):json({error:'Gmail unavailable'},503,cors);
+ let input;if(path==='/v1/gmail/draft'){
+  try{input=await boundedJson(request)}catch{return json({error:'Invalid request'},400,cors)}
+  if(!emailValid(input?.to)||typeof input.subject!=='string'||!input.subject.trim()||input.subject.length>120||/[\r\n\u0000]/.test(input.subject)||typeof input.body!=='string'||!input.body.trim()||input.body.length>20000)return json({error:'Invalid message'},400,cors);
+ }
+ let access;try{access=await gmailAccess(env,authRequest)}catch{return json({state:'authorization_required'},path==='/v1/gmail/status'?200:503,cors)}
+ if(path==='/v1/gmail/status')return json({state:'ready',email:access.email,mode:'draft'},200,cors);
+ const subjectParts=Array.from(input.subject).reduce((parts,ch)=>{const i=parts.length-1;if(i<0||new TextEncoder().encode(parts[i]+ch).length>36)parts.push(ch);else parts[i]+=ch;return parts},[]);
+ const encodedSubject=subjectParts.map(part=>'=?UTF-8?B?'+b64text(part)+'?=').join('\r\n ');
+ const body=b64text(input.body.replace(/\r?\n/g,'\r\n')).match(/.{1,76}/g).join('\r\n');
+ const mime=['From: '+access.email,'To: '+input.to,'Subject: '+encodedSubject,'MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',body].join('\r\n');
+ const raw=b64text(mime).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ try{const response=await authRequest('https://gmail.googleapis.com/gmail/v1/users/me/drafts',{method:'POST',headers:{...access.headers,'Content-Type':'application/json'},body:JSON.stringify({message:{raw}}),redirect:'error',signal:AbortSignal.timeout(15000)});if(!response.ok)return json({error:'Draft not confirmed'},502,cors);const result=await response.json();if(typeof result.id!=='string'||!result.id)return json({error:'Draft not confirmed'},502,cors);return json({state:'draft_created',draftId:result.id},201,cors)}catch{return json({error:'Draft status unknown; check Gmail before retrying'},502,cors)}
+ }
+ if(importsRoute){const rows=await sql`SELECT * FROM ugc.read_pending_imports(${env.AUTH_ISSUER},${subject})`;return json({imports:rows.map(r=>({key:r.import_key,records:r.payload}))},200,cors);}
       if(mediaStatus)return json(await checkDriveReadiness(env),200,cors);
       if(libraryRoute){
         if(env.ENABLE_DRIVE_READS!=='true')return json({error:'Library unavailable'},503,cors);

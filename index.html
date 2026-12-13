@@ -207,7 +207,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  action.type='button';action.textContent='Sincronizar registros';
  status.setAttribute('role','status');status.textContent='Guardado local. ';
  const driveButton=document.createElement('button'),driveStatus=document.createElement('span');
- driveButton.type='button';driveButton.textContent='Comprobar biblioteca';driveStatus.setAttribute('role','status');
+ driveButton.type='button';driveButton.textContent='Comprobar Drive';driveStatus.setAttribute('role','status');
  driveButton.onclick=async()=>{
   driveButton.disabled=true;driveStatus.textContent='Comprobando…';
   try{
@@ -225,10 +225,10 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  const heading=document.createElement('h2');heading.textContent='Conexiones privadas';
  const records=document.createElement('article'),library=document.createElement('article');
  const title1=document.createElement('h3'),title2=document.createElement('h3');
- title1.textContent='Registros y sincronización';title2.textContent='Biblioteca de fotos y videos';
- records.append(title1,status,action);library.append(title2,driveStatus,driveButton);
+ title1.textContent='Registros y sincronización';title2.textContent='Respaldo opcional en Google Drive';
+ records.append(title1,status,action);const localNote=document.createElement('p');localNote.textContent='Las fotos y videos locales funcionan sin Drive. La sincronización de registros no incluye estos archivos.';library.append(title2,localNote,driveStatus,driveButton);
  for(const node of [status,driveStatus]){node.style.display='block';node.style.marginBottom='10px';}
- driveStatus.textContent='Comprueba la conexión privada.';
+ driveStatus.textContent='Conexión remota no comprobada en esta sesión.';
  panel.append(heading,records,library);integrationControls=panel;
  note.hidden=true;
  const key='ugc-studio-v1', version='ugc-sync-revision-v1', consent='ugc-sync-enabled-v1';
@@ -379,7 +379,7 @@ for(const [section,items] of groups){
  const panels=el('div');panels.className='creator-panels';const group=(title,items,empty)=>{const section=el('section');section.className='daily-queue';section.append(el('h3',title));for(const item of items){const b=el('button');b.className='daily-item';b.append(el('strong',item.title),el('small',[item.module,item.date===today?'Hoy':item.date||'Sin fecha',item.state||'Pendiente'].join(' · ')));b.onclick=()=>{if(item.focus)focusedProductionTitle=item.focus;navigateTo(item.module)};section.append(b)}if(!items.length)section.append(el('p',empty));return section};
  panels.append(group('Pendientes y grabaciones de hoy',due,'No hay pendientes con fecha de hoy o anterior.'),group('Próximos compromisos',next.slice(0,8),'No hay fechas futuras registradas.'),group('Prioridades sin fecha',undated,'No hay prioridades sin fecha.'));view.append(panels);
  const overview=el('section');overview.append(el('h3','Portfolio · progreso real'));const progress=el('progress');progress.max=Math.max(1,production.length);progress.value=ready;progress.setAttribute('aria-label','Videos listos');overview.append(progress,el('p',ready+' de '+production.length+' videos listos · '+guides.length+' guiones disponibles'));const go=el('button','Abrir centro de grabación');go.onclick=()=>navigateTo('Producción');overview.append(go);view.append(overview);return
-}if(active==='Ajustes'){settingsCenter(view,{modules,navigate:navigateTo});return}if(active==='Integraciones'){if(integrationControls)view.append(integrationControls);integrationCenter(view);return}if(active==='Notificaciones'){notificationCenter(view);return}if(active==='Portfolio'){
+}if(active==='Ajustes'){settingsCenter(view,{modules,navigate:navigateTo});return}if(active==='Integraciones'){if(integrationControls)view.append(integrationControls);const links=el('details');links.className='record-detail';links.append(el('summary','Herramientas externas · accesos directos'));integrationCenter(links);view.append(links);return}if(active==='Notificaciones'){notificationCenter(view);return}if(active==='Portfolio'){
  const queue=el('section');queue.className='shoot-guide-panel';queue.append(el('h3','Videos listos para seleccionar'),el('p','Se detectan automáticamente desde Producción. Añadir una muestra crea solamente una ficha privada, sin publicar nada.'));
  const finished=(data.Producción||[]).filter(p=>p.Título&&['Listo','Programado','Publicado'].includes(p.Estado));const normTitle=v=>String(v||'').trim().normalize('NFKC').toLowerCase();const existing=new Set((data.Portfolio||[]).map(p=>normTitle(p.Título)));const available=finished.filter(p=>!existing.has(normTitle(p.Título)));queue.append(el('p',available.length+' videos disponibles · '+finished.length+' terminados'));
  for(const p of available){const card=el('div');card.className='creator-list-row';card.append(el('strong',p.Título),el('small',p.Tipo||'Sin categoría'));const add=el('button','Añadir como borrador');add.type='button';add.onclick=()=>{if(!confirmLeave())return;const previous=data.Portfolio;const list=previous||[];if(list.some(r=>normTitle(r.Título)===normTitle(p.Título)))return;data.Portfolio=[...list,{Título:p.Título,Tipo:p.Tipo||'',Estado:'Borrador',Enlace:'','Derechos verificados':'No','Aprobación publicación':'No',Notas:'Ficha privada desde Producción. Verificar video final, derechos y enlace antes de compartir.'}];if(save()){unsavedRecord=false;render()}else if(previous===undefined)delete data.Portfolio;else data.Portfolio=previous};card.append(add);queue.append(card)}

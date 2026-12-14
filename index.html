@@ -210,6 +210,7 @@ import {creatorPublicationPanel} from "./creator-publication.js";
 import {notificationCenter} from "./notification-center.js";
 import {mountAcademy} from "./creator-academy.js";
 import {mountRecordingLab} from "./recording-lab.js";
+import {mountCreativeDirection} from "./creative-direction-lab.js";
 import {integrationCenter} from "./integration-center.js";
 import {settingsCenter} from "./settings-center.js";
 import {createStudioSession} from "./studio-session-client.js?v=private-entry-1";
@@ -452,6 +453,7 @@ for(const [section,items] of groups){
 }
 if(active==='Creator Academy'){
  mountAcademy(view,data,save,navigateTo);
+ mountCreativeDirection(view,data,save);
  const intro=el('section');intro.append(el('h3','Practice at your own pace'),el('p','Entrenamiento privado · Sin fechas ni publicación automática.'));view.append(intro);
  const resources=(data.Biblioteca||[]).filter(r=>String(r.Categoría||'').startsWith('Creator Academy'));
  const scripts=(data.Producción||[]).filter(r=>String(r.Guion||'').trim());

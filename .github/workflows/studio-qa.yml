@@ -36,6 +36,7 @@ jobs:
           node --test tests/studio-session-client.test.mjs
           node --test tests/creator-academy.test.mjs
           node --test tests/recording-lab.test.mjs
+          node --test tests/creative-direction-lab.test.mjs
           python3 - <<'PY'
           import json, struct
           from pathlib import Path

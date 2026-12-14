@@ -79,3 +79,15 @@ test('portrait slots are separate from gallery and editable independently',()=>{
  assert.match(migration,/FOREIGN KEY\(owner_id,media_id\)/);
  assert.match(migration,/REVOKE ALL ON ugc\.portfolio_portraits FROM PUBLIC,ugc_worker/);
 });
+
+test('creator libraries precede compact concepts and studio controls precede preview',()=>{
+ assert.ok(html.indexOf('id="films"')<html.indexOf('id="work"'));
+ assert.ok(html.indexOf('id="photos"')<html.indexOf('id="work"'));
+ assert.ok(html.indexOf('id="lab"')<html.indexOf('id="work"'));
+ assert.match(html,/class="concept-card"/);
+ assert.doesNotMatch(html,/class="project reveal"/);
+ assert.match(css,/\.video-grid\s*\{/);
+ assert.match(readFileSync('index.html','utf8'),/view\.insertBefore\(publication,mainPortfolio\)/);
+});
+
+test('editorial services and creator identity sections exist without invented testimonials',()=>{for(const id of ['content-style','formats','services','process','why'])assert.ok(html.includes('id="'+id+'"'));assert.match(html,/Request a quote/);assert.match(html,/Real stories/);});

@@ -1,3 +1,4 @@
+import {creatorPublicationPanel} from './creator-publication.js';
 import {renderPortfolioPage,bindPortfolioVideo,bindPortfolioMotion,playPortfolioText} from "./portfolio-public.js";
 export function portfolioEditor(root,{mediaClient=null,vaultClips=[]}={}){
 const key='ugc-portfolio-draft-v1';
@@ -302,6 +303,7 @@ const previewLive=el('button','Ver aquí');previewLive.type='button';previewLive
 previewLive.onclick=()=>{const open=liveFrame.hidden;liveFrame.hidden=!open;previewLive.setAttribute('aria-expanded',String(open));previewLive.textContent=open?'Cerrar vista':'Ver aquí';if(open&&!liveFrame.firstChild){const iframe=el('iframe');iframe.title='Dailin Creates UGC — portafolio público';iframe.src=liveURL;iframe.loading='lazy';iframe.referrerPolicy='no-referrer';iframe.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');iframe.style.cssText='display:block;width:100%;height:75vh;min-height:420px;border:1px solid #aebba0;border-radius:10px';liveFrame.append(iframe)}};
 liveActions.append(openLive,copyLive,previewLive);primary.append(liveActions,liveStatus,liveFrame,el('p','Este es el portafolio oficial para compartir. La biblioteca y el editor de abajo siguen siendo privados; sus cambios no se publican automáticamente.'));
 intro.append(primary);
+if(currentTab==='inicio')creatorPublicationPanel(intro,{mediaClient});
 
 intro.append(el('h3','Biblioteca y editor privado'),el('p','Todo lo que necesitas para mostrar tu trabajo a las marcas, paso a paso, sin enlaces de subida ni ajustes innecesarios.'));
 const cards=el('div');cards.className='home-quick';

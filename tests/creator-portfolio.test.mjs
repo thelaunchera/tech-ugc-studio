@@ -61,7 +61,8 @@ test('Studio displays actual new portfolio before archived editor and refreshes 
  const panel=readFileSync('creator-publication.js','utf8');
  assert.match(studio,/frame\.src='\/creator\/'/);
  assert.ok(studio.indexOf('view.append(mainPortfolio)')<studio.indexOf('view.append(archived)'));
- assert.match(studio,/creatorPublicationPanel\(publication,\{mediaClient,onPublished:/);
+ assert.match(studio,/creatorPublicationPanel\(publication,\{mediaClient,vaultClips:data\.Clips\|\|\[\],readLocalMedia:/);
+ assert.match(studio,/onPublished:\(\)=>\{frame\.src='\/creator\/\?refresh='\+Date\.now\(\)\}/);
  assert.match(studio,/portfolioEditor\(archived,\{mediaClient,vaultClips:data.Clips\|\|\[\],legacyOnly:true\}\)/);
  assert.match(editor,/if\(!legacyOnly&&currentTab==='inicio'\)creatorPublicationPanel/);
  assert.equal((panel.match(/onPublished\(\);/g)||[]).length,3);
@@ -97,3 +98,5 @@ test('native media UI uploads directly without Drive controls and no arched port
 test('editorial cover keeps the landscape portrait and overlays its headline on mobile',()=>{assert.match(css,/aspect-ratio:16\/9;object-fit:contain/);assert.match(css,/\.hero\.has-creator-portrait \.hero-copy\{grid-area:1\/1/);assert.match(html,/class="hero-mobile-summary" hidden/);assert.match(css,/\.hero-mobile-summary\[hidden\]\{display:none!important\}/);assert.doesNotMatch(html,/↗/);assert.match(js,/media-category/);assert.match(css,/\.photo-grid\{grid-template-columns:repeat\(12,minmax\(0,1fr\)\)/);});
 
 test('polished mobile cover has a quiet masthead, static specialty strip and uncluttered portrait',()=>{assert.match(html,/UGC &amp; creative direction/);assert.match(css,/\.hero\.has-creator-portrait \.folio\{display:none\}/);assert.match(css,/\.ticker \.track\{[^}]*animation:none/);assert.match(css,/#films\{background:var\(--paper\);color:var\(--ink\)\}/);});
+
+test('vault picker keeps local selection private and reuses confirmed staged media',()=>{const panel=readFileSync('creator-publication.js','utf8');assert.match(panel,/await readLocalMedia\(c\.LocalMediaId\)/);assert.match(panel,/staged\.get\(c\.LocalMediaId\)/);assert.match(panel,/staged\.set\(localChoice\.value,result\)/);assert.match(panel,/blob\.size>16777216/);assert.match(panel,/publish\.disabled=busy\|\|!check\.checked/);assert.match(panel,/URL\.revokeObjectURL/);});

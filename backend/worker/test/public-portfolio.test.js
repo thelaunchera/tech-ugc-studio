@@ -42,3 +42,32 @@ test('external sync is owner-only, registers discovered media without publicatio
  assert.equal((await (await send()).json()).imported,0);allowed=false;
  const denied=await send();assert.equal(denied.status,503);assert.deepEqual(await denied.json(),{state:'drive_access_required'});assert.equal(writes,2);
 });
+
+import {diagnoseDrivePhoto,readDriveMedia} from '../src/drive.js';
+
+test('portrait diagnostics distinguish known errors and redact unexpected provider details',async()=>{
+ for(const code of ['drive_file_access_required','drive_metadata_unavailable','drive_metadata_mismatch','drive_binary_mismatch','drive_authorization_failed']){
+  assert.equal(await diagnoseDrivePhoto({}, {}, async()=>{throw Error(code)}),code);
+ }
+ assert.equal(await diagnoseDrivePhoto({}, {}, async()=>{throw Error('sensitive provider response')}),'drive_transport_unavailable');
+ assert.equal(await diagnoseDrivePhoto({}, {}, async()=>new Response(new Uint8Array([1]),{status:206})),'ready');
+ assert.equal(await diagnoseDrivePhoto({}, {}, async()=>new Response(null,{status:416})),'drive_binary_mismatch');
+});
+test('portrait diagnostics are unavailable to unauthenticated visitors',async()=>{
+ const handler=createHandler({connect:()=>async()=>[],authenticate:async()=>null});
+ assert.equal((await handler(req('/v1/media/status'),env)).status,401);
+});
+test('Drive read distinguishes external permission denial, folder mismatch and successful binary transfer',async()=>{
+ const cfg={DRIVE_CLIENT_ID:'fixture',DRIVE_CLIENT_SECRET:'fixture',DRIVE_REFRESH_TOKEN:'fixture',DRIVE_PHOTOS_FOLDER:'photos',DRIVE_VIDEOS_FOLDER:'videos'};
+ const media={drive_file_id:'fixture',mime_type:'image/jpeg',size_bytes:2};
+ const item={id:'fixture',name:'photo.jpg',size:'2',mimeType:'image/jpeg',parents:['photos'],trashed:false,shared:false};
+ const mock=(mode)=>async(url,options)=>{
+  if(String(url).includes('oauth2.googleapis.com'))return Response.json({access_token:'fixture'});
+  if(String(url).includes('fields='))return mode==='denied'?new Response(null,{status:404}):Response.json({...item,...(mode==='mismatch'?{parents:['other']}: {})});
+  assert.equal(options.headers['Accept-Encoding'],'identity');
+  return new Response(new Uint8Array([1]),{status:206,headers:{'Content-Length':'1','Content-Range':'bytes 0-0/2'}});
+ };
+ assert.equal(await diagnoseDrivePhoto(cfg,media,(e,m,r)=>readDriveMedia(e,m,r,mock('denied'))),'drive_file_access_required');
+ assert.equal(await diagnoseDrivePhoto(cfg,media,(e,m,r)=>readDriveMedia(e,m,r,mock('mismatch'))),'drive_metadata_mismatch');
+ assert.equal(await diagnoseDrivePhoto(cfg,media,(e,m,r)=>readDriveMedia(e,m,r,mock('ok'))),'ready');
+});

@@ -8,9 +8,9 @@ export function canResumeWorkspace({enabled,localRevision,localRecords,remote}){
 export function recoveryPlan({enabled,localRevision,localRecords,remote,dirty}){
  if(!enabled)return 'disabled';
  const revision=remote?.revision,rows=remote?.payload?.records;
- if(!Number.isSafeInteger(revision)||revision<1||!rows||typeof rows!=='object'||Array.isArray(rows)||!Object.values(rows).every(Array.isArray))return 'review';
+ if(!Number.isSafeInteger(revision)||revision<1||!remote.payload||Object.keys(remote.payload).length!==1||!rows||typeof rows!=='object'||Array.isArray(rows)||!Object.values(rows).every(Array.isArray))return 'review';
  if(sameRecords(localRecords,rows))return 'acknowledge';
  if(dirty===true&&localRevision===String(revision))return 'retry';
- if(dirty===false&&localRevision!==null&&Number.isSafeInteger(Number(localRevision))&&Number(localRevision)<revision)return 'download';
+ if(dirty===false&&typeof localRevision==='string'&&/^\d+$/.test(localRevision)&&Number.isSafeInteger(Number(localRevision))&&Number(localRevision)<revision)return 'download';
  return 'review';
 }

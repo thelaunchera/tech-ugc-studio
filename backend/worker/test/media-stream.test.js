@@ -37,7 +37,7 @@ test('Reject invalid ranges and incomplete downloads',async()=>{
 });
 test('Reject shared, moved, deleted or substituted media',async()=>{
  for(const change of [{shared:true},{parents:['other']},{trashed:true},{id:'other'},{size:2},{mimeType:'image/png'}])
-  await assert.rejects(readDriveMedia(env,item,null,drive(change)),/unavailable/);
+  await assert.rejects(readDriveMedia(env,item,null,drive(change)),{message:'drive_metadata_mismatch'});
 });
 
 import {checkDriveReadiness} from '../src/drive.js';

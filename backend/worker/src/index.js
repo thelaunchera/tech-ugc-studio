@@ -96,6 +96,27 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     if(request.method==='OPTIONS') return origin===env.STUDIO_ORIGIN && origin
       ? new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'GET,PUT,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type,Range','Access-Control-Max-Age':'600'}})
       : json({error:'Forbidden'},403);
+    const publicMatch=/^\/v1\/public-portfolio\/media\/([0-9a-f-]{36})\/(?:video|photo)\.(mp4|webm|mov|jpg|png|webp)$/i.exec(path);
+    const publicList=path==='/v1/public-portfolio';
+    const publishRoute=path==='/v1/portfolio/publish'||path==='/v1/portfolio/unpublish';
+    const extensions={'video/mp4':'video.mp4','video/webm':'video.webm','video/quicktime':'video.mov','image/jpeg':'photo.jpg','image/png':'photo.png','image/webp':'photo.webp'};
+    if(publicList||publicMatch){
+      if(request.method!=='GET')return json({error:'Method not allowed'},405,cors);
+      if(!configured(env)||env.ENABLE_DRIVE_READS!=='true')return json({error:'Portfolio unavailable'},503,cors);
+      try{
+        const sql=connect(env);
+        if(publicList){
+          const rows=await sql`SELECT * FROM ugc.list_public_portfolio(${env.AUTH_ISSUER},${env.OWNER_SUBJECT})`;
+          return json({items:rows.filter(r=>extensions[r.mime_type]).map(r=>({visible:true,title:r.title,category:r.category,kind:r.kind,src:'/v1/public-portfolio/media/'+r.media_id+'/'+extensions[r.mime_type]}))},200,cors);
+        }
+        if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(publicMatch[1]))return json({error:'Not found'},404,cors);
+        const rows=await sql`SELECT * FROM ugc.read_public_portfolio_media(${env.AUTH_ISSUER},${env.OWNER_SUBJECT},${publicMatch[1]}::uuid)`;
+        if(!rows.length||!extensions[rows[0].mime_type]||path.split('/').at(-1)!==extensions[rows[0].mime_type])return json({error:'Not found'},404,cors);
+        const response=await readMedia(env,rows[0],request.headers.get('Range'));
+        const headers=new Headers(response.headers);headers.set('Cache-Control','no-store');headers.set('X-Content-Type-Options','nosniff');headers.set('Cross-Origin-Resource-Policy','same-origin');
+        return new Response(response.body,{status:response.status,headers});
+      }catch{return json({error:'Portfolio unavailable'},503,cors);}
+    }
     const uploadRoute=['/v1/media/begin','/v1/media/complete'].includes(path);
     const mediaMatch=/^\/v1\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i.exec(path);
     const mediaStatus=path==='/v1/media/status';
@@ -103,8 +124,8 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const libraryRoute=importsRoute||mediaStatus||path==='/v1/media'||!!mediaMatch;
     const otpRoute=['/v1/session/code/send','/v1/session/code/verify'].includes(path);
     const sessionRoute=otpRoute||['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
-    if(path!=='/v1/workspace' && !uploadRoute && !libraryRoute && !sessionRoute && !gmailRoute) return json({error:'Not found'},404,cors);
-    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):uploadRoute?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
+    if(path!=='/v1/workspace' && !uploadRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute) return json({error:'Not found'},404,cors);
+    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):(uploadRoute||publishRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
     // Browser mutations require the exact trusted Origin, including cookie-authenticated writes.
     if(request.method!=='GET'&&origin!==env.STUDIO_ORIGIN)return json({error:'Forbidden'},403,cors);
@@ -155,6 +176,8 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
           if(!jwtConfigured(env))return json({error:'Session unavailable'},503,cors);
           const subject=await authenticate(request,env);
           if(!subject)return json({error:'Unauthorized'},401,cors);
+
+
           const fresh=hex(crypto.getRandomValues(new Uint8Array(32)));
           const rows=await sql`SELECT * FROM ugc.create_session(${env.AUTH_ISSUER},${subject},${await hashSession(fresh)})`;
           if(!rows.length)return json({error:'Forbidden'},403,cors);
@@ -170,6 +193,23 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       }
       const subject=env.ENABLE_SESSIONS==='true'?await sessionIdentity(sql,token,env):await authenticate(request,env);
       if(!subject)return json({error:'Unauthorized'},401,cors);
+      if(publishRoute){
+        let input;try{input=await boundedJson(request)}catch{return json({error:'Invalid request'},400,cors)}
+        if(!input||typeof input.mediaId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.mediaId))return json({error:'Invalid media'},400,cors);
+        if(path.endsWith('/unpublish')){
+          const rows=await sql`SELECT * FROM ugc.unpublish_portfolio_media(${env.AUTH_ISSUER},${subject},${input.mediaId}::uuid)`;
+          return json({removed:rows.length>0},200,cors);
+        }
+        if(env.ENABLE_DRIVE_READS!=='true')return json({error:'Library unavailable'},503,cors);
+        if(typeof input.title!=='string'||!input.title.trim()||input.title.trim().length>120||!['Tech & Apps','Beauty & Haircare','Fragrance','Lifestyle','AI & Creative','Wellness'].includes(input.category)||!['video','photo','ai'].includes(input.kind)||input.approved!==true)return json({error:'Explicit approval and valid metadata required'},400,cors);
+        const media=await sql`SELECT * FROM ugc.read_media(${env.AUTH_ISSUER},${subject},${input.mediaId}::uuid)`;
+        if(!media.length)return json({error:'File not found'},404,cors);
+        const probe=await readMedia(env,media[0],'bytes=0-0');
+        await probe.body?.cancel();
+        if(probe.status!==206)return json({error:'File unavailable'},409,cors);
+        const rows=await sql`SELECT * FROM ugc.publish_portfolio_media(${env.AUTH_ISSUER},${subject},${input.mediaId}::uuid,${input.title.trim()},${input.category},${input.kind})`;
+        return rows.length?json({published:true},200,cors):json({error:'File not eligible'},409,cors);
+      }
       if(gmailRoute){
  if(!gmailConfigured(env))return path==='/v1/gmail/status'?json({state:'configuration_required'},200,cors):json({error:'Gmail unavailable'},503,cors);
  let input;if(path==='/v1/gmail/draft'){

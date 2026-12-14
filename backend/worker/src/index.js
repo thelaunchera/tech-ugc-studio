@@ -73,6 +73,34 @@ async function gmailAccess(env,request){
  if(!emailValid(profile.emailAddress)||profile.emailAddress.toLowerCase()!==env.UGC_GMAIL_ACCOUNT.trim().toLowerCase())throw Error('account_mismatch');
  return {headers,email:profile.emailAddress};
 }
+
+const nativeLimit=16777216;
+async function nativeUpload(request){
+ const mime=(request.headers.get('Content-Type')||'').split(';')[0];
+ const name=decodeURIComponent(request.headers.get('X-Media-Name')||'');
+ validateMedia({name,mime,size:1});
+ const reader=request.body?.getReader();if(!reader)throw Error('empty');
+ let size=0;const chunks=[];
+ try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>nativeLimit){await reader.cancel();throw Error('large')}chunks.push(value)}}finally{reader.releaseLock()}
+ if(!size)throw Error('empty');
+ const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
+ const ascii=(a,b)=>String.fromCharCode(...bytes.slice(a,b));
+ const valid=mime==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:mime==='image/png'?bytes[0]===137&&ascii(1,4)==='PNG':mime==='image/webp'?ascii(0,4)==='RIFF'&&ascii(8,12)==='WEBP':mime==='image/gif'?ascii(0,6)==='GIF87a'||ascii(0,6)==='GIF89a':mime==='video/webm'?bytes[0]===26&&bytes[1]===69&&bytes[2]===223&&bytes[3]===163:ascii(4,8)==='ftyp';
+ if(!valid)throw Error('type');
+ let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+ return {name,mime,base64:btoa(binary)};
+}
+async function readStoredMedia(sql,env,subject,media,range,publicRead,legacy){
+ if(!String(media.drive_file_id).startsWith('native-'))return legacy(env,media,range);
+ const rows=await sql`SELECT * FROM ugc.read_native_media(${env.AUTH_ISSUER},${subject},${media.drive_file_id},${publicRead})`;
+ if(!rows.length)throw Error('Missing native media');
+ const bytes=Uint8Array.from(atob(rows[0].payload.replace(/\s/g,'')),c=>c.charCodeAt(0));const size=bytes.length;
+ if(size!==Number(media.size_bytes))throw Error('Incomplete media');
+ let start=0,end=size-1;
+ if(range!==null){const m=/^bytes=(\d*)-(\d*)$/.exec(range);if(!m||(!m[1]&&!m[2]))return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});if(!m[1]){const n=Number(m[2]);if(!Number.isSafeInteger(n)||n<1)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});start=Math.max(0,size-n)}else{start=Number(m[1]);end=m[2]?Math.min(size-1,Number(m[2])):size-1}if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}})}
+ return new Response(bytes.subarray(start,end+1),{status:range===null?200:206,headers:{'Content-Type':media.mime_type,'Content-Length':String(end-start+1),'Accept-Ranges':'bytes',...(range===null?{}:{'Content-Range':'bytes '+start+'-'+end+'/'+size})}});
+}
+
 export function createHandler({authenticate=identity,connect=env=>neon(env.DATABASE_URL),beginUpload=beginDriveUpload,verifyUpload=verifyDriveUpload,readMedia=readDriveMedia,discoverMedia=discoverExternalMedia,authRequest=(url,options)=>globalThis.fetch(url,options)}={}) {
   return async (request,env)=>{
     const path=new URL(request.url).pathname;
@@ -94,7 +122,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     if(origin && origin!==env.STUDIO_ORIGIN) return json({error:'Forbidden'},403);
     const cors=origin===env.STUDIO_ORIGIN && origin ? {'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true','Vary':'Origin'} : {};
     if(request.method==='OPTIONS') return origin===env.STUDIO_ORIGIN && origin
-      ? new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'GET,PUT,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type,Range','Access-Control-Max-Age':'600'}})
+      ? new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'GET,PUT,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type,Range,X-Media-Name','Access-Control-Max-Age':'600'}})
       : json({error:'Forbidden'},403);
     const publicMatch=/^\/v1\/public-portfolio\/media\/([0-9a-f-]{36})\/(?:video|photo)\.(mp4|webm|mov|jpg|png|webp)$/i.exec(path);
     const publicList=path==='/v1/public-portfolio';
@@ -102,7 +130,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const extensions={'video/mp4':'video.mp4','video/webm':'video.webm','video/quicktime':'video.mov','image/jpeg':'photo.jpg','image/png':'photo.png','image/webp':'photo.webp'};
     if(publicList||publicMatch){
       if(request.method!=='GET')return json({error:'Method not allowed'},405,cors);
-      if(!configured(env)||env.ENABLE_DRIVE_READS!=='true')return json({error:'Portfolio unavailable'},503,cors);
+      if(!configured(env))return json({error:'Portfolio unavailable'},503,cors);
       try{
         const sql=connect(env);
         if(publicList){
@@ -112,11 +140,12 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
         if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(publicMatch[1]))return json({error:'Not found'},404,cors);
         const rows=await sql`SELECT * FROM ugc.read_public_portfolio_media(${env.AUTH_ISSUER},${env.OWNER_SUBJECT},${publicMatch[1]}::uuid)`;
         if(!rows.length||!extensions[rows[0].mime_type]||path.split('/').at(-1)!==extensions[rows[0].mime_type])return json({error:'Not found'},404,cors);
-        const response=await readMedia(env,rows[0],request.headers.get('Range'));
+        const response=await readStoredMedia(sql,env,env.OWNER_SUBJECT,rows[0],request.headers.get('Range'),true,readMedia);
         const headers=new Headers(response.headers);headers.set('Cache-Control','no-store');headers.set('X-Content-Type-Options','nosniff');headers.set('Cross-Origin-Resource-Policy','same-origin');
         return new Response(response.body,{status:response.status,headers});
       }catch{return json({error:'Portfolio unavailable'},503,cors);}
     }
+    const nativeRoute=path==='/v1/media/native';
     const syncRoute=path==='/v1/media/sync';
     const uploadRoute=['/v1/media/begin','/v1/media/complete'].includes(path);
     const mediaMatch=/^\/v1\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i.exec(path);
@@ -125,8 +154,8 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const libraryRoute=importsRoute||mediaStatus||path==='/v1/media'||!!mediaMatch;
     const otpRoute=['/v1/session/code/send','/v1/session/code/verify'].includes(path);
     const sessionRoute=otpRoute||['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
-    if(path!=='/v1/workspace' && !uploadRoute && !syncRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute) return json({error:'Not found'},404,cors);
-    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):(uploadRoute||publishRoute||syncRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
+    if(path!=='/v1/workspace' && !nativeRoute && !uploadRoute && !syncRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute) return json({error:'Not found'},404,cors);
+    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):(nativeRoute||uploadRoute||publishRoute||syncRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
     // Browser mutations require the exact trusted Origin, including cookie-authenticated writes.
     if(request.method!=='GET'&&origin!==env.STUDIO_ORIGIN)return json({error:'Forbidden'},403,cors);
@@ -194,15 +223,16 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       }
       const subject=env.ENABLE_SESSIONS==='true'?await sessionIdentity(sql,token,env):await authenticate(request,env);
       if(!subject)return json({error:'Unauthorized'},401,cors);
+      if(nativeRoute){let input;try{input=await nativeUpload(request)}catch{return json({error:'Invalid file or maximum 16 MiB exceeded'},400,cors)}const rows=await sql`SELECT * FROM ugc.save_native_media(${env.AUTH_ISSUER},${subject},${input.name},${input.mime},${input.base64})`;return rows.length?json({mediaId:rows[0].media_id,filename:rows[0].filename,mimeType:rows[0].mime_type,sizeBytes:Number(rows[0].size_bytes)},201,cors):json({error:'Storage limit reached'},413,cors)}
       if(publishRoute){
         let input;try{input=await boundedJson(request)}catch{return json({error:'Invalid request'},400,cors)}
         if(!input||typeof input.mediaId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.mediaId))return json({error:'Invalid media'},400,cors);
         if(path.endsWith('/portrait')){
-          if(env.ENABLE_DRIVE_READS!=='true')return json({error:'Library unavailable'},503,cors);
+          
           if(!['hero','about'].includes(input.slot)||input.approved!==true)return json({error:'Explicit portrait approval required'},400,cors);
           const media=await sql`SELECT * FROM ugc.read_media(${env.AUTH_ISSUER},${subject},${input.mediaId}::uuid)`;
           if(!media.length||!['image/jpeg','image/png','image/webp'].includes(media[0].mime_type))return json({error:'Photo not found'},404,cors);
-          const probe=await readMedia(env,media[0],'bytes=0-0');
+          const probe=await readStoredMedia(sql,env,subject,media[0],'bytes=0-0',false,readMedia);
           await probe.body?.cancel();
           if(probe.status!==206)return json({error:'File unavailable'},409,cors);
           const rows=await sql`SELECT * FROM ugc.set_portfolio_portrait(${env.AUTH_ISSUER},${subject},${input.slot},${input.mediaId}::uuid)`;
@@ -212,11 +242,11 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
           const rows=await sql`SELECT * FROM ugc.unpublish_portfolio_media(${env.AUTH_ISSUER},${subject},${input.mediaId}::uuid)`;
           return json({removed:rows.length>0},200,cors);
         }
-        if(env.ENABLE_DRIVE_READS!=='true')return json({error:'Library unavailable'},503,cors);
+        
         if(typeof input.title!=='string'||!input.title.trim()||input.title.trim().length>120||!['Tech & Apps','Beauty & Haircare','Fragrance','Lifestyle','AI & Creative','Wellness'].includes(input.category)||!['video','photo','ai'].includes(input.kind)||input.approved!==true)return json({error:'Explicit approval and valid metadata required'},400,cors);
         const media=await sql`SELECT * FROM ugc.read_media(${env.AUTH_ISSUER},${subject},${input.mediaId}::uuid)`;
         if(!media.length)return json({error:'File not found'},404,cors);
-        const probe=await readMedia(env,media[0],'bytes=0-0');
+        const probe=await readStoredMedia(sql,env,subject,media[0],'bytes=0-0',false,readMedia);
         await probe.body?.cancel();
         if(probe.status!==206)return json({error:'File unavailable'},409,cors);
         const rows=await sql`SELECT * FROM ugc.publish_portfolio_media(${env.AUTH_ISSUER},${subject},${input.mediaId}::uuid,${input.title.trim()},${input.category},${input.kind})`;
@@ -275,7 +305,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
         return json({...readiness,portraits},200,cors);
       }
       if(libraryRoute){
-        if(env.ENABLE_DRIVE_READS!=='true')return json({error:'Library unavailable'},503,cors);
+        
         if(!mediaMatch){
           const offset=Number(new URL(request.url).searchParams.get('offset')||0);
           if(!Number.isSafeInteger(offset)||offset<0||offset>10000)return json({error:'Invalid page'},400,cors);
@@ -284,7 +314,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
         }
         const rows=await sql`SELECT * FROM ugc.read_media(${env.AUTH_ISSUER},${subject},${mediaMatch[1]}::uuid)`;
         if(!rows.length)return json({error:'File not found'},404,cors);
-        const response=await readMedia(env,rows[0],request.headers.get('Range'));
+        const response=await readStoredMedia(sql,env,subject,rows[0],request.headers.get('Range'),false,readMedia);
         const headers=new Headers(response.headers);
         for(const [k,v] of Object.entries(cors))headers.set(k,v);
         headers.set('Cache-Control','private, no-store');

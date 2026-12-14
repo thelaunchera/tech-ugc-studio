@@ -210,7 +210,8 @@ import starter from "./starter-data.js";
 import {mountSceneSequence} from "./storyboard-sequence.js";
 import plannedPrompts from "./planned-prompts.js";
 import {portfolioEditor} from "./portfolio-editor.js";
-import {creatorPublicationPanel} from "./creator-publication.js?v=20261214-19";
+import {creatorPublicationPanel} from "./creator-publication.js?v=20261214-native";
+import {createDriveMediaClient} from "./drive-media-client.js?v=20261214-native";
 import {notificationCenter} from "./notification-center.js";
 import {makeControlTabs,matchesMessage,uniqueAlerts} from "./studio-control-tabs.js";
 import {mountAcademy} from "./creator-academy.js";
@@ -247,29 +248,15 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  const status=document.createElement('span'), action=document.createElement('button');
  action.type='button';action.textContent='Sincronizar registros';
  status.setAttribute('role','status');status.textContent='Guardado local. ';
- const driveButton=document.createElement('button'),driveStatus=document.createElement('span');
- driveButton.type='button';driveButton.textContent='Comprobar Drive';driveStatus.setAttribute('role','status');
- driveButton.onclick=async()=>{
-  driveButton.disabled=true;driveStatus.textContent='Comprobando…';
-  try{
-   const res=await fetch('/v1/media/status',{credentials:'include',cache:'no-store',redirect:'error'});
-   if(res.status===401){lock();return}
-   if(!res.ok)throw Error();
-   const info=await res.json();
-   const copy={configuration_required:'Biblioteca pendiente de conexión.',authorization_failed:'La autorización de Drive necesita revisión.',folders_unavailable:'No se pudieron comprobar las carpetas.',folders_invalid:'Las carpetas necesitan permisos privados de lectura y escritura.'};
-   if(info.state==='ready'&&info.readsEnabled&&info.uploadsEnabled){const {createDriveMediaClient}=await import('./drive-media-client.js');mediaClient=createDriveMediaClient({apiOrigin:location.origin,sessionMode:true});}
-   driveStatus.textContent=info.state==='ready'?(info.readsEnabled&&info.uploadsEnabled?'Biblioteca conectada.':'Carpetas verificadas; biblioteca pendiente de activación.'):copy[info.state]||'No se pudo comprobar la biblioteca.';
-  }catch{driveStatus.textContent='No se pudo comprobar la biblioteca.'}
-  finally{driveButton.disabled=false;}
- };
+ mediaClient=createDriveMediaClient({apiOrigin:location.origin,sessionMode:true});
  const panel=document.createElement('section');panel.className='studio-connections';
  const heading=document.createElement('h2');heading.textContent='Conexiones privadas';
  const records=document.createElement('article'),library=document.createElement('article');
  const title1=document.createElement('h3'),title2=document.createElement('h3');
- title1.textContent='Registros y sincronización';title2.textContent='Respaldo opcional en Google Drive';
- records.append(title1,status,action);const localNote=document.createElement('p');localNote.textContent='Las fotos y videos locales funcionan sin Drive. La sincronización de registros no incluye estos archivos.';library.append(title2,localNote,driveStatus,driveButton);
- for(const node of [status,driveStatus]){node.style.display='block';node.style.marginBottom='10px';}
- driveStatus.textContent='Conexión remota no comprobada en esta sesión.';
+ title1.textContent='Registros y sincronización';title2.textContent='Biblioteca multimedia privada';
+ records.append(title1,status,action);const localNote=document.createElement('p');localNote.textContent='Sube fotos y videos directamente desde Portfolio. Los archivos publicados se muestran solo después de tu aprobación.';library.append(title2,localNote);
+ for(const node of [status]){node.style.display='block';node.style.marginBottom='10px';}
+
  panel.append(heading,records,library);integrationControls=panel;
  note.hidden=true;
  const key='ugc-studio-v1', version='ugc-sync-revision-v1', consent='ugc-sync-enabled-v1',dirtyKey='ugc-sync-dirty-v1';

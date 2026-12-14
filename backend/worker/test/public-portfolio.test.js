@@ -71,3 +71,20 @@ test('Drive read distinguishes external permission denial, folder mismatch and s
  assert.equal(await diagnoseDrivePhoto(cfg,media,(e,m,r)=>readDriveMedia(e,m,r,mock('mismatch'))),'drive_metadata_mismatch');
  assert.equal(await diagnoseDrivePhoto(cfg,media,(e,m,r)=>readDriveMedia(e,m,r,mock('ok'))),'ready');
 });
+
+test('native media upload is owner-only, rejects cross-origin and spoofed file types, needs no Drive',async()=>{
+ const jpeg=new Uint8Array([255,216,255,217]);let saves=0;
+ const handler=createHandler({connect:()=>async(parts,...args)=>{const q=parts.join(' ');if(q.includes('read_session'))return [{auth_issuer:'issuer',auth_subject:'owner'}];if(q.includes('save_native_media')){saves++;assert.deepEqual(args,['issuer','owner','portrait.jpg','image/jpeg','/9j/2Q==']);return [{media_id:id,filename:'portrait.jpg',mime_type:'image/jpeg',size_bytes:4}]};throw Error(q)},readMedia:async()=>{throw Error('Drive must not be used')}});
+ const send=(cookie=true,source=origin,body=jpeg)=>handler(req('/v1/media/native',{method:'POST',headers:{Origin:source,'Content-Type':'image/jpeg','X-Media-Name':'portrait.jpg',...(cookie?{Cookie:'__Host-ugc_session='+'a'.repeat(64)}:{})},body}),{...env,ENABLE_DRIVE_READS:'false',ENABLE_DRIVE_UPLOADS:'false'});
+ assert.equal((await send(false)).status,401);assert.equal((await send(true,'https://other.example')).status,403);assert.equal((await send(true,origin,new Uint8Array([1,2,3]))).status,400);assert.equal(saves,0);
+ const result=await send();assert.equal(result.status,201);assert.equal((await result.json()).mediaId,id);assert.equal(saves,1);
+});
+test('native photos are served only after publication and support authenticated private reads and byte ranges without Drive',async()=>{
+ let approved=false;const handler=createHandler({connect:()=>async(parts,...args)=>{const q=parts.join(' ');if(q.includes('read_session'))return [{auth_issuer:'issuer',auth_subject:'owner'}];if(q.includes('read_public_portfolio_media'))return approved?[{drive_file_id:'native-'+id,mime_type:'image/jpeg',size_bytes:4}]:[];if(q.includes('read_media'))return [{drive_file_id:'native-'+id,mime_type:'image/jpeg',size_bytes:4}];if(q.includes('read_native_media')){assert.equal(args[2],'native-'+id);if(args[3]&&!approved)return [];return [{payload:'/9j/2Q=='}]}throw Error(q)},readMedia:async()=>{throw Error('Drive must not be used')}});
+ const config={...env,ENABLE_DRIVE_READS:'false',ENABLE_DRIVE_UPLOADS:'false'},path='/v1/public-portfolio/media/'+id+'/photo.jpg',priv='/v1/media/'+id+'/content';
+ assert.equal((await handler(req(path),config)).status,404);assert.equal((await handler(req(priv),config)).status,401);
+ const privateResult=await handler(req(priv,{headers:{Cookie:'__Host-ugc_session='+'a'.repeat(64)}}),config);assert.equal(privateResult.status,200);assert.deepEqual([...new Uint8Array(await privateResult.arrayBuffer())],[255,216,255,217]);
+ approved=true;const full=await handler(req(path),config);assert.equal(full.status,200);assert.equal(full.headers.get('Content-Type'),'image/jpeg');
+ const part=await handler(req(path,{headers:{Range:'bytes=0-0'}}),config);assert.equal(part.status,206);assert.equal(part.headers.get('Content-Range'),'bytes 0-0/4');
+ assert.equal((await handler(req(path,{headers:{Range:'bytes=99-'}}),config)).status,416);
+});

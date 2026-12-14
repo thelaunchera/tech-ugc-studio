@@ -91,3 +91,5 @@ test('creator libraries precede compact concepts and studio controls precede pre
 });
 
 test('editorial services and creator identity sections exist without invented testimonials',()=>{for(const id of ['content-style','formats','services','process','why'])assert.ok(html.includes('id="'+id+'"'));assert.match(html,/Request a quote/);assert.match(html,/Real stories/);});
+
+test('native media UI uploads directly without Drive controls and no arched portrait frames',()=>{const panel=readFileSync('creator-publication.js','utf8'),studio=readFileSync('index.html','utf8'),client=readFileSync('drive-media-client.js','utf8');assert.doesNotMatch(panel,/Sincronizar Google Drive|Diagnosticar Google Drive/);assert.doesNotMatch(studio,/Comprobar Drive|Respaldo opcional en Google Drive/);assert.match(client,/\/v1\/media\/native/);assert.doesNotMatch(client,/XMLHttpRequest|googleapis\.com/);assert.doesNotMatch(css,/border-radius:48% 48%|border-radius:45% 45%/);});

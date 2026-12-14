@@ -1,7 +1,7 @@
 // Shared private Studio layout; moves existing nodes, never duplicates records.
 export const workspaceLayouts={
  'Producción':[['guides','Recording'],['board','Projects'],['records','All videos']],
- 'Clips':[['overview','Content Vault'],['records','Files']],
+ 'Clips':[['records','Content Vault']],
  'Productos':[['overview','Categories'],['records','Products']],
  'Calendario':[['calendar','Calendar / Agenda'],['feed','Feed Preview'],['records','Schedule']],
  'Oportunidades':[['overview','Brand Match'],['records','Opportunities']],

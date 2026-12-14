@@ -64,5 +64,18 @@ test('Studio displays actual new portfolio before archived editor and refreshes 
  assert.match(studio,/creatorPublicationPanel\(publication,\{mediaClient,onPublished:/);
  assert.match(studio,/portfolioEditor\(archived,\{mediaClient,vaultClips:data.Clips\|\|\[\],legacyOnly:true\}\)/);
  assert.match(editor,/if\(!legacyOnly&&currentTab==='inicio'\)creatorPublicationPanel/);
- assert.equal((panel.match(/onPublished\(\);/g)||[]).length,2);
+ assert.equal((panel.match(/onPublished\(\);/g)||[]).length,3);
+});
+
+test('portrait slots are separate from gallery and editable independently',()=>{
+ const panel=readFileSync('creator-publication.js','utf8');
+ const migration=readFileSync('db/003_portfolio_portraits.sql','utf8');
+ assert.match(panel,/Identidad visual/);
+ assert.match(panel,/post\('portrait',\{slot,mediaId:pending.mediaId,approved:true\}\)/);
+ assert.match(panel,/client\.download\(item\)/);
+ assert.match(js,/for\(const slot of \['hero','about'\]\)/);
+ assert.match(js,/applyPortrait\(slot,approved\?\.src\|\|data\[slot\]\)/);
+ assert.match(migration,/PRIMARY KEY\(owner_id,slot\)/);
+ assert.match(migration,/FOREIGN KEY\(owner_id,media_id\)/);
+ assert.match(migration,/REVOKE ALL ON ugc\.portfolio_portraits FROM PUBLIC,ugc_worker/);
 });

@@ -1,4 +1,4 @@
-import {createDriveMediaClient} from './drive-media-client.js?v=20261214-native';
+import {createDriveMediaClient} from './drive-media-client.js?v=upload-recovery-3';
 const categories=['Tech & Apps','Beauty & Haircare','Fragrance','Lifestyle','AI & Creative','Wellness'];
 export function creatorPublicationPanel(root,{mediaClient=null,vaultClips=[],collections=[],onMediaLinked=()=>false,readLocalMedia=async()=>null,onPublished=()=>{}}={}){
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};

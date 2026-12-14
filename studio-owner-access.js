@@ -5,10 +5,12 @@ export function mountStudioEntry({session,initialize}){
  const codeLabel=entry.querySelector('#owner-code-label'),submit=entry.querySelector('button[type=submit]');
  const resend=entry.querySelector('#owner-resend'),back=entry.querySelector('#owner-back');
  const status=entry.querySelector('[role=status]');
+ const retry=document.createElement('button');retry.type='button';retry.textContent='Reintentar sesión';retry.hidden=true;form.append(retry);
+ const bounded=(promise,ms=12000)=>{let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Session timeout')),ms)})]).finally(()=>clearTimeout(timer))};
  const workspace=[document.querySelector('body > header'),document.querySelector('body > main')];
  let initialized=false,unlocked=false,busy=false,step='send',address='',nextSend=0;
  const message=t=>{status.textContent=t};
- const setBusy=v=>{busy=v;submit.disabled=v;resend.disabled=v;back.disabled=v;};
+ const setBusy=v=>{busy=v;submit.disabled=v;resend.disabled=v;back.disabled=v;retry.disabled=v;};
  const conceal=()=>{unlocked=false;document.body.classList.add('studio-locked');for(const node of workspace){node.hidden=true;node.inert=true}entry.hidden=false;};
  const reset=()=>{step='send';address='';email.readOnly=false;otp.value='';otp.disabled=true;otp.required=false;codeLabel.hidden=true;resend.hidden=true;back.hidden=true;submit.textContent='Enviar código';};
  const lock=()=>{conceal();reset();message('Inicia sesión para entrar en tu espacio privado.');};
@@ -18,15 +20,15 @@ export function mountStudioEntry({session,initialize}){
  };
  async function restore(){
   if(busy)return;
-  setBusy(true);
+  setBusy(true);retry.hidden=true;message('Comprobando tu sesión…');
   try{
-   const state=await session.accessStatus();
+   const state=await bounded(session.accessStatus());
    if(state.authenticated){unlock();return;}
    if(unlocked)lock();
    message(state.otpAvailable?'':'Introduce tu correo para intentar acceder.');
   }catch{
    if(unlocked)lock();
-   message('No pudimos comprobar el acceso. Puedes introducir tu correo y volver a intentarlo.');
+   retry.hidden=false;message('No pudimos comprobar tu sesión. Reintenta sin solicitar otro código.');
   }finally{setBusy(false);}
  }
  async function send(){
@@ -38,9 +40,9 @@ export function mountStudioEntry({session,initialize}){
   try{
    // A previously unavailable status must never disable the email field permanently.
    // The server, not a local readiness flag, authorizes this explicit request.
-   const state=await session.accessStatus().catch(()=>null);
+   const state=await bounded(session.accessStatus()).catch(()=>null);
    if(state?.authenticated){unlock();return;}
-   await session.sendCode(value);
+   await bounded(session.sendCode(value));
    address=value;nextSend=Date.now()+60000;step='verify';email.readOnly=true;
    otp.disabled=false;otp.required=true;codeLabel.hidden=false;resend.hidden=false;back.hidden=false;
    submit.textContent='Entrar al Studio';message('Si tu correo está autorizado, recibirás un código. Revisa también Spam.');otp.focus();
@@ -52,9 +54,9 @@ export function mountStudioEntry({session,initialize}){
   if(step==='send'){await send();return;}
   setBusy(true);message('Verificando código…');
   try{
-   await session.verifyCode(address,otp.value);
+   await bounded(session.verifyCode(address,otp.value));
    // Verify the actual HttpOnly cookie was accepted before exposing the workspace.
-   if(!await session.restore())throw Error('Session unavailable');
+   if(!await bounded(session.restore()))throw Error('Session unavailable');
    reset();unlock();
   }catch(err){message(err.code==='INVALID_CODE'?'El código no es válido o ha vencido.':'No pudimos iniciar sesión. Inténtalo de nuevo.');}
   finally{otp.value='';setBusy(false);}
@@ -63,6 +65,7 @@ export function mountStudioEntry({session,initialize}){
  back.addEventListener('click',()=>{if(!busy){reset();message('');email.focus()}});
  window.addEventListener('pageshow',event=>{if(event.persisted){conceal();void restore()}});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&unlocked){conceal();void restore()}});
+ retry.addEventListener('click',()=>{if(!busy)void restore()});
  conceal();reset();void restore();
  return {lock};
 }

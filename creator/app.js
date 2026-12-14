@@ -36,10 +36,10 @@ function applyPortrait(slot,src){
 async function load(){
  let data={items:[]},remote=[];
  await Promise.all([fetch('./media.json',{cache:'no-cache'}).then(async res=>{if(res.ok)data=await res.json()}).catch(()=>{}),fetch('/v1/public-portfolio',{credentials:'omit',cache:'no-store'}).then(async response=>{if(response.ok){const result=await response.json();if(Array.isArray(result.items))remote=result.items}}).catch(()=>{})]);
- const rows=normalize([...(Array.isArray(data.items)?data.items:[]),...remote]);allRows=rows;rendered=true;renderMediaGroups();const intro=rows.find(r=>r.category==='Meet Dailin'&&r.kind==='video');const host=$('meetVideo');if(intro&&host){const phone=document.createElement('div');phone.className='phone-frame';phone.append(nodeFor(intro));host.replaceChildren(phone);host.hidden=false}
+ const rows=normalize([...(Array.isArray(data.items)?data.items:[]),...remote]);allRows=rows;rendered=true;renderMediaGroups();
  for(const slot of ['hero','about']){const approved=remote.find(r=>r.visible===true&&r.kind===slot);applyPortrait(slot,approved?.src||data[slot])}
 }
-function renderMediaGroups(){if(!rendered)return;for(const kind of ['video','photo','ai'])renderGroup(allRows,kind)}
+function renderMediaGroups(){if(!rendered)return;for(const kind of ['video','photo','ai'])renderGroup(allRows,kind);const intro=allRows.find(r=>r.category==='Meet Dailin'&&r.kind==='video'&&!optionsFor(r).hidden);const host=$('meetVideo');if(host){host.replaceChildren();host.hidden=!intro;if(intro){const phone=document.createElement('div');phone.className='phone-frame';const o=optionsFor(intro);if(o.frame)phone.dataset.frame=o.frame;if(o.fit)phone.dataset.fit=o.fit;phone.append(nodeFor(intro));host.append(phone)}}}
 window.addEventListener('creator-media-settings',e=>{const next=e.detail||{};if(JSON.stringify(next.media||{})===JSON.stringify(mediaPresentation)&&JSON.stringify(next.labels||{})===JSON.stringify(categoryLabels)&&JSON.stringify(next.custom||[])===JSON.stringify(customCategories))return;mediaPresentation=next.media||{};categoryLabels=next.labels||{};customCategories=next.custom||[];renderMediaGroups()});window.addEventListener('creator-language-change',renderMediaGroups);
 load();
 

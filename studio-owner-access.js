@@ -15,7 +15,7 @@ export function mountStudioEntry({session,initialize}){
  const reset=()=>{step='send';address='';email.readOnly=false;otp.value='';otp.disabled=true;otp.required=false;codeLabel.hidden=true;resend.hidden=true;back.hidden=true;submit.textContent='Enviar código';};
  const lock=()=>{conceal();reset();message('Inicia sesión para entrar en tu espacio privado.');};
  const unlock=()=>{
-  if(!initialized){initialize(session,lock);initialized=true;}
+  if(!initialized){try{initialize(session,lock);initialized=true;}catch{conceal();retry.hidden=false;message('Tu sesión está activa, pero el Studio no pudo cargar. Reintenta sin pedir otro código.');return false;}}
   unlocked=true;entry.hidden=true;for(const node of workspace){node.hidden=false;node.inert=false}document.body.classList.remove('studio-locked');message('');
  };
  async function restore(){
@@ -24,7 +24,7 @@ export function mountStudioEntry({session,initialize}){
   try{
    const state=await bounded(session.accessStatus());
    if(state.authenticated){unlock();return;}
-   if(unlocked)lock();
+   if(unlocked||initialized)lock();
    message(state.otpAvailable?'':'Introduce tu correo para intentar acceder.');
   }catch{
    if(unlocked)lock();
@@ -63,8 +63,8 @@ export function mountStudioEntry({session,initialize}){
  });
  resend.addEventListener('click',()=>{if(!busy)void send()});
  back.addEventListener('click',()=>{if(!busy){reset();message('');email.focus()}});
- window.addEventListener('pageshow',event=>{if(event.persisted){conceal();void restore()}});
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&unlocked){conceal();void restore()}});
+ window.addEventListener('pageshow',event=>{if(event.persisted&&!busy){conceal();void restore()}});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&unlocked&&!busy){conceal();void restore()}});
  retry.addEventListener('click',()=>{if(!busy)void restore()});
  conceal();reset();void restore();
  return {lock};

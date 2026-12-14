@@ -19,3 +19,7 @@ Google Drive is the primary private media store. No R2 provisioning or usage in 
 
 ## Acceptance
 Real authenticated save and reopen across devices; real photo/video upload and playback; public portfolio link works without exposing private assets; owner can edit, publish and unpublish; mobile Safari passes; no changes to other brands. Report evidence and blockers, not assumed success.
+
+
+## Owner decision — December 14, 2026: independent media
+The owner explicitly withdrew Google Drive as the active media backend. Use the existing dedicated Worker and Neon database for owner-authorized native media, with a 16 MiB per-file limit and a 64 MiB total native-media limit until larger independent storage has been approved and verified. No new accounts, OAuth credentials, paid resources or other brands' resources. The two approved portraits are migrated without changing their publication IDs. Retain prior Drive originals and legacy code only for non-destructive recovery; the current UI must not call Drive sync, readiness or upload routes. Public downloads require explicit owner publication; private files remain authenticated. Validate capacity before expanding limits.

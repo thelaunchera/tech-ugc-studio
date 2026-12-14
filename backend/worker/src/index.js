@@ -314,7 +314,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
         }
         const rows=await sql`SELECT * FROM ugc.read_media(${env.AUTH_ISSUER},${subject},${mediaMatch[1]}::uuid)`;
         if(!rows.length)return json({error:'File not found'},404,cors);
-        const response=await readMedia(env,rows[0],request.headers.get('Range'));
+        const response=await readStoredMedia(sql,env,subject,rows[0],request.headers.get('Range'),false,readMedia);
         const headers=new Headers(response.headers);
         for(const [k,v] of Object.entries(cors))headers.set(k,v);
         headers.set('Cache-Control','private, no-store');

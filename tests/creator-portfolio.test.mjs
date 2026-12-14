@@ -61,7 +61,8 @@ test('Studio displays actual new portfolio before archived editor and refreshes 
  const panel=readFileSync('creator-publication.js','utf8');
  assert.match(studio,/frame\.src='\/creator\/'/);
  assert.ok(studio.indexOf('view.append(mainPortfolio)')<studio.indexOf('view.append(archived)'));
- assert.match(studio,/creatorPublicationPanel\(publication,\{mediaClient,onPublished:/);
+ assert.match(studio,/creatorPublicationPanel\(publication,\{mediaClient,vaultClips:data\.Clips\|\|\[\],readLocalMedia:/);
+ assert.match(studio,/onPublished:\(\)=>\{frame\.src='\/creator\/\?refresh='\+Date\.now\(\)\}/);
  assert.match(studio,/portfolioEditor\(archived,\{mediaClient,vaultClips:data.Clips\|\|\[\],legacyOnly:true\}\)/);
  assert.match(editor,/if\(!legacyOnly&&currentTab==='inicio'\)creatorPublicationPanel/);
  assert.equal((panel.match(/onPublished\(\);/g)||[]).length,3);
@@ -101,3 +102,5 @@ test('polished mobile cover has a quiet masthead, static specialty strip and unc
 test('initial cover geometry matches loaded state and About portrait is restrained',()=>{assert.match(html,/class="wrap hero has-creator-portrait cover-pending"/);assert.match(html,/width="1600" height="900"/);assert.doesNotMatch(js,/classList\.remove\('has-creator-portrait'\)/);assert.match(js,/Promise\.all\(\[fetch\('\.\/media\.json'/);assert.match(css,/#about \.about-art,#about \.about-art\.has-creator-portrait\{width:min\(52%,220px\)/);assert.match(css,/aspect-ratio:16\/9;min-height:0;max-height:780px/);});
 
 test('soft editorial finishes use rounded rectangular portraits and compact honest empty states',()=>{assert.match(css,/border-radius:28px!important/);assert.match(css,/border-radius:24px!important/);assert.match(css,/width:min\(48%,190px\);justify-self:center/);assert.match(css,/#films \.library-empty\[hidden\],#photos \.library-empty\[hidden\],#lab \.library-empty\[hidden\]\{display:none!important\}/);assert.match(css,/#why \.format-cloud\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);assert.match(html,/Original photography in production/);});
+
+test('vault picker keeps local selection private and reuses confirmed staged media',()=>{const panel=readFileSync('creator-publication.js','utf8');assert.match(panel,/await readLocalMedia\(c\.LocalMediaId\)/);assert.match(panel,/staged\.get\(c\.LocalMediaId\)/);assert.match(panel,/staged\.set\(localChoice\.value,result\)/);assert.match(panel,/blob\.size>16777216/);assert.match(panel,/publish\.disabled=busy\|\|!check\.checked/);assert.match(panel,/URL\.revokeObjectURL/);});

@@ -291,7 +291,19 @@ for(const [id,label] of [['inicio','Inicio'],['perfil','Perfil y diseño'],['tra
  b.onclick=()=>{currentTab=id;draw()};tabs.append(b);
 }
 const intro=el('div');intro.className='portfolio-page';
-intro.append(el('h3','Tu estudio creativo'),el('p','Todo lo que necesitas para mostrar tu trabajo a las marcas, paso a paso, sin enlaces de subida ni ajustes innecesarios.'));
+const primary=el('section');primary.className='portfolio-page';primary.dataset.primaryPortfolio='creator';
+primary.style.cssText='padding:18px;margin:0 0 20px;border:1px solid #aebba0;border-radius:14px;background:var(--card,#fff);overflow:hidden';
+const liveURL='https://ugc.thelaunchera.com/creator/';
+primary.append(el('h3','Dailin Creates UGC · Portafolio principal'),el('p','Versión editorial pública · SOVA, Video Showroom, Photography Lab, AI Creative Lab y Media Kit.'));
+const liveActions=el('div');liveActions.className='portfolio-editor-actions';
+const openLive=el('a','Abrir portafolio público');openLive.href=liveURL;openLive.target='_blank';openLive.rel='noopener noreferrer';openLive.style.cssText='display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:10px;background:#344531;color:#fff;text-decoration:none;font-weight:650';
+const copyLive=el('button','Copiar enlace');copyLive.type='button';const liveStatus=el('p');liveStatus.setAttribute('role','status');copyLive.onclick=async()=>{try{await navigator.clipboard.writeText(liveURL);liveStatus.textContent='Enlace copiado.'}catch{liveStatus.textContent=liveURL}};
+const previewLive=el('button','Ver aquí');previewLive.type='button';previewLive.setAttribute('aria-expanded','false');const liveFrame=el('div');liveFrame.hidden=true;
+previewLive.onclick=()=>{const open=liveFrame.hidden;liveFrame.hidden=!open;previewLive.setAttribute('aria-expanded',String(open));previewLive.textContent=open?'Cerrar vista':'Ver aquí';if(open&&!liveFrame.firstChild){const iframe=el('iframe');iframe.title='Dailin Creates UGC — portafolio público';iframe.src=liveURL;iframe.loading='lazy';iframe.referrerPolicy='no-referrer';iframe.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');iframe.style.cssText='display:block;width:100%;height:75vh;min-height:420px;border:1px solid #aebba0;border-radius:10px';liveFrame.append(iframe)}};
+liveActions.append(openLive,copyLive,previewLive);primary.append(liveActions,liveStatus,liveFrame,el('p','Este es el portafolio oficial para compartir. La biblioteca y el editor de abajo siguen siendo privados; sus cambios no se publican automáticamente.'));
+intro.append(primary);
+
+intro.append(el('h3','Biblioteca y editor privado'),el('p','Todo lo que necesitas para mostrar tu trabajo a las marcas, paso a paso, sin enlaces de subida ni ajustes innecesarios.'));
 const cards=el('div');cards.className='home-quick';
 for(const [id,label] of [['perfil','1 · Editar perfil y colores'],['trabajos','2 · Subir proyectos'],['media','3 · Media Kit'],['publicar','4 · Revisar y exportar']]){
  const b=el('button',label);b.type='button';b.onclick=()=>{currentTab=id;draw()};cards.append(b);

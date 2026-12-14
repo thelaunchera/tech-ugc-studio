@@ -1,4 +1,4 @@
-import {loadCreatorSettings} from './settings.js?v=17';
+import {loadCreatorSettings} from './settings.js?v=18';
 import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=7';
 initLanguage();
 const $=id=>document.getElementById(id);
@@ -27,7 +27,7 @@ function render(){grid.replaceChildren();const selected=group.filter(r=>active==
 if(filters&&group.length){filters.hidden=false;for(const label of ['All',...new Set([...customCategories.map(c=>c.id).filter(id=>group.some(r=>effectiveCategory(r)===id)),...group.map(effectiveCategory)])]){const b=document.createElement('button');b.textContent=displayCategory(label);b.dataset.category=label;b.addEventListener('click',()=>{active=label;showcaseFilters[kind]=label;render()});filters.append(b)}}render();translatePage()}
 async function load(){
  let data={items:[]},remote=[];
- await Promise.all([fetch('./media.json',{cache:'no-cache'}).then(async res=>{if(res.ok)data=await res.json()}).catch(()=>{}),fetch('/v1/public-portfolio',{credentials:'omit',cache:'no-store'}).then(async response=>{if(response.ok){const result=await response.json();if(Array.isArray(result.items))remote=result.items}}).catch(()=>{})]);
+ await Promise.all([fetch('./media.json',{cache:'no-cache'}).then(async res=>{if(res.ok)data=await res.json()}).catch(()=>{}),(window.creatorInitialPortfolio||fetch('/v1/public-portfolio',{credentials:'omit',cache:'no-store'}).then(r=>r.ok?r.json():null)).then(result=>{if(Array.isArray(result?.items))remote=result.items}).catch(()=>{})]);
  const rows=normalize([...(Array.isArray(data.items)?data.items:[]),...remote]);allRows=rows;rendered=true;renderMediaGroups();
 
 }

@@ -215,6 +215,7 @@ import {createDriveMediaClient} from "./drive-media-client.js?v=20261214-native"
 import {notificationCenter} from "./notification-center.js";
 import {makeControlTabs,matchesMessage,uniqueAlerts} from "./studio-control-tabs.js";
 import {mountAcademy} from "./creator-academy.js";
+import {mountCreativeArchive} from "./creative-archive.js?v=1";
 import {mountRecordingLab} from "./recording-lab.js";
 import {mountCreativeDirection} from "./creative-direction-lab.js";
 import {mountEnglishLab} from "./professional-english-lab.js";
@@ -597,7 +598,7 @@ if(active==='Producción'){
  }
  panel.append(details)}guideSearch.oninput();if(!guides.length)panel.append(el('p','Los guiones aparecerán cuando se importen los registros privados.'));panel.dataset.workspacePanel='guides';view.append(panel);
 }
-if(active==='Biblioteca'){const panel=el('section');panel.className='shoot-guide-panel';panel.append(el('h3','Biblioteca inteligente'),el('p','Tus recursos se organizan automáticamente según su categoría y proyecto.'));const resources=data.Biblioteca||[];const guides=resources.filter(r=>String(r.Título||'').startsWith('Guion de grabación UGC '));const ready=guides.filter(g=>(data.Producción||[]).some(p=>p.Título===g.Título.replace('Guion de grabación ','')));const stats=el('div');stats.className='creator-metrics';for(const [n,label] of [[resources.length,'Recursos'],[guides.length,'Guiones'],[ready.length,'Vinculados a producción']]){const item=el('div');item.append(el('strong',String(n)),el('p',label));stats.append(item)}panel.append(stats);panel.dataset.workspacePanel='overview';view.append(panel)}
+if(active==='Biblioteca'){mountCreativeArchive(view);const panel=el('section');panel.className='shoot-guide-panel';panel.append(el('h3','Biblioteca inteligente'),el('p','Tus recursos se organizan automáticamente según su categoría y proyecto.'));const resources=data.Biblioteca||[];const guides=resources.filter(r=>String(r.Título||'').startsWith('Guion de grabación UGC '));const ready=guides.filter(g=>(data.Producción||[]).some(p=>p.Título===g.Título.replace('Guion de grabación ','')));const stats=el('div');stats.className='creator-metrics';for(const [n,label] of [[resources.length,'Recursos'],[guides.length,'Guiones'],[ready.length,'Vinculados a producción']]){const item=el('div');item.append(el('strong',String(n)),el('p',label));stats.append(item)}panel.append(stats);panel.dataset.workspacePanel='overview';view.append(panel)}
 if(active==='Oportunidades'){
  const radar=el('section');radar.className='shoot-guide-panel';radar.append(el('h3','Campaign Radar · Brand Match'),el('p','Relaciona las oportunidades guardadas con muestras de tu portfolio. Las sugerencias se calculan en tu dispositivo; no representan aprobación de una marca.'));
  const sources=el('div');sources.className='creator-actions';for(const [name,url] of [['SideShift','https://app.sideshift.app/'],['JoinBrands','https://joinbrands.com/'],['Insense','https://insense.pro/']]){const a=el('a',name);a.href=url;a.target='_blank';a.rel='noopener noreferrer';sources.append(a)}radar.append(sources);

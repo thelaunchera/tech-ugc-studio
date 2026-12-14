@@ -65,7 +65,7 @@ test('Studio displays only the actual creator portfolio and refreshes after publ
  assert.match(studio,/onPublished:\(\)=>\{frame\.src='\/creator\/\?refresh='\+Date\.now\(\)\}/);
  assert.doesNotMatch(studio,/portfolioEditor\(/);assert.doesNotMatch(studio,/import \{portfolioEditor\}/);assert.match(studio,/canvas\.append\(frame\)/);assert.match(studio,/viewport\.append\(canvas\)/);
  assert.match(editor,/if\(!legacyOnly&&currentTab==='inicio'\)creatorPublicationPanel/);
- assert.equal((panel.match(/onPublished\(\);/g)||[]).length,4);
+ assert.equal((panel.match(/onPublished\(\);/g)||[]).length,5);
 });
 
 test('portrait slots are separate from gallery and editable independently',()=>{
@@ -155,3 +155,5 @@ test('settings panel mounts with a fresh DOM and authenticated settings response
  const node=()=>({children:[],style:{},dataset:{},value:'',type:'',append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v},addEventListener(){},setAttribute(){},hidden:false});
  try{globalThis.document={createElement:node};globalThis.location={origin:'https://ugc.thelaunchera.com'};globalThis.fetch=async()=>({ok:true,json:async()=>({settings:{instagramUrl:'https://www.instagram.com/dailincreatesugc'},items:[]})});const root=node(),frame=node();frame.contentWindow={postMessage(){}};const panel=mountCreatorSettings(root,{frame});await new Promise(resolve=>setImmediate(resolve));assert.ok(root.children.includes(panel));assert.ok(panel.children.some(n=>n.hidden===false));}finally{Object.assign(globalThis,old)}
 });
+
+test('separate publishing libraries retain private approval and support batch photos',()=>{const p=readFileSync('creator-publication.js','utf8');assert.match(p,/Bibliotecas del portafolio/);assert.match(p,/batchInput\.multiple=true/);assert.match(p,/libraryMode==='ai'/);assert.match(p,/Guardar fotografías en privado/);assert.match(p,/approved:true/);assert.match(p,/Editar título y categoría/);assert.match(p,/Retirar del portafolio/);});

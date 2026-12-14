@@ -65,7 +65,7 @@ test('Studio displays only the actual creator portfolio and refreshes after publ
  assert.match(studio,/onPublished:\(\)=>\{frame\.src='\/creator\/\?refresh='\+Date\.now\(\)\}/);
  assert.doesNotMatch(studio,/portfolioEditor\(/);assert.doesNotMatch(studio,/import \{portfolioEditor\}/);assert.match(studio,/viewport\.append\(frame\)/);
  assert.match(editor,/if\(!legacyOnly&&currentTab==='inicio'\)creatorPublicationPanel/);
- assert.equal((panel.match(/onPublished\(\);/g)||[]).length,3);
+ assert.equal((panel.match(/onPublished\(\);/g)||[]).length,4);
 });
 
 test('portrait slots are separate from gallery and editable independently',()=>{
@@ -124,3 +124,5 @@ test('original portfolio settings reject arbitrary markup keys and unsafe styles
 test('bilingual original portfolio has independent Spanish settings and protects private fields',async()=>{const {validateCreatorSettings,spanishTextFields}=await import('../creator-settings-schema.js');assert.equal(spanishTextFields.heroLine1Es,'Historias reales.');assert.deepEqual(validateCreatorSettings({heroLine1:'Real stories.',heroLine1Es:'Historias reales.'}),{heroLine1:'Real stories.',heroLine1Es:'Historias reales.'});assert.throws(()=>validateCreatorSettings({heroLine1Es:42}));assert.match(html,/data-language="en"/);assert.match(html,/data-language="es"/);const lang=readFileSync('creator/language.js','utf8');assert.match(lang,/creator-language/);const worker=readFileSync('backend/worker/src/index.js','utf8');assert.match(worker,/delete settings\.kitRatesEs/);assert.match(worker,/delete settings\.kitStatsEs/);assert.match(js,/dataset\.category===active/);});
 
 test('phone frames, footer email and validated optional social links',async()=>{const {validateCreatorSettings}=await import('../creator-settings-schema.js');assert.match(js,/phone-frame/);assert.match(js,/video-expand/);assert.match(html,/id="socialLinks"/);assert.match(html,/class="contact-email"/);assert.equal(validateCreatorSettings({instagramUrl:'https://www.instagram.com/example/'}).instagramUrl,'https://www.instagram.com/example/');assert.throws(()=>validateCreatorSettings({tiktokUrl:'https://evil.example/@fake'}));assert.match(readFileSync('creator-publication.js','utf8'),/Subir video · /);});
+
+test('video replacement is explicit and preserves private original',()=>{const panel=readFileSync('creator-publication.js','utf8');const migration=readFileSync('db/007_portfolio_video_replacement.sql','utf8');assert.match(panel,/Confirmar y sustituir video/);assert.match(panel,/post\('replace-video'/);assert.match(migration,/UPDATE ugc\.portfolio_publications/);assert.doesNotMatch(migration,/DELETE FROM/);assert.match(migration,/p\.owner_id=o\.id/);});

@@ -238,7 +238,7 @@ for(const template of plannedPrompts){
  if(!currentPromptTitles.has(key)){data.Prompts.push({...template});currentPromptTitles.add(key);}
 }
 // GitHub Pages stays local-first. Browser edits are not committed to this public repository.
-try{localStorage.setItem('ugc-studio-v1',JSON.stringify(data))}catch{}
+try{const next=JSON.stringify(data),old=localStorage.getItem('ugc-studio-v1');if(old!==next){localStorage.setItem('ugc-sync-dirty-v1','yes');localStorage.setItem('ugc-studio-v1',next)}}catch{}
 let active='Dashboard';try{const last=sessionStorage.getItem('ugc-active')||localStorage.getItem('ugc-start-module');if(modules.includes(last))active=last}catch{}const currentStudioMonth=()=>{const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'numeric'}).formatToParts(new Date());return new Date(Number(parts.find(p=>p.type==='year').value),Number(parts.find(p=>p.type==='month').value)-1,1)};let month=currentStudioMonth();try{const stored=sessionStorage.getItem('ugc-calendar-month');if(/^\d{4}-(0[1-9]|1[0-2])$/.test(stored||'')){const [y,m]=stored.split('-').map(Number);month=new Date(y,m-1,1)}}catch{}const rememberCalendarMonth=()=>{try{sessionStorage.setItem('ugc-calendar-month',month.getFullYear()+'-'+String(month.getMonth()+1).padStart(2,'0'))}catch{}};const stages=['Idea','Investigación','Guion','Grabación','Edición','Revisión','Listo','Programado','Publicado'];document.querySelector('#theme').onclick=()=>{document.body.classList.toggle('dark');try{localStorage.setItem('ugc-theme',document.body.classList.contains('dark')?'dark':'light')}catch{}};try{document.body.classList.toggle('dark',localStorage.getItem('ugc-theme')==='dark')}catch{}const nav=document.querySelector('#nav'),view=document.querySelector('#view');
 // Sync only after an authenticated owner explicitly opts in on this device.
 let mediaClient=null,queueWorkspace=()=>{},integrationControls=null,refreshRecords=async()=>true;
@@ -323,8 +323,9 @@ if(location.origin==='https://ugc.thelaunchera.com'){
   syncStarting=true;action.disabled=true;
   try{
    if(!await session.restore())throw Object.assign(Error(),{code:'SESSION_EXPIRED'});
-   const remote=await session.readWorkspace();
    const snapshot=JSON.stringify(data);
+   const remote=await session.readWorkspace();
+   if(JSON.stringify(data)!==snapshot||unsavedRecord||recordSaving){say('Hay cambios durante la comprobación. Se conserva tu copia local.');action.disabled=false;return;}
    if(localStorage.getItem(key)!==snapshot)throw Object.assign(Error(),{code:'CONFLICT'});
    if(automatic){
     const plan=recoveryPlan({enabled:localStorage.getItem(consent)==='yes',localRevision:localStorage.getItem(version),localRecords:data,remote,dirty:dirty()});
@@ -359,7 +360,9 @@ if(location.origin==='https://ugc.thelaunchera.com'){
   if(pending){clearTimeout(timer);await flush();if(revision===null||pending)return false;}
   syncStarting=true;action.disabled=true;
   try{
+   const initialSnapshot=JSON.stringify(data);
    const remote=await session.readWorkspace();
+   if(JSON.stringify(data)!==initialSnapshot||unsavedRecord||recordSaving)return false;
    const rows=remote.payload?.records;
    if(remote.revision===0)return true;
    if(!Number.isSafeInteger(remote.revision)||!rows||Array.isArray(rows)||typeof rows!=='object'||!Object.values(rows).every(Array.isArray))throw Error('Invalid workspace');
@@ -378,6 +381,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  };
  // Best-effort early flush when iOS backgrounds the page; local drafts remain authoritative until acknowledged.
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&pending&&revision!==null){clearTimeout(timer);void flush()}});
+ window.addEventListener('offline',()=>say('Sin conexión · cambios guardados localmente.'));
  window.addEventListener('online',()=>{if(localStorage.getItem(consent)==='yes'&&!busy&&!syncStarting){if(revision!==null&&pending)void flush();else void connectWorkspace(true)}});
  action.onclick=()=>{if(confirmLeave())void connectWorkspace(false)};
  if(localStorage.getItem(consent)==='yes')void connectWorkspace(true);
@@ -432,7 +436,7 @@ async function previewPromptImage(id,holder){
  const url=URL.createObjectURL(file);promptMediaUrls.add(url);
  const img=el('img');img.src=url;img.alt='Imagen de muestra local';holder.replaceChildren(img);
 }
-function save(){try{localStorage.setItem('ugc-studio-v1',JSON.stringify(data));queueWorkspace();return true}catch{alert('No se pudo guardar. Exporta tus datos.');return false}}function render(){for(const dispose of mediaDisposers)dispose();mediaDisposers.clear();activeClipPlayer=null;for(const video of view.querySelectorAll('video')){video.pause();video.removeAttribute('src');video.load()}for(const url of promptMediaUrls)URL.revokeObjectURL(url);promptMediaUrls.clear();try{sessionStorage.setItem('ugc-active',active)}catch{}nav.replaceChildren();
+function save(){try{const snapshot=JSON.stringify(data);localStorage.setItem('ugc-sync-dirty-v1','yes');localStorage.setItem('ugc-studio-v1',snapshot);queueWorkspace();return true}catch{alert('No se pudo guardar. Exporta tus datos.');return false}}function render(){for(const dispose of mediaDisposers)dispose();mediaDisposers.clear();activeClipPlayer=null;for(const video of view.querySelectorAll('video')){video.pause();video.removeAttribute('src');video.load()}for(const url of promptMediaUrls)URL.revokeObjectURL(url);promptMediaUrls.clear();try{sessionStorage.setItem('ugc-active',active)}catch{}nav.replaceChildren();
 const groups=[
  ['Inicio',['Dashboard','Calendario','Tareas']],
  ['Contenido',['Ideas','Prompts','Producción','Productos','Clips','Biblioteca','Tendencias']],

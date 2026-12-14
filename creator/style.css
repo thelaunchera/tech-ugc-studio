@@ -75,7 +75,7 @@ button,.button{border-radius:2px;font-size:12px;min-height:43px;padding:10px 17p
 .hero.has-creator-portrait h1{font-size:clamp(19px,5.4vw,43px);line-height:1.04;letter-spacing:-.055em;margin:8px 0 0}
 .hero .cover-kicker{font-size:clamp(6px,1.5vw,10px);letter-spacing:.08em}.hero.has-creator-portrait .intro,.hero.has-creator-portrait .actions,.hero.has-creator-portrait .micro{display:none}
 .hero.has-creator-portrait .folio{bottom:5px;right:8px;font-size:7px;padding:2px 5px}
-.hero-mobile-summary{display:block!important;padding:20px 16px 22px;background:var(--paper);border-bottom:1px solid var(--line)}.hero-mobile-summary .intro{font-size:15px;max-width:600px}.hero-mobile-summary .actions{margin-top:13px;gap:7px}.hero-mobile-summary .actions button,.hero-mobile-summary .actions .button{font-size:11px;padding:9px 12px;min-height:40px}
+.hero-mobile-summary:not([hidden]){display:block!important;padding:20px 16px 22px;background:var(--paper);border-bottom:1px solid var(--line)}.hero-mobile-summary .intro{font-size:15px;max-width:600px}.hero-mobile-summary .actions{margin-top:13px;gap:7px}.hero-mobile-summary .actions button,.hero-mobile-summary .actions .button{font-size:11px;padding:9px 12px;min-height:40px}
 .heading{margin-bottom:25px}.heading h2{font-size:clamp(41px,10vw,70px)}
 .photo-grid .media-card,.photo-grid .media-card:nth-child(5n+1),.photo-grid .media-card:nth-child(5n+2),#aiGrid .media-card,#aiGrid .media-card:nth-child(3n+1),#aiGrid .media-card:nth-child(3n+2){grid-column:span 6;margin-top:0}
 .photo-grid .media-card:nth-child(5n+1){grid-column:span 12}
@@ -85,3 +85,5 @@ button,.button{border-radius:2px;font-size:12px;min-height:43px;padding:10px 17p
 @media(min-width:801px){.hero-mobile-summary{display:none!important}}
 @media(max-width:420px){.service-grid{grid-template-columns:1fr}.service-grid article:nth-child(odd){border-right:0}}
 @media(prefers-reduced-motion:reduce){.track{animation:none!important}}
+
+.hero-mobile-summary[hidden]{display:none!important}

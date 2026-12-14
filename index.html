@@ -211,6 +211,7 @@ import {mountSceneSequence} from "./storyboard-sequence.js";
 import plannedPrompts from "./planned-prompts.js";
 import {portfolioEditor} from "./portfolio-editor.js";
 import {creatorPublicationPanel} from "./creator-publication.js?v=20261214-native";
+import {createDriveMediaClient} from "./drive-media-client.js?v=20261214-native";
 import {notificationCenter} from "./notification-center.js";
 import {makeControlTabs,matchesMessage,uniqueAlerts} from "./studio-control-tabs.js";
 import {mountAcademy} from "./creator-academy.js";
@@ -247,7 +248,6 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  const status=document.createElement('span'), action=document.createElement('button');
  action.type='button';action.textContent='Sincronizar registros';
  status.setAttribute('role','status');status.textContent='Guardado local. ';
- const {createDriveMediaClient}=await import('./drive-media-client.js?v=20261214-native');
  mediaClient=createDriveMediaClient({apiOrigin:location.origin,sessionMode:true});
  const panel=document.createElement('section');panel.className='studio-connections';
  const heading=document.createElement('h2');heading.textContent='Conexiones privadas';

@@ -17,20 +17,19 @@ function renderGroup(rows,kind){const group=rows.filter(r=>r.kind===kind);const 
 function render(){grid.replaceChildren();for(const r of group.filter(r=>active==='All'||r.category===active)){const b=document.createElement('button');b.className='media-card';b.append(nodeFor(r,true));if(r.kind==='video'){const play=document.createElement('span');play.className='play-mark';play.textContent='▶';play.setAttribute('aria-hidden','true');b.append(play)}const title=document.createElement('strong');title.textContent=r.title;b.append(title);const category=document.createElement('span');category.className='media-category';category.textContent=r.category;b.append(category);b.addEventListener('click',()=>{$('viewerMedia').replaceChildren(nodeFor(r));$('viewerTitle').textContent=r.title;show('viewer');const video=$('viewerMedia').querySelector('video');if(video)video.play().catch(()=>{})});grid.append(b)}if(filters)for(const b of filters.children)b.setAttribute('aria-pressed',String(b.textContent===active))}
 if(filters&&group.length){filters.hidden=false;for(const label of ['All',...new Set(group.map(r=>r.category))]){const b=document.createElement('button');b.textContent=label;b.addEventListener('click',()=>{active=label;render()});filters.append(b)}}render()}
 function applyPortrait(slot,src){
- const safe=safeMedia(src,'photo');if(!safe)return;
+ const safe=safeMedia(src,'photo');if(!safe){if(slot==='hero')document.querySelector('.hero')?.classList.remove('cover-pending');return;}
  if(slot==='hero'){
   const target=document.querySelector('.hero-photo img');if(!target)return;
-  target.addEventListener('error',()=>{target.hidden=true;target.removeAttribute('src');document.querySelector('.hero')?.classList.remove('has-creator-portrait')},{once:true});
-  target.addEventListener('load',()=>{if(target.src!==safe)return;target.hidden=false;document.querySelector('.hero')?.classList.add('has-creator-portrait');document.querySelector('.hero-mobile-summary')?.removeAttribute('hidden');target.alt='Dailin Creates — creator portrait';const caption=document.querySelector('.hero-photo figcaption');if(caption)caption.textContent='Dailin / Creator portrait'},{once:true});target.src=safe;
+  target.addEventListener('error',()=>{target.hidden=true;target.removeAttribute('src');document.querySelector('.hero')?.classList.remove('cover-pending')},{once:true});
+  target.addEventListener('load',()=>{if(target.src!==safe)return;target.hidden=false;document.querySelector('.hero')?.classList.remove('cover-pending');document.querySelector('.hero-mobile-summary')?.removeAttribute('hidden');target.alt='Dailin Creates — creator portrait';const caption=document.querySelector('.hero-photo figcaption');if(caption)caption.textContent='Dailin / Creator portrait'},{once:true});target.src=safe;
  }else{
   const target=$('aboutArt');const img=document.createElement('img');img.alt='Dailin Creates — about me';img.className='creator-about-portrait';
-  img.onload=()=>{if(target){target.replaceChildren(img);target.classList.add('has-creator-portrait')}const kit=$('kit');if(kit&&!kit.querySelector('.kit-portrait')){const copy=img.cloneNode();copy.className='kit-portrait';kit.querySelector('h2')?.after(copy)}};img.src=safe;
+  img.onload=()=>{if(target){target.replaceChildren(img);target.classList.add('has-creator-portrait');target.classList.remove('portrait-pending')}const kit=$('kit');if(kit&&!kit.querySelector('.kit-portrait')){const copy=img.cloneNode();copy.className='kit-portrait';kit.querySelector('h2')?.after(copy)}};img.onerror=()=>target?.classList.remove('portrait-pending');img.src=safe;
  }
 }
 async function load(){
  let data={items:[]},remote=[];
- try{const res=await fetch('./media.json',{cache:'no-cache'});if(res.ok)data=await res.json()}catch{}
- try{const response=await fetch('/v1/public-portfolio',{credentials:'omit',cache:'no-store'});if(response.ok){const result=await response.json();if(Array.isArray(result.items))remote=result.items}}catch{}
+ await Promise.all([fetch('./media.json',{cache:'no-cache'}).then(async res=>{if(res.ok)data=await res.json()}).catch(()=>{}),fetch('/v1/public-portfolio',{credentials:'omit',cache:'no-store'}).then(async response=>{if(response.ok){const result=await response.json();if(Array.isArray(result.items))remote=result.items}}).catch(()=>{})]);
  const rows=normalize([...(Array.isArray(data.items)?data.items:[]),...remote]);for(const kind of ['video','photo','ai'])renderGroup(rows,kind);
  for(const slot of ['hero','about']){const approved=remote.find(r=>r.visible===true&&r.kind===slot);applyPortrait(slot,approved?.src||data[slot])}
 }

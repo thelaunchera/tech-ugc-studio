@@ -209,6 +209,7 @@ import {portfolioEditor} from "./portfolio-editor.js";
 import {creatorPublicationPanel} from "./creator-publication.js";
 import {notificationCenter} from "./notification-center.js";
 import {mountAcademy} from "./creator-academy.js";
+import {mountRecordingLab} from "./recording-lab.js";
 import {integrationCenter} from "./integration-center.js";
 import {settingsCenter} from "./settings-center.js";
 import {createStudioSession} from "./studio-session-client.js?v=private-entry-1";
@@ -468,7 +469,7 @@ if(active==='Creator Academy'){
  const tick=t=>{if(previous){position+=Math.min(t-previous,100)*Number(speed.value)/1000;screen.scrollTop=position}previous=t;if(screen.scrollTop>=screen.scrollHeight-screen.clientHeight-2){stop();return}raf=requestAnimationFrame(tick)};
  const refresh=()=>{stop();reading.textContent=input.value;screen.scrollTop=0;position=0};input.oninput=refresh;select.onchange=()=>{if(select.value!==''){input.value=choices[Number(select.value)][1];refresh()}};
  play.onclick=()=>{if(raf){stop();return}if(!input.value.trim())return;position=screen.scrollTop;play.textContent='Pausar';raf=requestAnimationFrame(tick)};reset.onclick=()=>{stop();screen.scrollTop=0;position=0};
- controls.append(play,reset);panel.append(select,input,speedLabel,sizeLabel,controls,screen);view.append(panel);mediaDisposers.add(stop);
+ controls.append(play,reset);panel.append(select,input,speedLabel,sizeLabel,controls,screen);mountRecordingLab(view,data,save,script=>{select.value="";input.value=script;refresh();panel.scrollIntoView({block:"start"});});view.append(panel);mediaDisposers.add(stop);
  for(const r of resources){const card=el('section');card.append(el('h3',r.Título),el('p',r.Categoría));const body=el('p',r.Idea);body.style.whiteSpace='pre-wrap';card.append(body);if(String(r.Categoría).includes('Viral Hooks')){const use=el('button','Practicar en teleprompter');use.onclick=()=>{input.value=String(r.Idea||'').split('\n')[0];refresh();panel.scrollIntoView({block:'start'})};card.append(use)}view.append(card)}
  if(!resources.length)view.append(el('p','Los módulos aparecerán cuando se sincronice tu biblioteca privada.'));
  return;

@@ -1,6 +1,6 @@
 import {creatorPublicationPanel} from './creator-publication.js';
 import {renderPortfolioPage,bindPortfolioVideo,bindPortfolioMotion,playPortfolioText} from "./portfolio-public.js";
-export function portfolioEditor(root,{mediaClient=null,vaultClips=[]}={}){
+export function portfolioEditor(root,{mediaClient=null,vaultClips=[],legacyOnly=false}={}){
 const key='ugc-portfolio-draft-v1';
 const defaults={name:'',headline:'Making tech feel human.',about:'Screen-led product demos, practical tutorials and creative technology storytelling.',services:'App demos\nUGC videos\nCreative workflows',contact:'',email:'',instagram:'',tiktok:'',youtube:'',linkedin:'',cta:'Let’s work together',showSocial:true,showInquiry:true,showMediaKit:false,showRates:false,showStats:false,formats:'Short-form UGC videos\nScreen-recorded app demos\nVoiceover tutorials',rates:'UGC video (15–30s): from $125\nApp demo (30–60s): from $175\n3-video package: from $350',terms:'Usage rights, exclusivity and additional revisions quoted separately.',stats:'',statsPeriod:'',photo:'',items:[],showAbout:true,showServices:true,showWork:true,showContact:true,backgroundColor:'#FAF8F3',textColor:'#191919',accentColor:'#315887',cardColor:'#FFFFFF',titleFont:'Georgia',bodyFont:'System',headingSize:'56',servicesHeading:'Making digital feel personal.',servicesIntro:'Clear, creative content that helps people see what technology can do for them.',workHeading:'Ideas worth showing.',workIntro:'A curated collection of demos, creative workflows and thoughtful digital stories.',contactFormTitle:'Tell me about your project.',contactFormIntro:'A few details help me understand the scope, goals and timeline.'};
 let draft;try{draft={...defaults,...JSON.parse(localStorage.getItem(key)||'{}')}}catch{draft={...defaults}}
@@ -302,8 +302,8 @@ const copyLive=el('button','Copiar enlace');copyLive.type='button';const liveSta
 const previewLive=el('button','Ver aquí');previewLive.type='button';previewLive.setAttribute('aria-expanded','false');const liveFrame=el('div');liveFrame.hidden=true;
 previewLive.onclick=()=>{const open=liveFrame.hidden;liveFrame.hidden=!open;previewLive.setAttribute('aria-expanded',String(open));previewLive.textContent=open?'Cerrar vista':'Ver aquí';if(open&&!liveFrame.firstChild){const iframe=el('iframe');iframe.title='Dailin Creates UGC — portafolio público';iframe.src=liveURL;iframe.loading='lazy';iframe.referrerPolicy='no-referrer';iframe.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');iframe.style.cssText='display:block;width:100%;height:75vh;min-height:420px;border:1px solid #aebba0;border-radius:10px';liveFrame.append(iframe)}};
 liveActions.append(openLive,copyLive,previewLive);primary.append(liveActions,liveStatus,liveFrame,el('p','Este es el portafolio oficial para compartir. La biblioteca y el editor de abajo siguen siendo privados; sus cambios no se publican automáticamente.'));
-intro.append(primary);
-if(currentTab==='inicio')creatorPublicationPanel(intro,{mediaClient});
+if(!legacyOnly)intro.append(primary);
+if(!legacyOnly&&currentTab==='inicio')creatorPublicationPanel(intro,{mediaClient});
 
 intro.append(el('h3','Biblioteca y editor privado'),el('p','Todo lo que necesitas para mostrar tu trabajo a las marcas, paso a paso, sin enlaces de subida ni ajustes innecesarios.'));
 const cards=el('div');cards.className='home-quick';

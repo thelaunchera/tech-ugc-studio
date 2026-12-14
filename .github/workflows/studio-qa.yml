@@ -43,6 +43,7 @@ jobs:
           node --test tests/workspace-navigation.test.mjs
           node --test tests/studio-control-tabs.test.mjs
           node --test tests/studio-sync-recovery.test.mjs
+          node --test tests/recovery-center.test.mjs
           python3 - <<'PY'
           import json, struct
           from pathlib import Path

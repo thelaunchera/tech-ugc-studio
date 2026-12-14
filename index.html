@@ -370,6 +370,8 @@ if(location.origin==='https://ugc.thelaunchera.com'){
   }catch{say('No se pudo comprobar la nube. Tus registros locales se conservan.');return false}
   finally{syncStarting=false;action.disabled=false}
  };
+ // Best-effort early flush when iOS backgrounds the page; local drafts remain authoritative until acknowledged.
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&pending&&revision!==null){clearTimeout(timer);void flush()}});
  action.onclick=()=>{if(confirmLeave())void connectWorkspace(false)};
  if(localStorage.getItem(consent)==='yes')void connectWorkspace(true);
 }

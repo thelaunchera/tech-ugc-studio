@@ -54,3 +54,15 @@ test('owner can upload privately and explicitly publish to the main portfolio',(
  assert.match(migration,/ENABLE ROW LEVEL SECURITY/);
  assert.match(migration,/REVOKE ALL ON ugc\.portfolio_publications FROM PUBLIC,ugc_worker/);
 });
+
+test('Studio displays actual new portfolio before archived editor and refreshes after publication',()=>{
+ const studio=readFileSync('index.html','utf8');
+ const editor=readFileSync('portfolio-editor.js','utf8');
+ const panel=readFileSync('creator-publication.js','utf8');
+ assert.match(studio,/frame\.src='\/creator\/'/);
+ assert.ok(studio.indexOf('view.append(mainPortfolio)')<studio.indexOf('view.append(archived)'));
+ assert.match(studio,/creatorPublicationPanel\(publication,\{mediaClient,onPublished:/);
+ assert.match(studio,/portfolioEditor\(archived,\{mediaClient,vaultClips:data.Clips\|\|\[\],legacyOnly:true\}\)/);
+ assert.match(editor,/if\(!legacyOnly&&currentTab==='inicio'\)creatorPublicationPanel/);
+ assert.equal((panel.match(/onPublished\(\);/g)||[]).length,2);
+});

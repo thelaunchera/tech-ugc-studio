@@ -55,15 +55,15 @@ test('owner can upload privately and explicitly publish to the main portfolio',(
  assert.match(migration,/REVOKE ALL ON ugc\.portfolio_publications FROM PUBLIC,ugc_worker/);
 });
 
-test('Studio displays actual new portfolio before archived editor and refreshes after publication',()=>{
+test('Studio displays only the actual creator portfolio and refreshes after publication',()=>{
  const studio=readFileSync('index.html','utf8');
  const editor=readFileSync('portfolio-editor.js','utf8');
  const panel=readFileSync('creator-publication.js','utf8');
  assert.match(studio,/frame\.src='\/creator\/'/);
- assert.ok(studio.indexOf('view.append(mainPortfolio)')<studio.indexOf('view.append(archived)'));
+ assert.ok(studio.indexOf('view.append(mainPortfolio)')<studio.indexOf('view.append(publication)'));
  assert.match(studio,/creatorPublicationPanel\(publication,\{mediaClient,vaultClips:data\.Clips\|\|\[\],collections:data\.CreativeCollections\|\|\[\],onMediaLinked:/);
  assert.match(studio,/onPublished:\(\)=>\{frame\.src='\/creator\/\?refresh='\+Date\.now\(\)\}/);
- assert.match(studio,/portfolioEditor\(archived,\{mediaClient,vaultClips:data.Clips\|\|\[\],legacyOnly:true\}\)/);
+ assert.doesNotMatch(studio,/portfolioEditor\(/);assert.doesNotMatch(studio,/import \{portfolioEditor\}/);assert.match(studio,/viewport\.append\(frame\)/);
  assert.match(editor,/if\(!legacyOnly&&currentTab==='inicio'\)creatorPublicationPanel/);
  assert.equal((panel.match(/onPublished\(\);/g)||[]).length,3);
 });
@@ -88,7 +88,7 @@ test('creator libraries precede compact concepts and studio controls precede pre
  assert.match(html,/class="concept-card"/);
  assert.doesNotMatch(html,/class="project reveal"/);
  assert.match(css,/\.video-grid\s*\{/);
- assert.match(readFileSync('index.html','utf8'),/view\.insertBefore\(publication,mainPortfolio\)/);
+ assert.match(readFileSync('index.html','utf8'),/view\.append\(publication\)/);
 });
 
 test('editorial services and creator identity sections exist without invented testimonials',()=>{for(const id of ['content-style','formats','services','process','why'])assert.ok(html.includes('id="'+id+'"'));assert.match(html,/Request a quote/);assert.match(html,/Real stories/);});

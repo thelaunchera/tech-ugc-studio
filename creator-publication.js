@@ -46,6 +46,10 @@ export function creatorPublicationPanel(root,{mediaClient=null,onPublished=()=>{
   card.append(el('strong',label),img,input,loadPhotos,library,save,msg);identity.append(card);current();
  }
  panel.append(identity);
+ const sync=el('button','Sincronizar Google Drive');sync.type='button';
+ const syncStatus=el('p','Importa archivos nuevos de Photos y Videos sin volver a subirlos.');syncStatus.setAttribute('role','status');
+ sync.onclick=async()=>{sync.disabled=true;try{const response=await fetch('/v1/media/sync',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:'{}',cache:'no-store',redirect:'error'});const data=await response.json();if(!response.ok||data.state!=='ready'){syncStatus.textContent=['authorization_failed','drive_access_required'].includes(data.state)?'Google Drive necesita autorización para leer archivos externos. Revisa la conexión.':'No se pudo sincronizar Drive.';return}syncStatus.textContent='Archivos detectados: '+data.discovered+'. Nuevos: '+data.imported+'.'+(data.partial?' Se alcanzó el límite de esta revisión.':'');await list(true)}catch{syncStatus.textContent='No se pudo sincronizar Drive.'}finally{sync.disabled=false}};
+ panel.prepend(sync,syncStatus);
  const publicLink=el('a','Abrir Dailin Creates UGC ↗');publicLink.href='/creator/';publicLink.target='_blank';publicLink.rel='noopener noreferrer';
  panel.append(el('h3','Publicar en Dailin Creates UGC'),el('p','Sube un archivo nuevo o elige uno de tu biblioteca privada. Solo se publicará después de tu confirmación.'),file,upload,progress,refresh,choice,next,title,cat,kind,label,publish,status,publicLink,el('h4','Publicaciones activas'),listing);root.append(panel);publicList();update();return panel;
 }

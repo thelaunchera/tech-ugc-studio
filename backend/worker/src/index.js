@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { validateMedia, beginDriveUpload, verifyDriveUpload, readDriveMedia, checkDriveReadiness } from './drive.js';
+import { validateMedia, beginDriveUpload, verifyDriveUpload, readDriveMedia, checkDriveReadiness, discoverExternalMedia } from './drive.js';
 
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), {
   status, headers: {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}
@@ -73,7 +73,7 @@ async function gmailAccess(env,request){
  if(!emailValid(profile.emailAddress)||profile.emailAddress.toLowerCase()!==env.UGC_GMAIL_ACCOUNT.trim().toLowerCase())throw Error('account_mismatch');
  return {headers,email:profile.emailAddress};
 }
-export function createHandler({authenticate=identity,connect=env=>neon(env.DATABASE_URL),beginUpload=beginDriveUpload,verifyUpload=verifyDriveUpload,readMedia=readDriveMedia,authRequest=(url,options)=>globalThis.fetch(url,options)}={}) {
+export function createHandler({authenticate=identity,connect=env=>neon(env.DATABASE_URL),beginUpload=beginDriveUpload,verifyUpload=verifyDriveUpload,readMedia=readDriveMedia,discoverMedia=discoverExternalMedia,authRequest=(url,options)=>globalThis.fetch(url,options)}={}) {
   return async (request,env)=>{
     const path=new URL(request.url).pathname;
     const origin=request.headers.get('Origin');
@@ -117,6 +117,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
         return new Response(response.body,{status:response.status,headers});
       }catch{return json({error:'Portfolio unavailable'},503,cors);}
     }
+    const syncRoute=path==='/v1/media/sync';
     const uploadRoute=['/v1/media/begin','/v1/media/complete'].includes(path);
     const mediaMatch=/^\/v1\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i.exec(path);
     const mediaStatus=path==='/v1/media/status';
@@ -124,8 +125,8 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const libraryRoute=importsRoute||mediaStatus||path==='/v1/media'||!!mediaMatch;
     const otpRoute=['/v1/session/code/send','/v1/session/code/verify'].includes(path);
     const sessionRoute=otpRoute||['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
-    if(path!=='/v1/workspace' && !uploadRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute) return json({error:'Not found'},404,cors);
-    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):(uploadRoute||publishRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
+    if(path!=='/v1/workspace' && !uploadRoute && !syncRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute) return json({error:'Not found'},404,cors);
+    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):(uploadRoute||publishRoute||syncRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
     // Browser mutations require the exact trusted Origin, including cookie-authenticated writes.
     if(request.method!=='GET'&&origin!==env.STUDIO_ORIGIN)return json({error:'Forbidden'},403,cors);
@@ -250,6 +251,17 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
  try{const response=await authRequest('https://gmail.googleapis.com/gmail/v1/users/me/drafts',{method:'POST',headers:{...access.headers,'Content-Type':'application/json'},body:JSON.stringify({message:{raw}}),redirect:'error',signal:AbortSignal.timeout(15000)});if(!response.ok)return json({error:'Draft not confirmed'},502,cors);const result=await response.json();if(typeof result.id!=='string'||!result.id)return json({error:'Draft not confirmed'},502,cors);return json({state:'draft_created',draftId:result.id},201,cors)}catch{return json({error:'Draft status unknown; check Gmail before retrying'},502,cors)}
  }
  if(importsRoute){const rows=await sql`SELECT * FROM ugc.read_pending_imports(${env.AUTH_ISSUER},${subject})`;return json({imports:rows.map(r=>({key:r.import_key,records:r.payload}))},200,cors);}
+      if(syncRoute){
+        if(env.ENABLE_DRIVE_READS!=='true')return json({state:'reads_disabled'},503,cors);
+        const result=await discoverMedia(env);
+        if(result.state!=='ready')return json({state:result.state},503,cors);
+        let imported=0;
+        for(let i=0;i<result.files.length;i+=100){
+          const rows=await sql`SELECT * FROM ugc.register_external_media(${env.AUTH_ISSUER},${subject},${JSON.stringify(result.files.slice(i,i+100))}::jsonb)`;
+          imported+=rows.length;
+        }
+        return json({state:'ready',discovered:result.files.length,imported,partial:!!result.partial},200,cors);
+      }
       if(mediaStatus)return json(await checkDriveReadiness(env),200,cors);
       if(libraryRoute){
         if(env.ENABLE_DRIVE_READS!=='true')return json({error:'Library unavailable'},503,cors);

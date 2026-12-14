@@ -90,3 +90,28 @@ export async function checkDriveReadiness(env,request=(url,options)=>globalThis.
   return result('ready');
  }catch{return result('folders_unavailable')}
 }
+
+ // Import only direct children of the configured private folders. Never follow shortcuts.
+ export async function discoverExternalMedia(env,request=fetch){
+  settings(env);
+  let token;try{token=await driveAccessToken(env,request)}catch{return {state:'authorization_failed',files:[]}}
+  const files=[];let partial=false;
+  for(const [folder,prefix] of [[env.DRIVE_PHOTOS_FOLDER,'image/'],[env.DRIVE_VIDEOS_FOLDER,'video/']]){
+   if(!/^[A-Za-z0-9_-]{1,200}$/.test(folder))return {state:'folders_invalid',files:[]};
+   let pageToken='';
+   for(let page=0;page<10;page++){
+    const url=new URL('https://www.googleapis.com/drive/v3/files');
+    url.search=new URLSearchParams({q:"'"+folder+"' in parents and trashed = false",fields:'nextPageToken,files(id,name,size,mimeType,parents,trashed,shared)',pageSize:'100',orderBy:'createdTime desc',...(pageToken?{pageToken}:{})}).toString();
+    const res=await request(url.href,{headers:{Authorization:'Bearer '+token},redirect:'error'});
+    if(!res.ok)return {state:res.status===403||res.status===404?'drive_access_required':'drive_unavailable',files:[]};
+    const data=await res.json();
+    if(!Array.isArray(data.files))return {state:'drive_unavailable',files:[]};
+    for(const item of data.files){
+     if(!item||item.trashed!==false||item.shared!==false||item.parents?.length!==1||item.parents[0]!==folder||!item.mimeType?.startsWith(prefix)||!/^[A-Za-z0-9_-]{1,200}$/.test(item.id||''))continue;
+     try{const valid=validateMedia({name:item.name,mime:item.mimeType,size:Number(item.size)});files.push({id:item.id,...valid})}catch{}
+    }
+    pageToken=data.nextPageToken||'';if(!pageToken)break;if(page===9)partial=true;
+   }
+  }
+  return {state:'ready',files,partial};
+ }

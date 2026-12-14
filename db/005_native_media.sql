@@ -22,7 +22,7 @@ BEGIN
   SELECT coalesce(sum(octet_length(n.payload)),0) INTO used FROM ugc.native_media n JOIN ugc.media m ON m.id=n.media_id WHERE m.owner_id=oid;
   IF used+octet_length(bytes)>67108864 THEN RETURN; END IF;
   mid:=gen_random_uuid();
-  INSERT INTO ugc.media(id,owner_id,drive_file_id,filename,mime_type,size_bytes,state) VALUES(mid,oid,'native-'+mid::text,p_name,p_mime,octet_length(bytes),'verified');
+  INSERT INTO ugc.media(id,owner_id,drive_file_id,filename,mime_type,size_bytes,state) VALUES(mid,oid,'native-'||mid::text,p_name,p_mime,octet_length(bytes),'verified');
   INSERT INTO ugc.native_media(media_id,payload) VALUES(mid,bytes);
  END IF;
  RETURN QUERY SELECT m.id,m.filename,m.mime_type,m.size_bytes FROM ugc.media m WHERE m.id=mid;

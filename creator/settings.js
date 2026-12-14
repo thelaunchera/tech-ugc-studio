@@ -1,5 +1,5 @@
-import {getLanguage} from './language.js?v=1';
-import {validateCreatorSettings,spanishTextFields} from '../creator-settings-schema.js';
+import {getLanguage} from './language.js?v=3';
+import {validateCreatorSettings,spanishTextFields,galleryDefaults} from '../creator-settings-schema.js';
 const original=new Map();let lastSettings={};const localized=(settings,key)=>getLanguage()==='es'?(settings[key+'Es']??spanishTextFields[key+'Es']):settings[key];
 export function applyCreatorSettings(input){
  let s;try{s=validateCreatorSettings(input)}catch{return false}
@@ -13,9 +13,12 @@ export function applyCreatorSettings(input){
  style('--creator-scale',s.headingScale===undefined?undefined:String(s.headingScale/100));
  const set=(selector,value)=>{for(const n of document.querySelectorAll(selector)){if(!original.has(n))original.set(n,n.innerHTML);if(value===undefined)n.innerHTML=original.get(n);else n.textContent=value}};
  set('.hero h1 span:nth-child(1)',localized(s,'heroLine1'));set('.hero h1 span:nth-child(2)',localized(s,'heroLine2'));set('.hero h1 i',localized(s,'heroLine3'));
- set('.hero-copy .intro,.hero-mobile-summary .intro',localized(s,'intro'));set('#about .intro',localized(s,'about'));set('#kit h2',localized(s,'kitTitle'));set('#kitTerms',localized(s,'kitTerms'));
+ set('.hero-copy .intro,.hero-mobile-summary .intro',localized(s,'intro'));set('#about .intro',localized(s,'about'));set('#meetIntro',localized(s,'meetIntro'));set('#meetStory',localized(s,'meetStory'));set('#kit h2',localized(s,'kitTitle'));set('#kitTerms',localized(s,'kitTerms'));
  for(const [id,key,visible] of [['kitFormats','kitFormats',true],['kitRates','kitRates',s.showRates===true],['kitStats','kitStats',s.showStats===true]]){const n=document.getElementById(id);if(n){n.textContent=localized(s,key)||'';n.hidden=!visible||!n.textContent.trim()}}
- for(const id of ['films','photos','lab','work','content-style','formats','services','process','why','about','kit']){const hidden=(s.hiddenSections||[]).includes(id);if(id==='kit'){for(const b of document.querySelectorAll('[data-dialog="kit"]'))b.hidden=hidden;const d=document.getElementById('kit');if(hidden&&d?.open)d.close()}else{const n=document.getElementById(id);if(n)n.hidden=hidden;for(const a of document.querySelectorAll('a[href="#'+id+'"]'))a.hidden=hidden}}
+ for(const id of ['films','photos','lab','work','content-style','formats','services','process','why','about','meet','kit']){const hidden=(s.hiddenSections||[]).includes(id);if(id==='kit'){for(const b of document.querySelectorAll('[data-dialog="kit"]'))b.hidden=hidden;const d=document.getElementById('kit');if(hidden&&d?.open)d.close()}else{const n=document.getElementById(id);if(n)n.hidden=hidden;for(const a of document.querySelectorAll('a[href="#'+id+'"]'))a.hidden=hidden}}
+ for(const [key,id] of [['instagramUrl','instagramLink'],['tiktokUrl','tiktokLink'],['youtubeUrl','youtubeLink']]){const link=document.getElementById(id);if(!link)continue;link.hidden=!s[key];if(s[key])link.href=s[key];else link.removeAttribute('href')}
+ for(const key of Object.keys(galleryDefaults))root.dataset[key]=s[key]??galleryDefaults[key];
+ window.dispatchEvent(new CustomEvent('creator-media-settings',{detail:{media:s.mediaPresentation||{},labels:s.categoryLabels||{}}}));
  return true;
 }
 let draftActive=false;

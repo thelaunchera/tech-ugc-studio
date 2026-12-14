@@ -127,7 +127,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       : json({error:'Forbidden'},403);
     const publicMatch=/^\/v1\/public-portfolio\/media\/([0-9a-f-]{36})\/(?:video|photo)\.(mp4|webm|mov|jpg|png|webp)$/i.exec(path);
     const publicList=path==='/v1/public-portfolio';const publicSettings=path==='/v1/public-portfolio/settings';const writeSettings=path==='/v1/portfolio/settings';
-    const publishRoute=path==='/v1/portfolio/publish'||path==='/v1/portfolio/unpublish'||path==='/v1/portfolio/portrait';
+    const publishRoute=path==='/v1/portfolio/publish'||path==='/v1/portfolio/unpublish'||path==='/v1/portfolio/portrait'||path==='/v1/portfolio/replace-video';
     const extensions={'video/mp4':'video.mp4','video/webm':'video.webm','video/quicktime':'video.mov','image/jpeg':'photo.jpg','image/png':'photo.png','image/webp':'photo.webp'};
     if(publicList||publicMatch||publicSettings){
       if(request.method!=='GET')return json({error:'Method not allowed'},405,cors);
@@ -230,6 +230,16 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       if(publishRoute){
         let input;try{input=await boundedJson(request)}catch{return json({error:'Invalid request'},400,cors)}
         if(!input||typeof input.mediaId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.mediaId))return json({error:'Invalid media'},400,cors);
+        if(path.endsWith('/replace-video')){
+          if(input.approved!==true||typeof input.previousMediaId!=='string'||!(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.previousMediaId))||input.previousMediaId===input.mediaId)return json({error:'Explicit replacement approval required'},400,cors);
+          const media=await sql`SELECT * FROM ugc.read_media(${env.AUTH_ISSUER},${subject},${input.mediaId}::uuid)`;
+          if(!media.length||!['video/mp4','video/webm','video/quicktime'].includes(media[0].mime_type))return json({error:'Video not found'},404,cors);
+          const probe=await readStoredMedia(sql,env,subject,media[0],'bytes=0-0',false,readMedia);
+          await probe.body?.cancel();
+          if(probe.status!==206)return json({error:'File unavailable'},409,cors);
+          const rows=await sql`SELECT * FROM ugc.replace_portfolio_video(${env.AUTH_ISSUER},${subject},${input.previousMediaId}::uuid,${input.mediaId}::uuid)`;
+          return rows.length?json({published:true,mediaId:rows[0].media_id},200,cors):json({error:'Replacement not eligible'},409,cors);
+        }
         if(path.endsWith('/portrait')){
           
           if(!['hero','about'].includes(input.slot)||input.approved!==true)return json({error:'Explicit portrait approval required'},400,cors);
@@ -246,7 +256,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
           return json({removed:rows.length>0},200,cors);
         }
         
-        if(typeof input.title!=='string'||!input.title.trim()||input.title.trim().length>120||!['Tech & Apps','Beauty & Haircare','Fragrance','Lifestyle','AI & Creative','Wellness'].includes(input.category)||!['video','photo','ai'].includes(input.kind)||input.approved!==true)return json({error:'Explicit approval and valid metadata required'},400,cors);
+        if(typeof input.title!=='string'||!input.title.trim()||input.title.trim().length>120||!['Tech & Apps','Beauty & Haircare','Fragrance','Lifestyle','AI & Creative','Wellness','Beauty & Skincare','Fashion & Accessories','Lifestyle & Wellness','Tech & Digital Products','Food & Beverage','Product Photography','Meet Dailin','AI Campaigns','Cinematic Product Videos','Creative Advertising','Product Animations','Concept Photography','Visual Storytelling','Mixed Media'].includes(input.category)||!['video','photo','ai'].includes(input.kind)||(input.category==='Meet Dailin'&&input.kind!=='video')||input.approved!==true)return json({error:'Explicit approval and valid metadata required'},400,cors);
         const media=await sql`SELECT * FROM ugc.read_media(${env.AUTH_ISSUER},${subject},${input.mediaId}::uuid)`;
         if(!media.length)return json({error:'File not found'},404,cors);
         const probe=await readStoredMedia(sql,env,subject,media[0],'bytes=0-0',false,readMedia);

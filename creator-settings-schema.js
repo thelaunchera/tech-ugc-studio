@@ -1,14 +1,37 @@
 // Shared public allowlist. No arbitrary CSS, markup, URLs or private workspace fields.
-export const textFields={heroLine1:'Real stories.',heroLine2:'Creative visuals.',heroLine3:'Content that connects.',intro:'I’m Dailin, a bilingual UGC creator turning technology, beauty and everyday moments into thoughtful visual stories.',about:'I’m an independent creator interested in the intersection of technology, creativity and everyday life. I love making ideas feel approachable, products feel personal, and visuals feel intentional.',kitTitle:"Let's collaborate.",kitFormats:'',kitTerms:'Deliverables, usage rights and rates are discussed per brief.',kitRates:'',kitStats:''};
-export const spanishTextFields={"heroLine1Es":"Historias reales.","heroLine2Es":"Visuales creativos.","heroLine3Es":"Contenido que conecta.","introEs":"Soy Dailin, creadora bilingüe de UGC. Transformo la tecnología, la belleza y los momentos cotidianos en historias visuales con intención.","aboutEs":"Soy una creadora independiente interesada en la conexión entre tecnología, creatividad y vida cotidiana. Me encanta hacer que las ideas sean accesibles, los productos se sientan cercanos y cada imagen tenga intención.","kitTitleEs":"Colaboremos.","kitFormatsEs":"","kitTermsEs":"Los entregables, los derechos de uso y las tarifas se acuerdan según cada proyecto.","kitRatesEs":"","kitStatsEs":""};
+export const textFields={meetIntro:'I’m naturally curious, a little obsessed with the details, and always imagining what could be done differently.',meetStory:'I love bringing ideas to life through storytelling, creativity and technology.',heroLine1:'Real stories.',heroLine2:'Creative visuals.',heroLine3:'Content that connects.',intro:'Give me a product, a little creative freedom, and let me show you what’s possible.',about:'I’m an independent creator interested in the intersection of technology, creativity and everyday life. I love making ideas feel approachable, products feel personal, and visuals feel intentional.',kitTitle:"Let's collaborate.",kitFormats:'',kitTerms:'Deliverables, usage rights and rates are discussed per brief.',kitRates:'',kitStats:''};
+export const spanishTextFields={meetIntroEs:'Soy curiosa por naturaleza, me encantan los detalles y siempre imagino cómo hacer las cosas de otra manera.',meetStoryEs:'Me encanta dar vida a las ideas mediante historias, creatividad y tecnología.',"heroLine1Es":"Historias reales.","heroLine2Es":"Visuales creativos.","heroLine3Es":"Contenido que conecta.","introEs":"Dame un producto, un poco de libertad creativa y déjame mostrarte lo que es posible.","aboutEs":"Soy una creadora independiente interesada en la conexión entre tecnología, creatividad y vida cotidiana. Me encanta hacer que las ideas sean accesibles, los productos se sientan cercanos y cada imagen tenga intención.","kitTitleEs":"Colaboremos.","kitFormatsEs":"","kitTermsEs":"Los entregables, los derechos de uso y las tarifas se acuerdan según cada proyecto.","kitRatesEs":"","kitStatsEs":""};
+export const portfolioCategories=['Tech & Apps','Beauty & Haircare','Fragrance','Lifestyle','AI & Creative','Wellness','Beauty & Skincare','Fashion & Accessories','Lifestyle & Wellness','Tech & Digital Products','Food & Beverage','Product Photography','Meet Dailin','AI Campaigns','Cinematic Product Videos','Creative Advertising','Product Animations','Concept Photography','Visual Storytelling','Mixed Media'];
+export const galleryOptions={videoFrame:['phone','plain'],galleryLayout:['grid','carousel'],videoFit:['contain','cover']};
+export const galleryDefaults={videoFrame:'phone',galleryLayout:'grid',videoFit:'contain'};
+export const socialFields={instagramUrl:'',tiktokUrl:'',youtubeUrl:''};
 export const colors={paper:'#f5f2e9',ink:'#20251e',sage:'#b9c4a9',forest:'#344531'};
 export const fonts={heading:['original','Georgia','Palatino','Arial'],body:['original','Arial','Georgia','Verdana']};
-export const sections=['films','photos','lab','work','content-style','formats','services','process','why','about','kit'];
+export const sections=['films','photos','lab','work','content-style','formats','services','process','why','about','meet','kit'];
 export const ranges={heroX:[0,100],heroY:[0,100],aboutX:[0,100],aboutY:[0,100],heroRadius:[0,40],aboutRadius:[0,40],headingScale:[80,120]};
+export function validateMediaPresentation(value){
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length>100)throw Error('Invalid media presentation');
+ const out={};
+ for(const [id,entry] of Object.entries(value)){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||!entry||typeof entry!=='object'||Array.isArray(entry))throw Error('Invalid media entry');
+  const row={};
+  for(const [key,v] of Object.entries(entry)){
+   if(['campaign','campaignEs','label','labelEs'].includes(key)){if(typeof v!=='string'||v.length>100||/[\u0000-\u001f]/.test(v))throw Error('Invalid public label');row[key]=v.trim()}
+   else if(key==='frame'||key==='fit'){if(!(key==='frame'?galleryOptions.videoFrame:galleryOptions.videoFit).includes(v))throw Error('Invalid media option');row[key]=v}
+   else if(key==='order'){if(!Number.isInteger(v)||v<0||v>999)throw Error('Invalid order');row[key]=v}
+   else if(key==='hidden'){if(typeof v!=='boolean')throw Error('Invalid visibility');row[key]=v}
+   else throw Error('Unknown media field');
+  }if(Object.keys(row).length)out[id]=row;
+ }if(JSON.stringify(out).length>14000)throw Error('Media settings too large');return out;
+}
 export function validateCreatorSettings(input){
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Invalid settings');
  const out={};for(const [k,v] of Object.entries(input)){
  if(Object.hasOwn(textFields,k)||Object.hasOwn(spanishTextFields,k)){if(typeof v!=='string'||v.length>1500)throw Error('Invalid text');out[k]=v}
+ else if(Object.hasOwn(socialFields,k)){if(typeof v!=='string'||v.length>300)throw Error('Invalid social link');if(v){const u=new URL(v);const allowed={instagramUrl:['instagram.com','www.instagram.com'],tiktokUrl:['tiktok.com','www.tiktok.com'],youtubeUrl:['youtube.com','www.youtube.com']}[k];if(u.protocol!=='https:'||!allowed.includes(u.hostname)||u.username||u.password||u.port||u.search||u.hash||u.pathname==='/'||!/^\/[a-zA-Z0-9_.@/-]+$/.test(u.pathname))throw Error('Invalid social link')}out[k]=v}
+ else if(k==='categoryLabels'){if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length>20)throw Error('Invalid category labels');const labels={};for(const [category,entry] of Object.entries(v)){if(!portfolioCategories.includes(category)||!entry||typeof entry!=='object'||Array.isArray(entry))throw Error('Invalid category');const row={};for(const [lang,label] of Object.entries(entry)){if(!['en','es'].includes(lang)||typeof label!=='string'||label.length>80||/[\u0000-\u001f]/.test(label))throw Error('Invalid category label');if(label.trim())row[lang]=label.trim()}if(Object.keys(row).length)labels[category]=row}out[k]=labels}
+ else if(k==='mediaPresentation'){out[k]=validateMediaPresentation(v)}
+ else if(Object.hasOwn(galleryOptions,k)){if(!galleryOptions[k].includes(v))throw Error('Invalid gallery option');out[k]=v}
  else if(Object.hasOwn(colors,k)){if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))throw Error('Invalid color');out[k]=v}
  else if(k==='headingFont'||k==='bodyFont'){if(!fonts[k==='headingFont'?'heading':'body'].includes(v))throw Error('Invalid font');out[k]=v}
  else if(Object.hasOwn(ranges,k)){const [min,max]=ranges[k];if(!Number.isInteger(v)||v<min||v>max)throw Error('Invalid range');out[k]=v}

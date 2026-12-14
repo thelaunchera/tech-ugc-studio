@@ -18,6 +18,8 @@ export function validateMediaPresentation(value){
   for(const [key,v] of Object.entries(entry)){
    if(['campaign','campaignEs','label','labelEs'].includes(key)){if(typeof v!=='string'||v.length>100||/[\u0000-\u001f]/.test(v))throw Error('Invalid public label');row[key]=v.trim()}
    else if(key==='frame'||key==='fit'){if(!(key==='frame'?galleryOptions.videoFrame:galleryOptions.videoFit).includes(v))throw Error('Invalid media option');row[key]=v}
+   else if(key==='posterId'||key==='customCategory'){if(typeof v!=='string'||(v!==''&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)))throw Error('Invalid reference');row[key]=v}
+   else if(key==='posterX'||key==='posterY'){if(!Number.isInteger(v)||v<0||v>100)throw Error('Invalid position');row[key]=v}
    else if(key==='order'){if(!Number.isInteger(v)||v<0||v>999)throw Error('Invalid order');row[key]=v}
    else if(key==='hidden'){if(typeof v!=='boolean')throw Error('Invalid visibility');row[key]=v}
    else throw Error('Unknown media field');
@@ -30,6 +32,7 @@ export function validateCreatorSettings(input){
  if(Object.hasOwn(textFields,k)||Object.hasOwn(spanishTextFields,k)){if(typeof v!=='string'||v.length>1500)throw Error('Invalid text');out[k]=v}
  else if(Object.hasOwn(socialFields,k)){if(typeof v!=='string'||v.length>300)throw Error('Invalid social link');if(v){const u=new URL(v);const allowed={instagramUrl:['instagram.com','www.instagram.com'],tiktokUrl:['tiktok.com','www.tiktok.com'],youtubeUrl:['youtube.com','www.youtube.com']}[k];if(u.protocol!=='https:'||!allowed.includes(u.hostname)||u.username||u.password||u.port||u.search||u.hash||u.pathname==='/'||!/^\/[a-zA-Z0-9_.@/-]+$/.test(u.pathname))throw Error('Invalid social link')}out[k]=v}
  else if(k==='categoryLabels'){if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length>20)throw Error('Invalid category labels');const labels={};for(const [category,entry] of Object.entries(v)){if(!portfolioCategories.includes(category)||!entry||typeof entry!=='object'||Array.isArray(entry))throw Error('Invalid category');const row={};for(const [lang,label] of Object.entries(entry)){if(!['en','es'].includes(lang)||typeof label!=='string'||label.length>80||/[\u0000-\u001f]/.test(label))throw Error('Invalid category label');if(label.trim())row[lang]=label.trim()}if(Object.keys(row).length)labels[category]=row}out[k]=labels}
+ else if(k==='customCategories'){if(!Array.isArray(v)||v.length>20)throw Error('Invalid custom categories');const seen=new Set();out[k]=v.map(entry=>{if(!entry||typeof entry!=='object'||Object.keys(entry).some(k=>!['id','en','es'].includes(k))||typeof entry.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entry.id)||seen.has(entry.id)||typeof entry.en!=='string'||!entry.en.trim()||entry.en.length>80||typeof entry.es!=='string'||entry.es.length>80)throw Error('Invalid custom category');seen.add(entry.id);return {id:entry.id,en:entry.en.trim(),es:entry.es.trim()}})}
  else if(k==='mediaPresentation'){out[k]=validateMediaPresentation(v)}
  else if(Object.hasOwn(galleryOptions,k)){if(!galleryOptions[k].includes(v))throw Error('Invalid gallery option');out[k]=v}
  else if(Object.hasOwn(colors,k)){if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))throw Error('Invalid color');out[k]=v}

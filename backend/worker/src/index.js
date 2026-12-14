@@ -176,6 +176,23 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
           if(!jwtConfigured(env))return json({error:'Session unavailable'},503,cors);
           const subject=await authenticate(request,env);
           if(!subject)return json({error:'Unauthorized'},401,cors);
+
+
+          const fresh=hex(crypto.getRandomValues(new Uint8Array(32)));
+          const rows=await sql`SELECT * FROM ugc.create_session(${env.AUTH_ISSUER},${subject},${await hashSession(fresh)})`;
+          if(!rows.length)return json({error:'Forbidden'},403,cors);
+          if(token)await sql`SELECT ugc.revoke_session(${await hashSession(token)})`;
+          return json({authenticated:true},200,{...cors,'Set-Cookie':cookie(fresh,2592000)});
+        }
+        if(path==='/v1/session/logout'){
+          if(token)await sql`SELECT ugc.revoke_session(${await hashSession(token)})`;
+          return json({authenticated:false},200,{...cors,'Set-Cookie':cookie('',0)});
+        }
+        const subject=await sessionIdentity(sql,token,env);
+        return json({authenticated:!!subject,otpAvailable:env.ENABLE_OTP_LOGIN==='true'},subject?200:401,cors);
+      }
+      const subject=env.ENABLE_SESSIONS==='true'?await sessionIdentity(sql,token,env):await authenticate(request,env);
+      if(!subject)return json({error:'Unauthorized'},401,cors);
       if(publishRoute){
         let input;try{input=await boundedJson(request)}catch{return json({error:'Invalid request'},400,cors)}
         if(!input||typeof input.mediaId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.mediaId))return json({error:'Invalid media'},400,cors);
@@ -193,22 +210,6 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
         const rows=await sql`SELECT * FROM ugc.publish_portfolio_media(${env.AUTH_ISSUER},${subject},${input.mediaId}::uuid,${input.title.trim()},${input.category},${input.kind})`;
         return rows.length?json({published:true},200,cors):json({error:'File not eligible'},409,cors);
       }
-
-          const fresh=hex(crypto.getRandomValues(new Uint8Array(32)));
-          const rows=await sql`SELECT * FROM ugc.create_session(${env.AUTH_ISSUER},${subject},${await hashSession(fresh)})`;
-          if(!rows.length)return json({error:'Forbidden'},403,cors);
-          if(token)await sql`SELECT ugc.revoke_session(${await hashSession(token)})`;
-          return json({authenticated:true},200,{...cors,'Set-Cookie':cookie(fresh,2592000)});
-        }
-        if(path==='/v1/session/logout'){
-          if(token)await sql`SELECT ugc.revoke_session(${await hashSession(token)})`;
-          return json({authenticated:false},200,{...cors,'Set-Cookie':cookie('',0)});
-        }
-        const subject=await sessionIdentity(sql,token,env);
-        return json({authenticated:!!subject,otpAvailable:env.ENABLE_OTP_LOGIN==='true'},subject?200:401,cors);
-      }
-      const subject=env.ENABLE_SESSIONS==='true'?await sessionIdentity(sql,token,env):await authenticate(request,env);
-      if(!subject)return json({error:'Unauthorized'},401,cors);
       if(gmailRoute){
  if(!gmailConfigured(env))return path==='/v1/gmail/status'?json({state:'configuration_required'},200,cors):json({error:'Gmail unavailable'},503,cors);
  let input;if(path==='/v1/gmail/draft'){

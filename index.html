@@ -215,6 +215,7 @@ import {createDriveMediaClient} from "./drive-media-client.js?v=upload-recovery-
 import {notificationCenter} from "./notification-center.js";
 import {makeControlTabs,matchesMessage,uniqueAlerts} from "./studio-control-tabs.js";
 import {mountAcademy} from "./creator-academy.js";
+import {mountVideoSkills} from "./video-skills.js?v=1";
 let archiveModule;
 import {mountRecordingLab} from "./recording-lab.js";
 import {mountCreativeDirection} from "./creative-direction-lab.js";
@@ -234,7 +235,7 @@ import {sameRecords,recoveryPlan} from "./studio-sync-state.js";
 import {readPosition,rememberPosition,restoreSelect,safeScroll} from "./studio-view-position.js";
 if("serviceWorker" in navigator && window.isSecureContext)navigator.serviceWorker.register("./studio-sw.js").catch(console.warn);
 function startStudio(session,lock){
- const modules=['Dashboard','Calendario','Producción','Productos','Clips','Biblioteca','Tendencias','Oportunidades','Inquiries','CRM','Creator Inbox','Campañas','Entregas','Portfolio','Ingresos','Analytics','Tareas','Ideas','Prompts','Integraciones','Notificaciones','Ajustes','Creator Academy'];
+ const modules=['Dashboard','Calendario','Producción','Productos','Clips','Biblioteca','Tendencias','Oportunidades','Inquiries','CRM','Creator Inbox','Campañas','Entregas','Portfolio','Ingresos','Analytics','Tareas','Ideas','Prompts','Integraciones','Notificaciones','Ajustes','Creator Academy','Video Skills'];
 const moduleIcons={Dashboard:'dashboard.png',Calendario:'calendario.png','Producción':'produccion.png',Biblioteca:'biblioteca.png',Oportunidades:'oportunidades.png',Inquiries:'inquiries.png',CRM:'crm.png','Campañas':'campanas.png',Entregas:'entregas.png',Portfolio:'portfolio.png',Ingresos:'ingresos.png',Ideas:'ideas.png',Integraciones:'integraciones.png',Notificaciones:'notificaciones.png',Ajustes:'ajustes.png'};
 const fields={Clips:['Título','Categoría','Producto','Archivo original','Duración','Notas','Estado'],Productos:['Título','Marca','Categoría','Características reales','Estado','Notas'],Inquiries:['Marca','Nombre','Correo','Website','Tipo de colaboración','Brief','Presupuesto','Fecha de entrega','Fecha recibida','Fecha de seguimiento','Estado','Notas'],Entregas:['Título','Campaña','Marca','Formato','Plataforma','Versión','Fecha de entrega','Enlace de revisión','Feedback','Revisiones realizadas','Enlace final','Fecha de aprobación','Fecha de envío','Estado','Notas'],Campañas:['Título','Marca','Plataforma','Brief','Entregables','Fecha de entrega','Fecha de seguimiento','Presupuesto USD','Derechos de uso','Revisiones','Enlace de entrega','Estado de pago','Estado','Notas'],Prompts:['Título','Categoría','Prompt','Idioma','Fuente','Versión','Imagen de muestra','Origen de imagen','Notas','Estado'],Ideas:['Título','Pilar','Plataforma','Hook','Guion','Escenas','Caption','Fecha','Hora ET','Estado','Notas'],Analytics:['Fecha','Plataforma','Publicación','Visualizaciones','Retención %','Me gusta','Comentarios','Guardados','Compartidos','Visitas al perfil','Consultas','Colaboraciones'],Tareas:['Título','Fecha','Prioridad','Estado','Tipo'],Calendario:['Fecha','Hora ET','Tema','Plataforma','Hook','Guion','Caption','Estado'],Producción:['Título','Hook','Guion','Escenas','Caption','Tipo','Recurso','Estado'],Biblioteca:['Título','Categoría','Referencia','Idea'],Tendencias:['Tema','Fecha','Fuente','Evidencia','Acción'],Oportunidades:['Empresa','Enlace','Requisitos','Remuneración','Fecha límite','Ubicación','Derechos de uso','Estado'],CRM:['Marca','Website','Contacto público','Correo','Nombre de contacto','Idea','Pitch','Fecha de contacto','Seguimiento','Respuesta','Presupuesto','Referencia de oportunidad','Remuneración original','Derechos de uso','Estado'],Portfolio:['Título','Tipo','Enlace','Estado','Descripción pública EN','Plataforma','Duración','Miniatura pública','Derechos verificados','Aprobación publicación','Notas'],Ingresos:['Proyecto','Cliente','Servicio','Importe USD','Extras USD','Cobrado USD','Gastos USD','Entregables','Derechos de uso','Revisiones','Fecha de entrega','Factura','Fecha de vencimiento','Estado','Fecha']};
 let data={};try{data=JSON.parse(localStorage.getItem('ugc-studio-v1')||'{}')}catch{}for(const [key,rows] of Object.entries(starter)){if(!Object.prototype.hasOwnProperty.call(data,key))data[key]=structuredClone(rows)}
@@ -438,7 +439,7 @@ const groups=[
  ['Contenido',['Ideas','Prompts','Producción','Productos','Clips','Biblioteca','Tendencias']],
  ['Colaboraciones',['Oportunidades','Inquiries','CRM','Creator Inbox','Campañas','Entregas']],
  ['Mi marca',['Portfolio','Ingresos','Analytics']],
- ['Formación',['Creator Academy']],
+ ['Formación',['Creator Academy','Video Skills']],
  ['Studio',['Integraciones','Notificaciones','Ajustes']]
 ];
 for(const [section,items] of groups){
@@ -466,6 +467,7 @@ for(const [section,items] of groups){
  panels.append(group('Pendientes y grabaciones de hoy',due,'No hay pendientes con fecha de hoy o anterior.'),group('Próximos compromisos',next.slice(0,8),'No hay fechas futuras registradas.'),group('Prioridades sin fecha',undated,'No hay prioridades sin fecha.'));view.append(panels);
  const overview=el('section');overview.append(el('h3','Portfolio · progreso real'));const progress=el('progress');progress.max=Math.max(1,production.length);progress.value=ready;progress.setAttribute('aria-label','Videos listos');overview.append(progress,el('p',ready+' de '+production.length+' videos listos · '+guides.length+' guiones disponibles'));const go=el('button','Abrir centro de grabación');go.onclick=()=>navigateTo('Producción');overview.append(go);view.append(overview);mountCampaignDashboard(view,{records:data,today,open:id=>{focusCollection(id);navigateTo('Clips')},navigate:navigateTo});return
 }
+if(active==='Video Skills'){mountVideoSkills(view,{data,save,navigate:navigateTo});return}
 if(active==='Creator Academy'){
  const tabs=mountAcademyTabs(view,{initial:academyTab,onChange:id=>{academyTab=id;try{sessionStorage.setItem('ugc-academy-tab',id)}catch{}},onLeave:id=>{if(id==='teleprompter')stop();if(id==='english')try{globalThis.speechSynthesis?.cancel()}catch{}}});
  mountAcademy(tabs.panels.learning,data,save,navigateTo,tabs.panels.resources);

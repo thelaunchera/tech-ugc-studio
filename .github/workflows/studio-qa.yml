@@ -39,6 +39,7 @@ jobs:
           node --test tests/creative-direction-lab.test.mjs
           node --test tests/professional-english-lab.test.mjs
           node --test tests/pricing-negotiation-lab.test.mjs
+          node --test tests/academy-navigation.test.mjs
           python3 - <<'PY'
           import json, struct
           from pathlib import Path

@@ -28,3 +28,14 @@ test('motion and mobile accessibility',()=>{
  assert.match(html,/aria-pressed="false"/);
  assert.match(js,/playsInline=true/);
 });
+
+test('Studio opens the approved primary portfolio without replacing private drafts',()=>{
+ const editor=readFileSync('portfolio-editor.js','utf8');
+ assert.match(editor,/https:\/\/ugc\.thelaunchera\.com\/creator\//);
+ assert.match(editor,/primary\.dataset\.primaryPortfolio='creator'/);
+ assert.match(editor,/intro\.append\(primary\)/);
+ assert.match(editor,/ugc-portfolio-draft-v1/);
+ assert.match(editor,/ugc-portfolio-media/);
+ assert.match(editor,/Biblioteca y editor privado/);
+ assert.match(editor,/Ningún cambio se publica automáticamente/);
+});

@@ -98,7 +98,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       : json({error:'Forbidden'},403);
     const publicMatch=/^\/v1\/public-portfolio\/media\/([0-9a-f-]{36})\/(?:video|photo)\.(mp4|webm|mov|jpg|png|webp)$/i.exec(path);
     const publicList=path==='/v1/public-portfolio';
-    const publishRoute=path==='/v1/portfolio/publish'||path==='/v1/portfolio/unpublish';
+    const publishRoute=path==='/v1/portfolio/publish'||path==='/v1/portfolio/unpublish'||path==='/v1/portfolio/portrait';
     const extensions={'video/mp4':'video.mp4','video/webm':'video.webm','video/quicktime':'video.mov','image/jpeg':'photo.jpg','image/png':'photo.png','image/webp':'photo.webp'};
     if(publicList||publicMatch){
       if(request.method!=='GET')return json({error:'Method not allowed'},405,cors);
@@ -196,6 +196,17 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       if(publishRoute){
         let input;try{input=await boundedJson(request)}catch{return json({error:'Invalid request'},400,cors)}
         if(!input||typeof input.mediaId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.mediaId))return json({error:'Invalid media'},400,cors);
+        if(path.endsWith('/portrait')){
+          if(env.ENABLE_DRIVE_READS!=='true')return json({error:'Library unavailable'},503,cors);
+          if(!['hero','about'].includes(input.slot)||input.approved!==true)return json({error:'Explicit portrait approval required'},400,cors);
+          const media=await sql`SELECT * FROM ugc.read_media(${env.AUTH_ISSUER},${subject},${input.mediaId}::uuid)`;
+          if(!media.length||!['image/jpeg','image/png','image/webp'].includes(media[0].mime_type))return json({error:'Photo not found'},404,cors);
+          const probe=await readMedia(env,media[0],'bytes=0-0');
+          await probe.body?.cancel();
+          if(probe.status!==206)return json({error:'File unavailable'},409,cors);
+          const rows=await sql`SELECT * FROM ugc.set_portfolio_portrait(${env.AUTH_ISSUER},${subject},${input.slot},${input.mediaId}::uuid)`;
+          return rows.length?json({published:true,slot:input.slot},200,cors):json({error:'Photo not eligible'},409,cors);
+        }
         if(path.endsWith('/unpublish')){
           const rows=await sql`SELECT * FROM ugc.unpublish_portfolio_media(${env.AUTH_ISSUER},${subject},${input.mediaId}::uuid)`;
           return json({removed:rows.length>0},200,cors);

@@ -1,3 +1,4 @@
+import {loadCreatorSettings} from './settings.js?v=1';
 const $=id=>document.getElementById(id);
 const dialogs=[...document.querySelectorAll('dialog')];
 function show(id){const d=$(id);if(!d)return;for(const other of dialogs)if(other!==d&&other.open)other.close();if(!d.open)d.showModal()}
@@ -34,3 +35,5 @@ async function load(){
  for(const slot of ['hero','about']){const approved=remote.find(r=>r.visible===true&&r.kind===slot);applyPortrait(slot,approved?.src||data[slot])}
 }
 load();
+
+loadCreatorSettings();

@@ -11,7 +11,7 @@ export const workspaceLayouts={
  'Inquiries':[['overview','Overview'],['records','Requests']],
  'Campañas':[['overview','Overview'],['records','Campaigns']],
  'Entregas':[['records','Deliverables']],
- 'Biblioteca':[['overview','Categories'],['records','Resources']],
+ 'Biblioteca':[['overview','Categories'],['records','Resources'],['archive','Creative Archive']],
  'Tareas':[['overview','Overview'],['records','Tasks']],
  'Ideas':[['records','Ideas']], 'Prompts':[['records','Prompts']], 'Tendencias':[['records','References']]
 };

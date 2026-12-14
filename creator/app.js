@@ -1,5 +1,5 @@
-import {loadCreatorSettings} from './settings.js?v=7';
-import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=3';
+import {loadCreatorSettings} from './settings.js?v=8';
+import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=4';
 initLanguage();
 const $=id=>document.getElementById(id);
 const dialogs=[...document.querySelectorAll('dialog')];
@@ -32,4 +32,4 @@ function renderMediaGroups(){if(!rendered)return;for(const kind of ['video','pho
 window.addEventListener('creator-media-settings',e=>{const next=e.detail||{};if(JSON.stringify(next.media||{})===JSON.stringify(mediaPresentation)&&JSON.stringify(next.labels||{})===JSON.stringify(categoryLabels)&&JSON.stringify(next.custom||[])===JSON.stringify(customCategories))return;mediaPresentation=next.media||{};categoryLabels=next.labels||{};customCategories=next.custom||[];renderMediaGroups()});window.addEventListener('creator-language-change',renderMediaGroups);window.addEventListener('creator-portraits-ready',translatePage);
 load();
 
-loadCreatorSettings();
+

@@ -461,7 +461,7 @@ for(const [section,items] of groups){
 }
 if(active==='Creator Academy'){
  const tabs=mountAcademyTabs(view,{initial:academyTab,onChange:id=>{academyTab=id;try{sessionStorage.setItem('ugc-academy-tab',id)}catch{}},onLeave:id=>{if(id==='teleprompter')stop();if(id==='english')try{globalThis.speechSynthesis?.cancel()}catch{}}});
- mountAcademy(tabs.panels.learning,data,save,navigateTo);
+ mountAcademy(tabs.panels.learning,data,save,navigateTo,tabs.panels.resources);
  mountCreativeDirection(tabs.panels.creative,data,save);
  mountPricingLab(tabs.panels.pricing,data,save);
  const resources=(data.Biblioteca||[]).filter(r=>String(r.Categoría||'').startsWith('Creator Academy'));

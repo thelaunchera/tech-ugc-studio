@@ -40,6 +40,7 @@ jobs:
           node --test tests/professional-english-lab.test.mjs
           node --test tests/pricing-negotiation-lab.test.mjs
           node --test tests/academy-navigation.test.mjs
+          node --test tests/workspace-navigation.test.mjs
           python3 - <<'PY'
           import json, struct
           from pathlib import Path

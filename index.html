@@ -224,7 +224,7 @@ import {integrationCenter} from "./integration-center.js";
 import {settingsCenter} from "./settings-center.js";
 import {createStudioSession} from "./studio-session-client.js?v=private-entry-1";
 import {mountStudioEntry} from "./studio-owner-access.js?v=private-entry-1";
-import {sameRecords,canResumeWorkspace} from "./studio-sync-state.js";
+import {sameRecords,recoveryPlan} from "./studio-sync-state.js";
 if("serviceWorker" in navigator && window.isSecureContext)navigator.serviceWorker.register("./studio-sw.js").catch(console.warn);
 function startStudio(session,lock){
  const modules=['Dashboard','Calendario','Producción','Productos','Clips','Biblioteca','Tendencias','Oportunidades','Inquiries','CRM','Creator Inbox','Campañas','Entregas','Portfolio','Ingresos','Analytics','Tareas','Ideas','Prompts','Integraciones','Notificaciones','Ajustes','Creator Academy'];
@@ -238,7 +238,7 @@ for(const template of plannedPrompts){
  if(!currentPromptTitles.has(key)){data.Prompts.push({...template});currentPromptTitles.add(key);}
 }
 // GitHub Pages stays local-first. Browser edits are not committed to this public repository.
-try{localStorage.setItem('ugc-studio-v1',JSON.stringify(data))}catch{}
+try{const next=JSON.stringify(data),old=localStorage.getItem('ugc-studio-v1');if(old!==next){localStorage.setItem('ugc-sync-dirty-v1','yes');localStorage.setItem('ugc-studio-v1',next)}}catch{}
 let active='Dashboard';try{const last=sessionStorage.getItem('ugc-active')||localStorage.getItem('ugc-start-module');if(modules.includes(last))active=last}catch{}const currentStudioMonth=()=>{const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'numeric'}).formatToParts(new Date());return new Date(Number(parts.find(p=>p.type==='year').value),Number(parts.find(p=>p.type==='month').value)-1,1)};let month=currentStudioMonth();try{const stored=sessionStorage.getItem('ugc-calendar-month');if(/^\d{4}-(0[1-9]|1[0-2])$/.test(stored||'')){const [y,m]=stored.split('-').map(Number);month=new Date(y,m-1,1)}}catch{}const rememberCalendarMonth=()=>{try{sessionStorage.setItem('ugc-calendar-month',month.getFullYear()+'-'+String(month.getMonth()+1).padStart(2,'0'))}catch{}};const stages=['Idea','Investigación','Guion','Grabación','Edición','Revisión','Listo','Programado','Publicado'];document.querySelector('#theme').onclick=()=>{document.body.classList.toggle('dark');try{localStorage.setItem('ugc-theme',document.body.classList.contains('dark')?'dark':'light')}catch{}};try{document.body.classList.toggle('dark',localStorage.getItem('ugc-theme')==='dark')}catch{}const nav=document.querySelector('#nav'),view=document.querySelector('#view');
 // Sync only after an authenticated owner explicitly opts in on this device.
 let mediaClient=null,queueWorkspace=()=>{},integrationControls=null,refreshRecords=async()=>true;
@@ -272,7 +272,8 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  driveStatus.textContent='Conexión remota no comprobada en esta sesión.';
  panel.append(heading,records,library);integrationControls=panel;
  note.hidden=true;
- const key='ugc-studio-v1', version='ugc-sync-revision-v1', consent='ugc-sync-enabled-v1';
+ const key='ugc-studio-v1', version='ugc-sync-revision-v1', consent='ugc-sync-enabled-v1',dirtyKey='ugc-sync-dirty-v1';
+ const dirty=()=>{const v=localStorage.getItem(dirtyKey);return v==='yes'?true:v==='no'?false:null};
  
  let revision=null,busy=false,pending=null,timer;
  let syncStarting=false;
@@ -288,7 +289,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
    }catch{say('No pudimos cerrar la sesión. Inténtalo de nuevo.');}
    finally{logout.disabled=false;}
   };
- const say=text=>{status.textContent=text+' '};
+ const globalStatus=document.createElement('span');globalStatus.setAttribute('role','status');globalStatus.style.cssText='display:block;font-size:12px;margin:6px 0;overflow-wrap:anywhere';document.querySelector('header').append(globalStatus);const say=text=>{status.textContent=text+' ';globalStatus.textContent=text};say('Guardado local.');
  const pause=err=>{
   revision=null;clearTimeout(timer);pending=null;
   say(err.code==='CONFLICT'?'Otra sesión guardó cambios. Se conserva tu copia local.':
@@ -305,14 +306,14 @@ if(location.origin==='https://ugc.thelaunchera.com'){
     if(localStorage.getItem(key)!==snapshot||localStorage.getItem(version)!==String(revision))
      throw Object.assign(Error(),{code:'CONFLICT'});
     const result=await session.saveWorkspace({records:JSON.parse(snapshot)},revision);
-    revision=result.revision;localStorage.setItem(version,String(revision));localStorage.setItem(consent,'yes');
+    revision=result.revision;localStorage.setItem(version,String(revision));localStorage.setItem(consent,'yes');if(!pending&&localStorage.getItem(key)===snapshot)localStorage.setItem(dirtyKey,'no');
    }
    say('Registros sincronizados.');
   }catch(err){pause(err)}finally{busy=false}
  }
  queueWorkspace=()=>{
-  if(revision===null)return;
   try{
+   localStorage.setItem(dirtyKey,'yes');if(revision===null){say('Guardado local · sincronización pendiente.');return;}
    pending=JSON.stringify(data);say('Guardado local. Sincronizando…');
    clearTimeout(timer);timer=setTimeout(flush,800);
   }catch(err){pause(err)}
@@ -322,14 +323,16 @@ if(location.origin==='https://ugc.thelaunchera.com'){
   syncStarting=true;action.disabled=true;
   try{
    if(!await session.restore())throw Object.assign(Error(),{code:'SESSION_EXPIRED'});
-   const remote=await session.readWorkspace();
    const snapshot=JSON.stringify(data);
+   const remote=await session.readWorkspace();
+   if(JSON.stringify(data)!==snapshot||unsavedRecord||recordSaving){say('Hay cambios durante la comprobación. Se conserva tu copia local.');action.disabled=false;return;}
    if(localStorage.getItem(key)!==snapshot)throw Object.assign(Error(),{code:'CONFLICT'});
    if(automatic){
-    if(!canResumeWorkspace({enabled:localStorage.getItem(consent)==='yes',localRevision:localStorage.getItem(version),localRecords:data,remote})){
-     say('Revisa tus registros antes de reactivar la sincronización.');action.disabled=false;return;
-    }
-    revision=remote.revision;say('Registros sincronizados.');return;
+    const plan=recoveryPlan({enabled:localStorage.getItem(consent)==='yes',localRevision:localStorage.getItem(version),localRecords:data,remote,dirty:dirty()});
+    if(plan==='acknowledge'){revision=remote.revision;localStorage.setItem(version,String(revision));localStorage.setItem(dirtyKey,'no');say('Registros sincronizados.');return}
+    if(plan==='retry'){revision=remote.revision;queueWorkspace();return}
+    if(plan==='download'&&!unsavedRecord&&!recordSaving){localStorage.setItem('ugc-before-sync-'+crypto.randomUUID(),snapshot);localStorage.setItem(key,JSON.stringify(remote.payload.records));localStorage.setItem(version,String(remote.revision));localStorage.setItem(dirtyKey,'no');location.reload();return}
+    say('Revisa tus registros antes de reactivar la sincronización.');action.disabled=false;return;
    }
    if(remote.revision===0){
     if(!confirm('¿Guardar tus registros actuales en tu cuenta y sincronizar futuros cambios automáticamente en este dispositivo? El borrador del Portfolio y los archivos permanecen en este dispositivo.')){action.disabled=false;return}
@@ -341,7 +344,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
      if(!confirm('¿Abrir los registros de tu cuenta? Se conservará una copia local de los registros actuales y se recargará la página. Guarda primero cualquier edición pendiente.')){action.disabled=false;return}
      localStorage.setItem('ugc-before-sync-'+crypto.randomUUID(),snapshot);
      localStorage.setItem(key,JSON.stringify(rows));
-     localStorage.setItem(version,String(remote.revision));localStorage.setItem(consent,'yes');
+     localStorage.setItem(version,String(remote.revision));localStorage.setItem(consent,'yes');localStorage.setItem(dirtyKey,'no');
      location.reload();return;
     }
    }
@@ -349,7 +352,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
    if(remote.revision===0||!sameRecords(remote.payload.records,data)){
     if(remote.revision>0&&!confirm('¿Guardar los cambios locales en tu cuenta y activar la sincronización automática?')){revision=null;action.disabled=false;return}
     queueWorkspace();
-   }else {localStorage.setItem(consent,'yes');say('Registros sincronizados.');}
+   }else {localStorage.setItem(consent,'yes');localStorage.setItem(dirtyKey,'no');say('Registros sincronizados.');}
   }catch(err){pause(err)}finally{syncStarting=false;}
  }
  refreshRecords=async()=>{
@@ -357,7 +360,9 @@ if(location.origin==='https://ugc.thelaunchera.com'){
   if(pending){clearTimeout(timer);await flush();if(revision===null||pending)return false;}
   syncStarting=true;action.disabled=true;
   try{
+   const initialSnapshot=JSON.stringify(data);
    const remote=await session.readWorkspace();
+   if(JSON.stringify(data)!==initialSnapshot||unsavedRecord||recordSaving)return false;
    const rows=remote.payload?.records;
    if(remote.revision===0)return true;
    if(!Number.isSafeInteger(remote.revision)||!rows||Array.isArray(rows)||typeof rows!=='object'||!Object.values(rows).every(Array.isArray))throw Error('Invalid workspace');
@@ -369,13 +374,15 @@ if(location.origin==='https://ugc.thelaunchera.com'){
     localStorage.setItem('ugc-before-sync-'+crypto.randomUUID(),snapshot);
     localStorage.setItem(key,JSON.stringify(rows));
    }
-   localStorage.setItem(version,String(remote.revision));localStorage.setItem(consent,'yes');
+   localStorage.setItem(version,String(remote.revision));localStorage.setItem(consent,'yes');localStorage.setItem(dirtyKey,'no');
    return true;
   }catch{say('No se pudo comprobar la nube. Tus registros locales se conservan.');return false}
   finally{syncStarting=false;action.disabled=false}
  };
  // Best-effort early flush when iOS backgrounds the page; local drafts remain authoritative until acknowledged.
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&pending&&revision!==null){clearTimeout(timer);void flush()}});
+ window.addEventListener('offline',()=>say('Sin conexión · cambios guardados localmente.'));
+ window.addEventListener('online',()=>{if(localStorage.getItem(consent)==='yes'&&!busy&&!syncStarting){if(revision!==null&&pending)void flush();else void connectWorkspace(true)}});
  action.onclick=()=>{if(confirmLeave())void connectWorkspace(false)};
  if(localStorage.getItem(consent)==='yes')void connectWorkspace(true);
 }
@@ -429,7 +436,7 @@ async function previewPromptImage(id,holder){
  const url=URL.createObjectURL(file);promptMediaUrls.add(url);
  const img=el('img');img.src=url;img.alt='Imagen de muestra local';holder.replaceChildren(img);
 }
-function save(){try{localStorage.setItem('ugc-studio-v1',JSON.stringify(data));queueWorkspace();return true}catch{alert('No se pudo guardar. Exporta tus datos.');return false}}function render(){for(const dispose of mediaDisposers)dispose();mediaDisposers.clear();activeClipPlayer=null;for(const video of view.querySelectorAll('video')){video.pause();video.removeAttribute('src');video.load()}for(const url of promptMediaUrls)URL.revokeObjectURL(url);promptMediaUrls.clear();try{sessionStorage.setItem('ugc-active',active)}catch{}nav.replaceChildren();
+function save(){try{const snapshot=JSON.stringify(data);localStorage.setItem('ugc-sync-dirty-v1','yes');localStorage.setItem('ugc-studio-v1',snapshot);queueWorkspace();return true}catch{alert('No se pudo guardar. Exporta tus datos.');return false}}function render(){for(const dispose of mediaDisposers)dispose();mediaDisposers.clear();activeClipPlayer=null;for(const video of view.querySelectorAll('video')){video.pause();video.removeAttribute('src');video.load()}for(const url of promptMediaUrls)URL.revokeObjectURL(url);promptMediaUrls.clear();try{sessionStorage.setItem('ugc-active',active)}catch{}nav.replaceChildren();
 const groups=[
  ['Inicio',['Dashboard','Calendario','Tareas']],
  ['Contenido',['Ideas','Prompts','Producción','Productos','Clips','Biblioteca','Tendencias']],

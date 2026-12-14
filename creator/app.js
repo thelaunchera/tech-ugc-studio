@@ -1,4 +1,4 @@
-import {loadCreatorSettings} from './settings.js?v=9';
+import {loadCreatorSettings} from './settings.js?v=10';
 import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=5';
 initLanguage();
 const $=id=>document.getElementById(id);

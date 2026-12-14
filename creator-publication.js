@@ -1,5 +1,5 @@
 import {createDriveMediaClient} from './drive-media-client.js?v=upload-recovery-3';
-const categories=['Tech & Apps','Beauty & Haircare','Fragrance','Lifestyle','AI & Creative','Wellness'];
+const categories=['Tech & Apps','Beauty & Haircare','Fragrance','Lifestyle','AI & Creative','Wellness','Beauty & Skincare','Fashion & Accessories','Lifestyle & Wellness','Tech & Digital Products','Food & Beverage','Product Photography','Meet Dailin','AI Campaigns','Cinematic Product Videos','Creative Advertising','Product Animations','Concept Photography','Visual Storytelling','Mixed Media'];
 export function creatorPublicationPanel(root,{mediaClient=null,vaultClips=[],collections=[],onMediaLinked=()=>false,readLocalMedia=async()=>null,onPublished=()=>{}}={}){
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
  const client=mediaClient||createDriveMediaClient({apiOrigin:location.origin,sessionMode:true});

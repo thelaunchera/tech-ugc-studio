@@ -256,7 +256,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
           return json({removed:rows.length>0},200,cors);
         }
         
-        if(typeof input.title!=='string'||!input.title.trim()||input.title.trim().length>120||!['Tech & Apps','Beauty & Haircare','Fragrance','Lifestyle','AI & Creative','Wellness'].includes(input.category)||!['video','photo','ai'].includes(input.kind)||input.approved!==true)return json({error:'Explicit approval and valid metadata required'},400,cors);
+        if(typeof input.title!=='string'||!input.title.trim()||input.title.trim().length>120||!['Tech & Apps','Beauty & Haircare','Fragrance','Lifestyle','AI & Creative','Wellness','Beauty & Skincare','Fashion & Accessories','Lifestyle & Wellness','Tech & Digital Products','Food & Beverage','Product Photography','Meet Dailin','AI Campaigns','Cinematic Product Videos','Creative Advertising','Product Animations','Concept Photography','Visual Storytelling','Mixed Media'].includes(input.category)||!['video','photo','ai'].includes(input.kind)||(input.category==='Meet Dailin'&&input.kind!=='video')||input.approved!==true)return json({error:'Explicit approval and valid metadata required'},400,cors);
         const media=await sql`SELECT * FROM ugc.read_media(${env.AUTH_ISSUER},${subject},${input.mediaId}::uuid)`;
         if(!media.length)return json({error:'File not found'},404,cors);
         const probe=await readStoredMedia(sql,env,subject,media[0],'bytes=0-0',false,readMedia);

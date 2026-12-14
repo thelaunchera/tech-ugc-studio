@@ -208,6 +208,7 @@ import plannedPrompts from "./planned-prompts.js";
 import {portfolioEditor} from "./portfolio-editor.js";
 import {creatorPublicationPanel} from "./creator-publication.js";
 import {notificationCenter} from "./notification-center.js";
+import {mountAcademy} from "./creator-academy.js";
 import {integrationCenter} from "./integration-center.js";
 import {settingsCenter} from "./settings-center.js";
 import {createStudioSession} from "./studio-session-client.js?v=private-entry-1";
@@ -449,6 +450,7 @@ for(const [section,items] of groups){
  const overview=el('section');overview.append(el('h3','Portfolio · progreso real'));const progress=el('progress');progress.max=Math.max(1,production.length);progress.value=ready;progress.setAttribute('aria-label','Videos listos');overview.append(progress,el('p',ready+' de '+production.length+' videos listos · '+guides.length+' guiones disponibles'));const go=el('button','Abrir centro de grabación');go.onclick=()=>navigateTo('Producción');overview.append(go);view.append(overview);return
 }
 if(active==='Creator Academy'){
+ mountAcademy(view,data,save,navigateTo);
  const intro=el('section');intro.append(el('h3','Practice at your own pace'),el('p','Entrenamiento privado · Sin fechas ni publicación automática.'));view.append(intro);
  const resources=(data.Biblioteca||[]).filter(r=>String(r.Categoría||'').startsWith('Creator Academy'));
  const scripts=(data.Producción||[]).filter(r=>String(r.Guion||'').trim());

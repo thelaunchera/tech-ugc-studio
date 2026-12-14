@@ -22,3 +22,13 @@ test('owner approval is required and withdrawal never deletes Drive files',async
  let writes=0;const handler=createHandler({connect:()=>async(parts)=>{const s=parts.join(' ');if(s.includes('read_session'))return [{auth_issuer:'issuer',auth_subject:'owner'}];if(s.includes('unpublish_portfolio_media')){writes++;return [{media_id:id}]};throw Error('Unexpected query')},readMedia:async()=>{throw Error('Unexpected Drive access')}});
  const options={method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Cookie:'__Host-ugc_session='+'a'.repeat(64)},body:JSON.stringify({mediaId:id,title:'Draft',category:'Tech & Apps',kind:'video',approved:false})};assert.equal((await handler(req('/v1/portfolio/publish',options),env)).status,400);assert.equal(writes,0);assert.equal((await handler(req('/v1/portfolio/unpublish',options),env)).status,200);assert.equal(writes,1);
 });
+
+test('portrait replacement requires authenticated owner, explicit approval and verified image',async()=>{
+ let writes=0;const handler=createHandler({connect:()=>async(parts,...args)=>{const s=parts.join(' ');if(s.includes('read_session'))return [{auth_issuer:'issuer',auth_subject:'owner'}];if(s.includes('read_media'))return [{mime_type:'image/jpeg',drive_file_id:'fixture',size_bytes:10}];if(s.includes('set_portfolio_portrait')){writes++;assert.deepEqual(args,['issuer','owner','hero',id]);return [{media_id:id}]};throw Error('Unexpected query')},readMedia:async()=>new Response(new Uint8Array([1]),{status:206})});
+ const send=(body,cookie=true)=>handler(req('/v1/portfolio/portrait',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(cookie?{Cookie:'__Host-ugc_session='+'a'.repeat(64)}:{})},body:JSON.stringify(body)}),env);
+ assert.equal((await send({mediaId:id,slot:'hero',approved:true},false)).status,401);
+ assert.equal((await send({mediaId:id,slot:'hero',approved:false})).status,400);
+ assert.equal((await send({mediaId:id,slot:'invalid',approved:true})).status,400);
+ assert.equal(writes,0);
+ const response=await send({mediaId:id,slot:'hero',approved:true});assert.equal(response.status,200);assert.deepEqual(await response.json(),{published:true,slot:'hero'});assert.equal(writes,1);
+});

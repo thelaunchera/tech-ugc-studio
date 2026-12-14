@@ -23,7 +23,7 @@ export function mountWorkspaceTabs(host,module,{initial,canLeave=()=>true,onChan
  for(const [id,title] of layout){const b=make('button',title);b.type='button';b.id='workspace-tab-'+id;b.setAttribute('role','tab');b.setAttribute('aria-controls','workspace-panel-'+id);b.onclick=()=>show(id,true);bar.append(b);buttons[id]=b;const p=make('div');p.className='workspace-panel';p.id='workspace-panel-'+id;p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby',b.id);shell.append(p);panels[id]=p}
  function show(id,user=false){if(!panels[id])id=layout[0][0];if(user&&active!==id&&!canLeave())return false;active=id;for(const [key] of layout){const selected=key===id;panels[key].hidden=!selected;buttons[key].setAttribute('aria-selected',String(selected));buttons[key].tabIndex=selected?0:-1}onChange(id);if(user)buttons[id].focus?.();return true}
  bar.onkeydown=e=>{const i=layout.findIndex(x=>x[0]===active);const n=e.key==='ArrowRight'?(i+1)%layout.length:e.key==='ArrowLeft'?(i+layout.length-1)%layout.length:e.key==='Home'?0:e.key==='End'?layout.length-1:null;if(n!==null){e.preventDefault();show(layout[n][0],true)}};
- if(layout.length>1)host.append(bar);host.append(shell);show(initial);return {panels,show,active:()=>active};
+ if(layout.length>1)host.append(bar);else{panels[layout[0][0]].removeAttribute('aria-labelledby');panels[layout[0][0]].setAttribute('aria-label',layout[0][1]);}host.append(shell);show(initial);return {panels,show,active:()=>active};
 }
 export function recordMatches(row,query,filterKey,filterValue){
  const norm=v=>String(v??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();

@@ -225,6 +225,7 @@ import {workspaceLayouts,mountWorkspaceTabs,recordMatches} from "./workspace-nav
 import {vaultTypes,vaultCategory,vaultProjects,vaultMatches,clipReferences} from "./content-vault.js";
 import {mountCollections} from "./creative-collections.js?v=2";
 import {mountCampaignWorkspace} from "./creative-campaign-workspace.js?v=1";
+import {mountCampaignDashboard} from "./campaign-dashboard.js?v=1";
 import {integrationCenter} from "./integration-center.js";
 import {settingsCenter} from "./settings-center.js";
 import {createStudioSession} from "./studio-session-client.js?v=private-entry-1";
@@ -460,7 +461,7 @@ for(const [section,items] of groups){
  const stats=el('div');stats.className='creator-metrics';for(const [n,label,m] of [[due.filter(a=>a.date<today).length,'Vencidos','Tareas'],[due.filter(a=>a.date===today).length,'Para hoy','Calendario'],[ready,'Videos listos','Producción'],[production.length,'Videos registrados','Producción']]){const b=el('button');b.append(el('strong',String(n)),el('span',label));b.onclick=()=>navigateTo(m);stats.append(b)}view.append(stats);
  const panels=el('div');panels.className='creator-panels';const group=(title,items,empty)=>{const section=el('section');section.className='daily-queue';section.append(el('h3',title));for(const item of items){const b=el('button');b.className='daily-item';b.append(el('strong',item.title),el('small',[item.module,item.date===today?'Hoy':item.date||'Sin fecha',item.state||'Pendiente'].join(' · ')));b.onclick=()=>{if(item.focus)focusedProductionTitle=item.focus;navigateTo(item.module)};section.append(b)}if(!items.length)section.append(el('p',empty));return section};
  panels.append(group('Pendientes y grabaciones de hoy',due,'No hay pendientes con fecha de hoy o anterior.'),group('Próximos compromisos',next.slice(0,8),'No hay fechas futuras registradas.'),group('Prioridades sin fecha',undated,'No hay prioridades sin fecha.'));view.append(panels);
- const overview=el('section');overview.append(el('h3','Portfolio · progreso real'));const progress=el('progress');progress.max=Math.max(1,production.length);progress.value=ready;progress.setAttribute('aria-label','Videos listos');overview.append(progress,el('p',ready+' de '+production.length+' videos listos · '+guides.length+' guiones disponibles'));const go=el('button','Abrir centro de grabación');go.onclick=()=>navigateTo('Producción');overview.append(go);view.append(overview);return
+ const overview=el('section');overview.append(el('h3','Portfolio · progreso real'));const progress=el('progress');progress.max=Math.max(1,production.length);progress.value=ready;progress.setAttribute('aria-label','Videos listos');overview.append(progress,el('p',ready+' de '+production.length+' videos listos · '+guides.length+' guiones disponibles'));const go=el('button','Abrir centro de grabación');go.onclick=()=>navigateTo('Producción');overview.append(go);view.append(overview);mountCampaignDashboard(view,{records:data,today,open:id=>{focusedCollectionId=id;navigateTo('Clips')},navigate:navigateTo});return
 }
 if(active==='Creator Academy'){
  const tabs=mountAcademyTabs(view,{initial:academyTab,onChange:id=>{academyTab=id;try{sessionStorage.setItem('ugc-academy-tab',id)}catch{}},onLeave:id=>{if(id==='teleprompter')stop();if(id==='english')try{globalThis.speechSynthesis?.cancel()}catch{}}});

@@ -32,3 +32,13 @@ test('portrait replacement requires authenticated owner, explicit approval and v
  assert.equal(writes,0);
  const response=await send({mediaId:id,slot:'hero',approved:true});assert.equal(response.status,200);assert.deepEqual(await response.json(),{published:true,slot:'hero'});assert.equal(writes,1);
 });
+
+test('external sync is owner-only, registers discovered media without publication, and reports access failure',async()=>{
+ let writes=0,discoveries=0,allowed=true;
+ const handler=createHandler({connect:()=>async(parts,...args)=>{const q=parts.join(' ');if(q.includes('read_session'))return [{auth_issuer:'issuer',auth_subject:'owner'}];if(q.includes('register_external_media')){assert.deepEqual(args.slice(0,2),['issuer','owner']);assert.equal(JSON.parse(args[2])[0].id,'fixture');return writes++===0?[{media_id:id}]:[]}throw Error('Unexpected query')},discoverMedia:async()=>{discoveries++;return allowed?{state:'ready',files:[{id:'fixture',name:'photo.jpg',mime:'image/jpeg',size:10}]}:{state:'drive_access_required',files:[]}}});
+ const send=(cookie=true,source=origin)=>handler(req('/v1/media/sync',{method:'POST',headers:{Origin:source,'Content-Type':'application/json',...(cookie?{Cookie:'__Host-ugc_session='+'a'.repeat(64)}:{})},body:'{}'}),env);
+ assert.equal((await send(false)).status,401);assert.equal((await send(true,'https://other.example')).status,403);assert.equal(discoveries,0);
+ assert.deepEqual(await (await send()).json(),{state:'ready',discovered:1,imported:1,partial:false});
+ assert.equal((await (await send()).json()).imported,0);allowed=false;
+ const denied=await send();assert.equal(denied.status,503);assert.deepEqual(await denied.json(),{state:'drive_access_required'});assert.equal(writes,2);
+});

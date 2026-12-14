@@ -8,11 +8,27 @@ export const colors={paper:'#f5f2e9',ink:'#20251e',sage:'#b9c4a9',forest:'#34453
 export const fonts={heading:['original','Georgia','Palatino','Arial'],body:['original','Arial','Georgia','Verdana']};
 export const sections=['films','photos','lab','work','content-style','formats','services','process','why','about','meet','kit'];
 export const ranges={heroX:[0,100],heroY:[0,100],aboutX:[0,100],aboutY:[0,100],heroRadius:[0,40],aboutRadius:[0,40],headingScale:[80,120]};
+export function validateMediaPresentation(value){
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length>100)throw Error('Invalid media presentation');
+ const out={};
+ for(const [id,entry] of Object.entries(value)){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||!entry||typeof entry!=='object'||Array.isArray(entry))throw Error('Invalid media entry');
+  const row={};
+  for(const [key,v] of Object.entries(entry)){
+   if(['campaign','campaignEs','label','labelEs'].includes(key)){if(typeof v!=='string'||v.length>100||/[\u0000-\u001f]/.test(v))throw Error('Invalid public label');row[key]=v.trim()}
+   else if(key==='frame'||key==='fit'){if(!(key==='frame'?galleryOptions.videoFrame:galleryOptions.videoFit).includes(v))throw Error('Invalid media option');row[key]=v}
+   else if(key==='order'){if(!Number.isInteger(v)||v<0||v>999)throw Error('Invalid order');row[key]=v}
+   else if(key==='hidden'){if(typeof v!=='boolean')throw Error('Invalid visibility');row[key]=v}
+   else throw Error('Unknown media field');
+  }if(Object.keys(row).length)out[id]=row;
+ }if(JSON.stringify(out).length>14000)throw Error('Media settings too large');return out;
+}
 export function validateCreatorSettings(input){
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Invalid settings');
  const out={};for(const [k,v] of Object.entries(input)){
  if(Object.hasOwn(textFields,k)||Object.hasOwn(spanishTextFields,k)){if(typeof v!=='string'||v.length>1500)throw Error('Invalid text');out[k]=v}
  else if(Object.hasOwn(socialFields,k)){if(typeof v!=='string'||v.length>300)throw Error('Invalid social link');if(v){const u=new URL(v);const allowed={instagramUrl:['instagram.com','www.instagram.com'],tiktokUrl:['tiktok.com','www.tiktok.com'],youtubeUrl:['youtube.com','www.youtube.com']}[k];if(u.protocol!=='https:'||!allowed.includes(u.hostname)||u.username||u.password||u.port||u.search||u.hash||u.pathname==='/'||!/^\/[a-zA-Z0-9_.@/-]+$/.test(u.pathname))throw Error('Invalid social link')}out[k]=v}
+ else if(k==='mediaPresentation'){out[k]=validateMediaPresentation(v)}
  else if(Object.hasOwn(galleryOptions,k)){if(!galleryOptions[k].includes(v))throw Error('Invalid gallery option');out[k]=v}
  else if(Object.hasOwn(colors,k)){if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))throw Error('Invalid color');out[k]=v}
  else if(k==='headingFont'||k==='bodyFont'){if(!fonts[k==='headingFont'?'heading':'body'].includes(v))throw Error('Invalid font');out[k]=v}

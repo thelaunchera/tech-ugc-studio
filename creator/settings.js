@@ -1,5 +1,5 @@
-import {getLanguage} from './language.js?v=3';
-import {validateCreatorSettings,spanishTextFields,galleryDefaults} from '../creator-settings-schema.js';
+import {getLanguage} from './language.js?v=4';
+import {validateCreatorSettings,spanishTextFields,galleryDefaults} from '../creator-settings-schema.js?v=portfolio10';
 const original=new Map();let lastSettings={};const localized=(settings,key)=>getLanguage()==='es'?(settings[key+'Es']??spanishTextFields[key+'Es']):settings[key];
 export function applyCreatorSettings(input){
  let s;try{s=validateCreatorSettings(input)}catch{return false}
@@ -26,3 +26,5 @@ export async function loadCreatorSettings(){applyCreatorSettings(lastSettings);t
 window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent||window.parent===window||event.data?.type!=='creator-settings-preview')return;draftActive=true;applyCreatorSettings(event.data.settings)});
 
 window.addEventListener('creator-language-change',()=>applyCreatorSettings(lastSettings));
+
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',loadCreatorSettings,{once:true});else void loadCreatorSettings();

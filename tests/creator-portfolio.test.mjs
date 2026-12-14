@@ -63,7 +63,7 @@ test('Studio displays only the actual creator portfolio and refreshes after publ
  assert.ok(studio.indexOf('view.append(mainPortfolio)')<studio.indexOf('view.append(publication)'));
  assert.match(studio,/creatorPublicationPanel\(publication,\{mediaClient,vaultClips:data\.Clips\|\|\[\],collections:data\.CreativeCollections\|\|\[\],onMediaLinked:/);
  assert.match(studio,/onPublished:\(\)=>\{frame\.src='\/creator\/\?refresh='\+Date\.now\(\)\}/);
- assert.doesNotMatch(studio,/portfolioEditor\(/);assert.doesNotMatch(studio,/import \{portfolioEditor\}/);assert.match(studio,/viewport\.append\(frame\)/);
+ assert.doesNotMatch(studio,/portfolioEditor\(/);assert.doesNotMatch(studio,/import \{portfolioEditor\}/);assert.match(studio,/canvas\.append\(frame\)/);assert.match(studio,/viewport\.append\(canvas\)/);
  assert.match(editor,/if\(!legacyOnly&&currentTab==='inicio'\)creatorPublicationPanel/);
  assert.equal((panel.match(/onPublished\(\);/g)||[]).length,4);
 });
@@ -140,3 +140,7 @@ test('custom category and poster settings are bounded and typed',async()=>{const
 test('saved cover preview resolves full private metadata before downloading',()=>{const panel=readFileSync('creator-settings-panel.js','utf8');assert.match(panel,/client\.download\(photo\)/);assert.match(panel,/pageOffset=page\.nextOffset/);assert.doesNotMatch(panel,/client\.download\(images\.get\(id\)\|\|\{mediaId:id\}/)});
 
 test('approved portraits load independently of the optional gallery and settings modules',()=>{const portraits=readFileSync('creator/portraits.js','utf8');assert.match(html,/<script src="portraits\.js\?v=1" defer>/);assert.match(portraits,/r\.visible===true&&r\.kind===slot/);assert.match(portraits,/url\.origin!==location\.origin/);assert.match(portraits,/img\.onerror/);assert.doesNotMatch(portraits,/^import /m);});
+
+test('device preview keeps actual iframe dimensions and supports touch scrolling, rotation and expanded view',()=>{const studio=readFileSync('index.html','utf8');assert.match(studio,/\['Laptop',1280,800\]/);assert.match(studio,/\['Tablet',820,1180\]/);assert.match(studio,/max-width:none!important/);assert.match(studio,/zoom==='fit'\?Math\.min/);assert.match(studio,/creator-preview-expanded/);assert.match(studio,/allow-forms/);assert.match(studio,/pointer-events:auto/);assert.match(studio,/viewport\.scrollLeft=0/);});
+
+test('language selector loads independently and initializes exactly once',()=>{const lang=readFileSync('creator/language.js','utf8');const settings=readFileSync('creator/settings.js','utf8');assert.match(html,/<script src="language\.js\?v=4" type="module">/);assert.match(lang,/if\(initialized\)return/);assert.match(lang,/localStorage\.setItem\('creator-language',language\)/);assert.match(settings,/creator-language-change/);assert.match(js,/language\.js\?v=4/);});

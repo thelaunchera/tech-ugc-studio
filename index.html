@@ -350,6 +350,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
   }catch(err){pause(err)}finally{syncStarting=false;}
  }
  refreshRecords=async()=>{
+  if(externalChange){say('Otra pestaña modificó los registros. Recarga directamente sin sustituir los datos locales.');return false;}
   if(busy||syncStarting){say('Hay una sincronización en curso. Intenta actualizar cuando termine.');return false;}
   if(pending){clearTimeout(timer);await flush();if(revision===null||pending)return false;}
   syncStarting=true;action.disabled=true;

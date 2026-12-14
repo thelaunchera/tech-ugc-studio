@@ -61,7 +61,7 @@ test('Studio displays actual new portfolio before archived editor and refreshes 
  const panel=readFileSync('creator-publication.js','utf8');
  assert.match(studio,/frame\.src='\/creator\/'/);
  assert.ok(studio.indexOf('view.append(mainPortfolio)')<studio.indexOf('view.append(archived)'));
- assert.match(studio,/creatorPublicationPanel\(publication,\{mediaClient,vaultClips:data\.Clips\|\|\[\],readLocalMedia:/);
+ assert.match(studio,/creatorPublicationPanel\(publication,\{mediaClient,vaultClips:data\.Clips\|\|\[\],collections:data\.CreativeCollections\|\|\[\],readLocalMedia:/);
  assert.match(studio,/onPublished:\(\)=>\{frame\.src='\/creator\/\?refresh='\+Date\.now\(\)\}/);
  assert.match(studio,/portfolioEditor\(archived,\{mediaClient,vaultClips:data.Clips\|\|\[\],legacyOnly:true\}\)/);
  assert.match(editor,/if\(!legacyOnly&&currentTab==='inicio'\)creatorPublicationPanel/);
@@ -108,3 +108,5 @@ test('vault picker keeps local selection private and reuses confirmed staged med
 test('media library search and labels distinguish verified local, remote and public state',()=>{const panel=readFileSync('creator-publication.js','utf8');assert.match(panel,/Buscar archivos multimedia/);assert.match(panel,/Filtrar tipo de archivo/);assert.match(panel,/localStates\.set\(c\.LocalMediaId,\{label:'No disponible'\}\)/);assert.match(panel,/localStates\.set\(c\.LocalMediaId,\{label:'En este dispositivo',mime:blob\.type\}\)/);assert.match(panel,/item\.visible===true&&publicId/);assert.match(panel,/publicationKnown=false;publishedIds\.clear\(\);drawOptions\(\)/);assert.match(panel,/choice\.value='';receipt=null;check\.checked=false/);});
 
 test('visual media gallery is bounded and private with explicit video preview',()=>{const panel=readFileSync('creator-publication.js','utf8');assert.match(panel,/Galería multimedia privada/);assert.match(panel,/rows\.slice\(0,galleryLimit\)/);assert.match(panel,/galleryLimit=12/);assert.match(panel,/IntersectionObserver/);assert.match(panel,/showRemotePreview\(row\.item\)/);assert.match(panel,/releaseGallery\(\)/);assert.match(panel,/if\(busy\)return/);assert.match(panel,/aria-pressed/);});
+
+test('collections preserve private references and filter portfolio without publishing',async()=>{const {collectionMembers,collectionMatches}=await import('../creative-collections.js');const c={name:'Beauty',brand:'SOVA',clips:['c1'],prompts:['p1']};assert.equal(collectionMatches(c,'sova'),true);assert.equal(collectionMatches(c,'other'),false);assert.deepEqual(collectionMembers(c,[{ClipId:'c1'},{ClipId:'c2'}],[{CollectionPromptId:'p1'}]),{clips:[{ClipId:'c1'}],prompts:[{CollectionPromptId:'p1'}]});const panel=readFileSync('creator-publication.js','utf8');assert.match(panel,/Filtrar por colección/);const studio=readFileSync('index.html','utf8');assert.match(studio,/mountCollections\(view/);assert.match(studio,/Desvincula este archivo de sus colecciones/);});

@@ -65,7 +65,7 @@ test('Studio displays only the actual creator portfolio and refreshes after publ
  assert.match(studio,/onPublished:\(\)=>\{frame\.src='\/creator\/\?refresh='\+Date\.now\(\)\}/);
  assert.doesNotMatch(studio,/portfolioEditor\(/);assert.doesNotMatch(studio,/import \{portfolioEditor\}/);assert.match(studio,/canvas\.append\(frame\)/);assert.match(studio,/viewport\.append\(canvas\)/);
  assert.match(editor,/if\(!legacyOnly&&currentTab==='inicio'\)creatorPublicationPanel/);
- assert.equal((panel.match(/onPublished\(\);/g)||[]).length,4);
+ assert.equal((panel.match(/onPublished\(\);/g)||[]).length,5);
 });
 
 test('portrait slots are separate from gallery and editable independently',()=>{

@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { validateMedia, beginDriveUpload, verifyDriveUpload, readDriveMedia, checkDriveReadiness, discoverExternalMedia } from './drive.js';
+import { validateMedia, beginDriveUpload, verifyDriveUpload, readDriveMedia, checkDriveReadiness, discoverExternalMedia, diagnoseDrivePhoto } from './drive.js';
 
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), {
   status, headers: {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}
@@ -262,7 +262,18 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
         }
         return json({state:'ready',discovered:result.files.length,imported,partial:!!result.partial},200,cors);
       }
-      if(mediaStatus)return json(await checkDriveReadiness(env),200,cors);
+      if(mediaStatus){
+        const readiness=await checkDriveReadiness(env);
+        const portraits=[];
+        if(readiness.readsEnabled){
+          const rows=await sql`SELECT * FROM ugc.list_public_portfolio(${env.AUTH_ISSUER},${subject})`;
+          for(const row of rows.filter(r=>['hero','about'].includes(r.kind))){
+            const media=await sql`SELECT * FROM ugc.read_media(${env.AUTH_ISSUER},${subject},${row.media_id}::uuid)`;
+            portraits.push({slot:row.kind,state:media.length?await diagnoseDrivePhoto(env,media[0],readMedia):'not_registered'});
+          }
+        }
+        return json({...readiness,portraits},200,cors);
+      }
       if(libraryRoute){
         if(env.ENABLE_DRIVE_READS!=='true')return json({error:'Library unavailable'},503,cors);
         if(!mediaMatch){

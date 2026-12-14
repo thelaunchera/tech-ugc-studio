@@ -126,14 +126,23 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       ? new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'GET,PUT,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type,Range,X-Media-Name','Access-Control-Max-Age':'600'}})
       : json({error:'Forbidden'},403);
     const publicMatch=/^\/v1\/public-portfolio\/media\/([0-9a-f-]{36})\/(?:video|photo)\.(mp4|webm|mov|jpg|png|webp)$/i.exec(path);
+    const posterMatch=/^\/v1\/public-portfolio\/poster\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/i.exec(path);
     const publicList=path==='/v1/public-portfolio';const publicSettings=path==='/v1/public-portfolio/settings';const writeSettings=path==='/v1/portfolio/settings';
     const publishRoute=path==='/v1/portfolio/publish'||path==='/v1/portfolio/unpublish'||path==='/v1/portfolio/portrait'||path==='/v1/portfolio/replace-video';
     const extensions={'video/mp4':'video.mp4','video/webm':'video.webm','video/quicktime':'video.mov','image/jpeg':'photo.jpg','image/png':'photo.png','image/webp':'photo.webp'};
-    if(publicList||publicMatch||publicSettings){
+    if(publicList||publicMatch||publicSettings||posterMatch){
       if(request.method!=='GET')return json({error:'Method not allowed'},405,cors);
       if(!configured(env))return json({error:'Portfolio unavailable'},503,cors);
       try{
         const sql=connect(env);
+        if(posterMatch){
+          const valid=id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+          if(!valid(posterMatch[1])||!valid(posterMatch[2]))return json({error:'Not found'},404,cors);
+          const rows=await sql`SELECT * FROM ugc.read_portfolio_poster(${env.AUTH_ISSUER},${env.OWNER_SUBJECT},${posterMatch[1]}::uuid,${posterMatch[2]}::uuid)`;
+          if(!rows.length||!['image/jpeg','image/png','image/webp'].includes(rows[0].mime_type))return json({error:'Not found'},404,cors);
+          const bytes=Uint8Array.from(atob(rows[0].payload.replace(/\s/g,'')),c=>c.charCodeAt(0));
+          return new Response(bytes,{headers:{...cors,'Content-Type':rows[0].mime_type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'}});
+        }
         if(publicSettings){const rows=await sql`SELECT * FROM ugc.read_creator_settings(${env.AUTH_ISSUER},${env.OWNER_SUBJECT})`;const settings=validateCreatorSettings(rows[0]?.settings||{});if(settings.showRates!==true){delete settings.kitRates;delete settings.kitRatesEs}if(settings.showStats!==true){delete settings.kitStats;delete settings.kitStatsEs}return json({settings},200,cors)}
         if(publicList){
           const rows=await sql`SELECT * FROM ugc.list_public_portfolio(${env.AUTH_ISSUER},${env.OWNER_SUBJECT})`;
@@ -226,7 +235,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       const subject=env.ENABLE_SESSIONS==='true'?await sessionIdentity(sql,token,env):await authenticate(request,env);
       if(!subject)return json({error:'Unauthorized'},401,cors);
       if(nativeRoute){let input;try{input=await nativeUpload(request)}catch{return json({error:'Invalid file or maximum 16 MiB exceeded'},400,cors)}const rows=await sql`SELECT * FROM ugc.save_native_media(${env.AUTH_ISSUER},${subject},${input.name},${input.mime},${input.base64})`;return rows.length?json({mediaId:rows[0].media_id,filename:rows[0].filename,mimeType:rows[0].mime_type,sizeBytes:Number(rows[0].size_bytes)},201,cors):json({error:'Storage limit reached'},413,cors)}
-      if(writeSettings){if(request.method==='GET'){const rows=await sql`SELECT * FROM ugc.read_creator_settings(${env.AUTH_ISSUER},${subject})`;return json({settings:validateCreatorSettings(rows[0]?.settings||{})},200,cors)}let settings;try{const input=await boundedJson(request);if(input?.approved!==true)throw Error();settings=validateCreatorSettings(input.settings)}catch{return json({error:'Explicit approval and valid settings required'},400,cors)}const rows=await sql`SELECT * FROM ugc.save_creator_settings(${env.AUTH_ISSUER},${subject},${JSON.stringify(settings)}::jsonb)`;return rows.length?json({published:true,settings:validateCreatorSettings(rows[0].settings)},200,cors):json({error:'Not saved'},409,cors)}
+      if(writeSettings){if(request.method==='GET'){const rows=await sql`SELECT * FROM ugc.read_creator_settings(${env.AUTH_ISSUER},${subject})`;return json({settings:validateCreatorSettings(rows[0]?.settings||{})},200,cors)}let settings;try{const input=await boundedJson(request);if(input?.approved!==true)throw Error();settings=validateCreatorSettings(input.settings)}catch{return json({error:'Explicit approval and valid settings required'},400,cors)}for(const [videoId,entry] of Object.entries(settings.mediaPresentation||{})){if(!entry.posterId)continue;const eligible=await sql`SELECT * FROM ugc.check_portfolio_poster(${env.AUTH_ISSUER},${subject},${videoId}::uuid,${entry.posterId}::uuid)`;if(!eligible.length){const current=await sql`SELECT * FROM ugc.read_creator_settings(${env.AUTH_ISSUER},${subject})`;if(current[0]?.settings?.mediaPresentation?.[videoId]?.posterId!==entry.posterId)return json({error:'Poster not eligible'},409,cors);delete entry.posterId}}const rows=await sql`SELECT * FROM ugc.save_creator_settings(${env.AUTH_ISSUER},${subject},${JSON.stringify(settings)}::jsonb)`;return rows.length?json({published:true,settings:validateCreatorSettings(rows[0].settings)},200,cors):json({error:'Not saved'},409,cors)}
       if(publishRoute){
         let input;try{input=await boundedJson(request)}catch{return json({error:'Invalid request'},400,cors)}
         if(!input||typeof input.mediaId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.mediaId))return json({error:'Invalid media'},400,cors);

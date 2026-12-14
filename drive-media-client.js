@@ -40,10 +40,12 @@ export function createDriveMediaClient({apiOrigin,getToken,sessionMode=false,req
   async upload(file,{onProgress=()=>{},signal}={}){
    if(!(file instanceof Blob)||!file.name||file.size<1||file.size>16777216||!['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/quicktime','video/webm'].includes(file.type))throw Error('Selecciona una foto o video compatible de hasta 16 MiB.');
    onProgress({phase:'uploading',percent:5});
-   const response=await request(new URL('/v1/media/native',base),{method:'POST',headers:{...await authHeaders(),'Content-Type':file.type,'X-Media-Name':encodeURIComponent(file.name)},body:file,signal,credentials:sessionMode?'include':'omit',redirect:'error',cache:'no-store'});
+   const controller=new AbortController();const cancel=()=>controller.abort();if(signal?.aborted)cancel();else signal?.addEventListener('abort',cancel,{once:true});const timer=setTimeout(cancel,45000);try{
+   const response=await request(new URL('/v1/media/native',base),{method:'POST',headers:{...await authHeaders(),'Content-Type':file.type,'X-Media-Name':encodeURIComponent(file.name)},body:file,signal:controller.signal,credentials:sessionMode?'include':'omit',redirect:'error',cache:'no-store'});
    if(!response.ok)throw Error(response.status===401?'Inicia sesión':response.status===413?'Espacio de biblioteca agotado':'No se pudo guardar el archivo. El original sigue en tu dispositivo.');
    const result=await response.json();if(!result.mediaId)throw Error('Guardado no confirmado');
    onProgress({phase:'saved',percent:100});return result;
+   }catch(err){if(controller.signal.aborted)throw Error('No se confirmó la subida. Comprueba la biblioteca antes de reintentar.');throw err;}finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);}
   }
  });
 }

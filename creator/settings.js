@@ -1,4 +1,4 @@
-import {getLanguage} from './language.js?v=1';
+import {getLanguage} from './language.js?v=2';
 import {validateCreatorSettings,spanishTextFields} from '../creator-settings-schema.js';
 const original=new Map();let lastSettings={};const localized=(settings,key)=>getLanguage()==='es'?(settings[key+'Es']??spanishTextFields[key+'Es']):settings[key];
 export function applyCreatorSettings(input){
@@ -16,6 +16,7 @@ export function applyCreatorSettings(input){
  set('.hero-copy .intro,.hero-mobile-summary .intro',localized(s,'intro'));set('#about .intro',localized(s,'about'));set('#kit h2',localized(s,'kitTitle'));set('#kitTerms',localized(s,'kitTerms'));
  for(const [id,key,visible] of [['kitFormats','kitFormats',true],['kitRates','kitRates',s.showRates===true],['kitStats','kitStats',s.showStats===true]]){const n=document.getElementById(id);if(n){n.textContent=localized(s,key)||'';n.hidden=!visible||!n.textContent.trim()}}
  for(const id of ['films','photos','lab','work','content-style','formats','services','process','why','about','kit']){const hidden=(s.hiddenSections||[]).includes(id);if(id==='kit'){for(const b of document.querySelectorAll('[data-dialog="kit"]'))b.hidden=hidden;const d=document.getElementById('kit');if(hidden&&d?.open)d.close()}else{const n=document.getElementById(id);if(n)n.hidden=hidden;for(const a of document.querySelectorAll('a[href="#'+id+'"]'))a.hidden=hidden}}
+ for(const [key,id] of [['instagramUrl','instagramLink'],['tiktokUrl','tiktokLink'],['youtubeUrl','youtubeLink']]){const link=document.getElementById(id);if(!link)continue;link.hidden=!s[key];if(s[key])link.href=s[key];else link.removeAttribute('href')}
  return true;
 }
 let draftActive=false;

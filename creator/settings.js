@@ -2,7 +2,7 @@ import {validateCreatorSettings} from '../creator-settings-schema.js';
 const original=new Map();
 export function applyCreatorSettings(input){
  let s;try{s=validateCreatorSettings(input)}catch{return false}
- const root=document.documentElement;
+ const root=document.documentElement;for(const key of ['headingFont','bodyFont','headingScale','heroX','heroY','aboutX','aboutY','heroRadius','aboutRadius'])root.toggleAttribute('data-setting-'+key.toLowerCase(),s[key]!==undefined&&s[key]!=='original');
  const style=(key,value)=>{if(value===undefined)root.style.removeProperty(key);else root.style.setProperty(key,value)};
  for(const key of ['paper','ink','sage','forest'])style('--'+key,s[key]);
  style('--creator-heading',s.headingFont&&s.headingFont!=='original'?s.headingFont+',serif':undefined);

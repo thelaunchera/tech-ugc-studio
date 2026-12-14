@@ -1,4 +1,4 @@
-import {createDriveMediaClient} from './drive-media-client.js';
+import {createDriveMediaClient} from './drive-media-client.js?v=20261214-native';
 const categories=['Tech & Apps','Beauty & Haircare','Fragrance','Lifestyle','AI & Creative','Wellness'];
 export function creatorPublicationPanel(root,{mediaClient=null,onPublished=()=>{}}={}){
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};

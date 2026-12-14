@@ -52,7 +52,10 @@ test('section titles and contact wording stay owner-editable',()=>{
 test('user supplied HTML is escaped and unsafe media schemes are ignored',()=>{
  const html=renderPortfolioPage({...base,headline:'<img src=x onerror=alert(1)>',items:[{title:'<script>alert(1)</script>',approved:true,photo:'javascript:alert(1)'}]});
  assert.match(html,/&lt;img/);
- assert.match(html,/&lt;script&gt;/);
+ assert.doesNotMatch(html,/&lt;script&gt;/); // Public work without valid media is excluded.
+ const ownerPreview=renderPortfolioPage({...base,items:[{title:'<script>alert(1)</script>',approved:true,photo:'javascript:alert(1)'}]},{preview:true});
+ assert.match(ownerPreview,/&lt;script&gt;/);
+ assert.doesNotMatch(ownerPreview,/src="javascript:/);
  assert.doesNotMatch(html,/src="javascript:/);
  assert.doesNotMatch(html,/<script>alert\(1\)<\/script>/);
 });
@@ -80,4 +83,11 @@ test('private work and hidden media kit metrics are not exported',()=>{
  assert.match(visible,/PRIVATE-RATE-123/);
  const noPeriod=renderPortfolioPage({...draft,showStats:true,statsPeriod:''});
  assert.doesNotMatch(noPeriod,/PRIVATE-METRIC-123/);
+});
+
+test('approved but media-free projects are never shown publicly',()=>{
+ const draft={...base,items:[{title:'Pending recording',approved:true},{title:'Real sample',approved:true,video:'https://example.com/video.mp4'}]};
+ assert.doesNotMatch(renderPortfolioPage(draft),/Pending recording/);
+ assert.match(renderPortfolioPage(draft),/Real sample/);
+ assert.match(renderPortfolioPage(draft,{preview:true}),/Pending recording/);
 });

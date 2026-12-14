@@ -22,7 +22,7 @@ export function applyCreatorSettings(input){
  return true;
 }
 let draftActive=false;
-export async function loadCreatorSettings(){applyCreatorSettings(lastSettings);try{const response=await fetch('/v1/public-portfolio/settings',{credentials:'omit',cache:'no-store'});if(response.ok){const data=await response.json();if(!draftActive)applyCreatorSettings(data.settings||{})}}catch{}}
+export async function loadCreatorSettings(){applyCreatorSettings(lastSettings);try{const data=window.creatorInitialSettings?await window.creatorInitialSettings:await fetch('/v1/public-portfolio/settings',{credentials:'omit',cache:'no-store'}).then(r=>r.ok?r.json():null);if(data&&!draftActive)applyCreatorSettings(data.settings||{})}catch{}finally{window.dispatchEvent(new Event('creator-hero-settings-settled'))}}
 window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent||window.parent===window||event.data?.type!=='creator-settings-preview')return;draftActive=true;applyCreatorSettings(event.data.settings)});
 
 window.addEventListener('creator-language-change',()=>applyCreatorSettings(lastSettings));

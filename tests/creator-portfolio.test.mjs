@@ -39,3 +39,18 @@ test('Studio opens the approved primary portfolio without replacing private draf
  assert.match(editor,/Biblioteca y editor privado/);
  assert.match(editor,/Ningún cambio se publica automáticamente/);
 });
+
+test('owner can upload privately and explicitly publish to the main portfolio',()=>{
+ const editor=readFileSync('portfolio-editor.js','utf8');
+ const panel=readFileSync('creator-publication.js','utf8');
+ const migration=readFileSync('db/002_public_portfolio.sql','utf8');
+ assert.match(editor,/creatorPublicationPanel\(intro,\{mediaClient\}\)/);
+ assert.match(panel,/Aprobar y publicar/);
+ assert.match(panel,/approved:true/);
+ assert.match(panel,/client\.upload/);
+ assert.match(panel,/client\.list/);
+ assert.match(panel,/Retirar del portafolio/);
+ assert.match(js,/fetch\('\/v1\/public-portfolio'/);
+ assert.match(migration,/ENABLE ROW LEVEL SECURITY/);
+ assert.match(migration,/REVOKE ALL ON ugc\.portfolio_publications FROM PUBLIC,ugc_worker/);
+});

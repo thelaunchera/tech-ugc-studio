@@ -91,3 +91,14 @@ test('approved but media-free projects are never shown publicly',()=>{
  assert.match(renderPortfolioPage(draft),/Real sample/);
  assert.match(renderPortfolioPage(draft,{preview:true}),/Pending recording/);
 });
+
+test('personal editorial layout groups approved real projects and collapses contact',()=>{
+ const draft={...base,layoutStyle:'personal-editorial',name:'Dailin',email:'inbox@example.com',items:[{title:'Actual tech demo',category:'Tech',approved:true,video:'https://example.com/tech.mp4'},{title:'Actual beauty demo',category:'Beauty',approved:true,video:'https://example.com/beauty.mp4'},{title:'Private idea',category:'Lifestyle',approved:false,video:'https://example.com/private.mp4'},{title:'Unrecorded sample',approved:true}]};
+ const html=renderPortfolioPage(draft,{interactive:true});
+ assert.match(html,/class="portfolio-view personal-editorial"/);
+ assert.match(html,/<h3 class="category-title">Tech<\/h3>/);
+ assert.match(html,/<h3 class="category-title">Beauty<\/h3>/);
+ assert.match(html,/<details class="contact-card">/);
+ assert.match(html,/data-recipient="inbox@example.com"/);
+ assert.doesNotMatch(html,/Private idea|Unrecorded sample/);
+});

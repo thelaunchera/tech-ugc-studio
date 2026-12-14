@@ -174,3 +174,15 @@ button,.button{border-radius:2px;font-size:12px;min-height:43px;padding:10px 17p
 #films .heading,#photos .heading,#lab .heading{margin-bottom:16px;gap:10px}
 #films .library-empty,#photos .library-empty,#lab .library-empty{padding:13px 15px;border-radius:16px}
 }
+
+/* Explicit owner overrides only; original defaults remain intact. */
+[hidden]{display:none!important}
+html[data-setting-bodyfont] body{font-family:var(--creator-body)!important}
+html[data-setting-headingfont] :is(h1,h2,.logo){font-family:var(--creator-heading)!important}
+html[data-setting-headingscale] :is(h1,h2){zoom:var(--creator-scale,1)}
+html:is([data-setting-herox],[data-setting-heroy]) .hero.has-creator-portrait .hero-photo img{object-position:var(--creator-hero-x,100%) var(--creator-hero-y,50%)!important}
+html[data-setting-heroradius] .hero.has-creator-portrait .hero-photo img{border-radius:var(--creator-heroRadius)!important}
+html:is([data-setting-aboutx],[data-setting-abouty]) :is(.creator-about-portrait,.kit-portrait){object-position:var(--creator-about-x,50%) var(--creator-about-y,50%)!important}
+html[data-setting-aboutradius] :is(.creator-about-portrait,.kit-portrait){border-radius:var(--creator-aboutRadius)!important}
+#kitFormats,#kitRates,#kitStats,#kitTerms{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:800px){html:is([data-setting-herox],[data-setting-heroy]) .hero.has-creator-portrait .hero-photo img{object-position:var(--creator-hero-x,90%) var(--creator-hero-y,50%)!important}}

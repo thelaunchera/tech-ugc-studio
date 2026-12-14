@@ -1,3 +1,4 @@
+import {validateCreatorSettings} from '../../../creator-settings-schema.js';
 import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { validateMedia, beginDriveUpload, verifyDriveUpload, readDriveMedia, checkDriveReadiness, discoverExternalMedia, diagnoseDrivePhoto } from './drive.js';
@@ -125,14 +126,15 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       ? new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'GET,PUT,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type,Range,X-Media-Name','Access-Control-Max-Age':'600'}})
       : json({error:'Forbidden'},403);
     const publicMatch=/^\/v1\/public-portfolio\/media\/([0-9a-f-]{36})\/(?:video|photo)\.(mp4|webm|mov|jpg|png|webp)$/i.exec(path);
-    const publicList=path==='/v1/public-portfolio';
+    const publicList=path==='/v1/public-portfolio';const publicSettings=path==='/v1/public-portfolio/settings';const writeSettings=path==='/v1/portfolio/settings';
     const publishRoute=path==='/v1/portfolio/publish'||path==='/v1/portfolio/unpublish'||path==='/v1/portfolio/portrait';
     const extensions={'video/mp4':'video.mp4','video/webm':'video.webm','video/quicktime':'video.mov','image/jpeg':'photo.jpg','image/png':'photo.png','image/webp':'photo.webp'};
-    if(publicList||publicMatch){
+    if(publicList||publicMatch||publicSettings){
       if(request.method!=='GET')return json({error:'Method not allowed'},405,cors);
       if(!configured(env))return json({error:'Portfolio unavailable'},503,cors);
       try{
         const sql=connect(env);
+        if(publicSettings){const rows=await sql`SELECT * FROM ugc.read_creator_settings(${env.AUTH_ISSUER},${env.OWNER_SUBJECT})`;const settings=validateCreatorSettings(rows[0]?.settings||{});if(settings.showRates!==true)delete settings.kitRates;if(settings.showStats!==true)delete settings.kitStats;return json({settings},200,cors)}
         if(publicList){
           const rows=await sql`SELECT * FROM ugc.list_public_portfolio(${env.AUTH_ISSUER},${env.OWNER_SUBJECT})`;
           return json({items:rows.filter(r=>extensions[r.mime_type]).map(r=>({visible:true,title:r.title,category:r.category,kind:r.kind,src:'/v1/public-portfolio/media/'+r.media_id+'/'+extensions[r.mime_type]}))},200,cors);
@@ -154,8 +156,8 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const libraryRoute=importsRoute||mediaStatus||path==='/v1/media'||!!mediaMatch;
     const otpRoute=['/v1/session/code/send','/v1/session/code/verify'].includes(path);
     const sessionRoute=otpRoute||['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
-    if(path!=='/v1/workspace' && !nativeRoute && !uploadRoute && !syncRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute) return json({error:'Not found'},404,cors);
-    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):(nativeRoute||uploadRoute||publishRoute||syncRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
+    if(path!=='/v1/workspace' && !nativeRoute && !uploadRoute && !syncRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute && !writeSettings) return json({error:'Not found'},404,cors);
+    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):writeSettings?['GET','POST']:(nativeRoute||uploadRoute||publishRoute||syncRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
     // Browser mutations require the exact trusted Origin, including cookie-authenticated writes.
     if(request.method!=='GET'&&origin!==env.STUDIO_ORIGIN)return json({error:'Forbidden'},403,cors);
@@ -224,6 +226,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       const subject=env.ENABLE_SESSIONS==='true'?await sessionIdentity(sql,token,env):await authenticate(request,env);
       if(!subject)return json({error:'Unauthorized'},401,cors);
       if(nativeRoute){let input;try{input=await nativeUpload(request)}catch{return json({error:'Invalid file or maximum 16 MiB exceeded'},400,cors)}const rows=await sql`SELECT * FROM ugc.save_native_media(${env.AUTH_ISSUER},${subject},${input.name},${input.mime},${input.base64})`;return rows.length?json({mediaId:rows[0].media_id,filename:rows[0].filename,mimeType:rows[0].mime_type,sizeBytes:Number(rows[0].size_bytes)},201,cors):json({error:'Storage limit reached'},413,cors)}
+      if(writeSettings){if(request.method==='GET'){const rows=await sql`SELECT * FROM ugc.read_creator_settings(${env.AUTH_ISSUER},${subject})`;return json({settings:validateCreatorSettings(rows[0]?.settings||{})},200,cors)}let settings;try{const input=await boundedJson(request);if(input?.approved!==true)throw Error();settings=validateCreatorSettings(input.settings)}catch{return json({error:'Explicit approval and valid settings required'},400,cors)}const rows=await sql`SELECT * FROM ugc.save_creator_settings(${env.AUTH_ISSUER},${subject},${JSON.stringify(settings)}::jsonb)`;return rows.length?json({published:true,settings:validateCreatorSettings(rows[0].settings)},200,cors):json({error:'Not saved'},409,cors)}
       if(publishRoute){
         let input;try{input=await boundedJson(request)}catch{return json({error:'Invalid request'},400,cors)}
         if(!input||typeof input.mediaId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.mediaId))return json({error:'Invalid media'},400,cors);

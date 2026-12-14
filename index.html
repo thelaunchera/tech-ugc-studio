@@ -206,7 +206,7 @@ import starter from "./starter-data.js";
 import {mountSceneSequence} from "./storyboard-sequence.js";
 import plannedPrompts from "./planned-prompts.js";
 import {portfolioEditor} from "./portfolio-editor.js";
-import {creatorPublicationPanel} from "./creator-publication.js";
+import {creatorPublicationPanel} from "./creator-publication.js?v=20261214-15";
 import {notificationCenter} from "./notification-center.js";
 import {mountAcademy} from "./creator-academy.js";
 import {mountRecordingLab} from "./recording-lab.js";
@@ -485,7 +485,7 @@ if(active==='Ajustes'){settingsCenter(view,{modules,navigate:navigateTo});return
  const frame=el('iframe');frame.title='Dailin Creates UGC — portafolio principal';frame.src='/creator/';frame.style.cssText='display:block;width:100%;height:78dvh;min-height:420px;border:1px solid #aebba0;border-radius:12px;background:#f5f2e9';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
  reload.onclick=()=>{frame.src='/creator/?refresh='+Date.now()};
  bar.append(open,copyLink,reload);mainPortfolio.append(el('h2','Dailin Creates UGC'),bar,frame);view.append(mainPortfolio);
- const publication=el('section');creatorPublicationPanel(publication,{mediaClient,onPublished:()=>{frame.src='/creator/?refresh='+Date.now()}});view.append(publication);
+ const publication=el('section');creatorPublicationPanel(publication,{mediaClient,onPublished:()=>{frame.src='/creator/?refresh='+Date.now()}});view.insertBefore(publication,mainPortfolio);
  const archived=el('details');archived.className='portfolio-internal';archived.append(el('summary','Archivo privado · editor anterior y propuestas'));view.append(archived);
  const queue=el('section');queue.className='shoot-guide-panel';queue.append(el('h3','Videos listos para seleccionar'),el('p','Se detectan automáticamente desde Producción. Añadir una muestra crea solamente una ficha privada, sin publicar nada.'));
  const finished=(data.Producción||[]).filter(p=>p.Título&&['Listo','Programado','Publicado'].includes(p.Estado));const normTitle=v=>String(v||'').trim().normalize('NFKC').toLowerCase();const existing=new Set((data.Portfolio||[]).map(p=>normTitle(p.Título)));const available=finished.filter(p=>!existing.has(normTitle(p.Título)));queue.append(el('p',available.length+' videos disponibles · '+finished.length+' terminados'));

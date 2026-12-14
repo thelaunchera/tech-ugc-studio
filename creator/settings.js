@@ -1,0 +1,22 @@
+import {validateCreatorSettings} from '../creator-settings-schema.js';
+const original=new Map();
+export function applyCreatorSettings(input){
+ let s;try{s=validateCreatorSettings(input)}catch{return false}
+ const root=document.documentElement;
+ const style=(key,value)=>{if(value===undefined)root.style.removeProperty(key);else root.style.setProperty(key,value)};
+ for(const key of ['paper','ink','sage','forest'])style('--'+key,s[key]);
+ style('--creator-heading',s.headingFont&&s.headingFont!=='original'?s.headingFont+',serif':undefined);
+ style('--creator-body',s.bodyFont&&s.bodyFont!=='original'?s.bodyFont+',sans-serif':undefined);
+ for(const [key,varName] of [['heroX','hero-x'],['heroY','hero-y'],['aboutX','about-x'],['aboutY','about-y']])style('--creator-'+varName,s[key]===undefined?undefined:s[key]+'%');
+ for(const key of ['heroRadius','aboutRadius'])style('--creator-'+key,s[key]===undefined?undefined:s[key]+'px');
+ style('--creator-scale',s.headingScale===undefined?undefined:String(s.headingScale/100));
+ const set=(selector,value)=>{for(const n of document.querySelectorAll(selector)){if(!original.has(n))original.set(n,n.innerHTML);if(value===undefined)n.innerHTML=original.get(n);else n.textContent=value}};
+ set('.hero h1 span:nth-child(1)',s.heroLine1);set('.hero h1 span:nth-child(2)',s.heroLine2);set('.hero h1 i',s.heroLine3);
+ set('.hero-copy .intro,.hero-mobile-summary .intro',s.intro);set('#about .intro',s.about);set('#kit h2',s.kitTitle);set('#kitTerms',s.kitTerms);
+ for(const [id,key,visible] of [['kitFormats','kitFormats',true],['kitRates','kitRates',s.showRates===true],['kitStats','kitStats',s.showStats===true]]){const n=document.getElementById(id);if(n){n.textContent=s[key]||'';n.hidden=!visible||!n.textContent.trim()}}
+ for(const id of ['films','photos','lab','work','content-style','formats','services','process','why','about','kit']){const hidden=(s.hiddenSections||[]).includes(id);if(id==='kit'){for(const b of document.querySelectorAll('[data-dialog="kit"]'))b.hidden=hidden;const d=document.getElementById('kit');if(hidden&&d?.open)d.close()}else{const n=document.getElementById(id);if(n)n.hidden=hidden;for(const a of document.querySelectorAll('a[href="#'+id+'"]'))a.hidden=hidden}}
+ return true;
+}
+let draftActive=false;
+export async function loadCreatorSettings(){try{const response=await fetch('/v1/public-portfolio/settings',{credentials:'omit',cache:'no-store'});if(response.ok){const data=await response.json();if(!draftActive)applyCreatorSettings(data.settings||{})}}catch{}}
+window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent||window.parent===window||event.data?.type!=='creator-settings-preview')return;draftActive=true;applyCreatorSettings(event.data.settings)});

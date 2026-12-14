@@ -48,14 +48,14 @@ export async function verifyDriveUpload(env,fileId,grant,request=fetch){
 export async function readDriveMedia(env,media,range=null,request=fetch){
  const id=media.drive_file_id, mime=media.mime_type, size=Number(media.size_bytes);
  if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,200}$/.test(id)||!ALLOWED.has(mime)||!Number.isSafeInteger(size)||size<1||size>LIMIT)throw Error('Invalid media');
- const token=await driveAccessToken(env,request);
+ let token;try{token=await driveAccessToken(env,request)}catch{throw Error('drive_authorization_failed')}
  const folder=mime.startsWith('image/')?env.DRIVE_PHOTOS_FOLDER:env.DRIVE_VIDEOS_FOLDER;
  const endpoint='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id);
  const auth={Authorization:'Bearer '+token};
  const meta=await request(endpoint+'?fields=id,name,size,mimeType,parents,trashed,shared',{headers:auth,redirect:'error'});
- if(!meta.ok)throw Error('Media unavailable');
+ if(!meta.ok)throw Error(meta.status===403||meta.status===404?'drive_file_access_required':'drive_metadata_unavailable');
  const item=await meta.json();
- if(item.id!==id||item.trashed!==false||item.shared!==false||item.mimeType!==mime||Number(item.size)!==size||item.parents?.length!==1||item.parents[0]!==folder)throw Error('Media unavailable');
+ if(item.id!==id||item.trashed!==false||item.shared!==false||item.mimeType!==mime||Number(item.size)!==size||item.parents?.length!==1||item.parents[0]!==folder)throw Error('drive_metadata_mismatch');
  let start=0,end=size-1;
  if(range!==null){
   const m=/^bytes=(\d*)-(\d*)$/.exec(range);
@@ -65,9 +65,10 @@ export async function readDriveMedia(env,media,range=null,request=fetch){
   if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});
  }
  const headers={...auth,...(range!==null?{Range:'bytes='+start+'-'+end}:{})};
- const response=await request(endpoint+'?alt=media',{headers,redirect:'error'});
+ const response=await request(endpoint+'?alt=media',{headers:{...headers,'Accept-Encoding':'identity'},redirect:'error'});
+ if(response.status===403||response.status===404){await response.body?.cancel();throw Error('drive_file_access_required')}
  const length=end-start+1;
- if(response.status!==(range!==null?206:200)||!response.body||Number(response.headers.get('Content-Length'))!==length||(range!==null&&response.headers.get('Content-Range')!=='bytes '+start+'-'+end+'/'+size)){await response.body?.cancel();throw Error('Media response mismatch');}
+ if(response.status!==(range!==null?206:200)||!response.body||Number(response.headers.get('Content-Length'))!==length||(range!==null&&response.headers.get('Content-Range')!=='bytes '+start+'-'+end+'/'+size)){await response.body?.cancel();throw Error('drive_binary_mismatch');}
  return new Response(response.body,{status:response.status,headers:{'Content-Type':mime,'Content-Length':String(length),'Accept-Ranges':'bytes',...(range!==null?{'Content-Range':'bytes '+start+'-'+end+'/'+size}:{})}});
 }
 
@@ -115,3 +116,8 @@ export async function checkDriveReadiness(env,request=(url,options)=>globalThis.
   }
   return {state:'ready',files,partial};
  }
+
+// Only fixed diagnostic codes are returned; never expose provider error bodies or credentials.
+export async function diagnoseDrivePhoto(env,media,read=readDriveMedia){
+ try{const response=await read(env,media,'bytes=0-0');await response.body?.cancel();return response.status===206?'ready':'drive_binary_mismatch'}catch(e){return ['drive_file_access_required','drive_metadata_unavailable','drive_metadata_mismatch','drive_binary_mismatch','drive_authorization_failed'].includes(e?.message)?e.message:'drive_transport_unavailable'}
+}

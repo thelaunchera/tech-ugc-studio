@@ -283,3 +283,8 @@ html[data-hero-drag] .hero.has-creator-portrait .hero-copy,html[data-hero-drag] 
 
 /* Stable first paint: reserve the complete hero stage before its photo/settings arrive. */
 .hero.has-creator-portrait[data-hero-sync=true]{grid-template-rows:96cqw auto;container-type:inline-size}.hero.has-creator-portrait[data-hero-sync=true] .hero-photo{height:69cqw;margin:0 auto;align-self:end}.hero.has-creator-portrait[data-hero-loading=true] :is(.hero-copy,.hero-photo,.hero-minimal-actions){visibility:hidden!important;animation:none!important}.hero.has-creator-portrait .hero-photo,.hero.has-creator-portrait .hero-copy{animation:none!important;transition:none!important}.hero.has-creator-portrait[data-hero-sync=true] .hero-copy{min-height:0}.hero.has-creator-portrait[data-hero-sync=true] .hero-minimal-actions{min-height:53px}
+
+/* Approved transparent wordmark: do not inherit gallery placeholders. */
+.logo .creator-brand-mark,.creator-kit-mark{background:transparent!important;display:block;object-fit:contain;height:auto;max-width:100%}
+.logo .creator-brand-mark{width:88px}.creator-kit-mark{width:116px;margin:0 0 16px}.nav .logo{flex:0 0 auto;line-height:0;display:inline-flex;align-items:center;justify-content:flex-start}
+@media(max-width:800px){.nav .logo .creator-brand-mark{width:68px;max-height:44px}.nav{min-height:56px;gap:8px;padding-block:6px}.nav-tools{flex-shrink:0}.footer .creator-brand-mark{width:76px}}

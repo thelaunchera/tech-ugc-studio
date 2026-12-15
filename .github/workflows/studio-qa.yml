@@ -54,6 +54,7 @@ jobs:
           node --test tests/delivery-tools.test.mjs
           node --test tests/campaign-builder.test.mjs
           node --test tests/contracts-studio.test.mjs
+          node --test email-studio.test.js
           python3 - <<'PY'
           import json, struct
           from pathlib import Path

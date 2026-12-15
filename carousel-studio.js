@@ -1,4 +1,4 @@
-import {mountCanvaConnection,canvaRequest,safeEdit} from './canva-connection.js?v=1';
+import {mountCanvaConnection,canvaRequest,safeEdit} from './canva-connection.js?v=2';
 import {canvaPptx,safeCanvaLink} from './carousel-canva.js?v=1';
 // Private editorial carousel workspace. No external requests, credentials or automatic publishing.
 export const MAX_SLIDES=10;

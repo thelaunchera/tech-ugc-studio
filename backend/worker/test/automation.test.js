@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {summarizeWorkspace,automationTokenMatches} from '../src/automation.js';
+test('summary exposes only aggregate counts and respects closed records and ET dates',()=>{
+ const now=new Date('2026-12-15T03:00:00Z');
+ const payload={records:{Inquiries:[{Estado:'Nuevo',Correo:'secret@example.invalid','Fecha de seguimiento':'2026-12-14'}],CRM:[{Estado:'Cerrado',Seguimiento:'2026-12-13'},{Estado:'Abierto',Seguimiento:'2026-12-13'}],Entregas:[{Estado:'Pendiente','Fecha de entrega':'2026-12-15'}],Calendario:[{Estado:'Programado',Fecha:'2026-12-14'}],Ingresos:[{Estado:'Parcial','Importe USD':100,'Cobrado USD':50,'Fecha de vencimiento':'2026-12-13'}]}};
+ const result=summarizeWorkspace(payload,13,now);assert.equal(result.date,'2026-12-14');assert.equal(result.counts.crmFollowups,1);assert.equal(result.counts.inquiryFollowups,1);assert.equal(result.counts.deliverables,0);assert.equal(result.counts.contentToday,1);assert.equal(result.counts.payments,1);assert.equal(JSON.stringify(result).includes('secret@'),false);assert.equal(summarizeWorkspace({},0,now).state,'sync_required');
+});
+test('automation token is fail closed and distinct from browser login',async()=>{
+ const secret='a'.repeat(48),env={UGC_AUTOMATION_TOKEN:secret};
+ assert.equal(await automationTokenMatches(new Request('https://example.test',{headers:{Authorization:'Bearer '+secret}}),env),true);
+ assert.equal(await automationTokenMatches(new Request('https://example.test',{headers:{Authorization:'Bearer '+'b'.repeat(48)}}),env),false);
+ assert.equal(await automationTokenMatches(new Request('https://example.test'),env),false);
+ assert.equal(await automationTokenMatches(new Request('https://example.test',{headers:{Authorization:'Bearer '+secret}}),{}),false);
+});

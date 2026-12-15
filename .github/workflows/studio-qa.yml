@@ -50,6 +50,7 @@ jobs:
           node --test tests/content-vault.test.mjs
           node --test tests/resource-vault.test.mjs
           node --test tests/video-skills.test.mjs
+          node --test tests/video-editor.test.mjs
           node --test tests/delivery-tools.test.mjs
           node --test tests/campaign-builder.test.mjs
           node --test tests/contracts-studio.test.mjs

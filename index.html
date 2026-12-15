@@ -257,7 +257,7 @@ import {vaultTypes,vaultCategory,vaultProjects,vaultMatches,clipReferences} from
 import {mountCollections} from "./creative-collections.js?v=2";
 import {mountCampaignWorkspace} from "./creative-campaign-workspace.js?v=2";
 import {mountCampaignDashboard} from "./campaign-dashboard.js?v=1";
-import {integrationCenter} from "./integration-center.js?v=4";
+import {integrationCenter} from "./integration-center.js?v=5";
 import {settingsCenter} from "./settings-center.js";
 import {createStudioSession} from "./studio-session-client.js?v=private-entry-2";
 import {mountStudioEntry} from "./studio-owner-access.js?v=session-recovery-4";
@@ -514,7 +514,7 @@ for(const [section,items] of groups){
  panels.append(group('Pendientes y grabaciones de hoy',due,'No hay pendientes con fecha de hoy o anterior.'),group('Próximos compromisos',next.slice(0,8),'No hay fechas futuras registradas.'),group('Prioridades sin fecha',undated,'No hay prioridades sin fecha.'));view.append(panels);
  const overview=el('section');overview.append(el('h3','Portfolio · progreso real'));const progress=el('progress');progress.max=Math.max(1,production.length);progress.value=ready;progress.setAttribute('aria-label','Videos listos');overview.append(progress,el('p',ready+' de '+production.length+' videos listos · '+guides.length+' guiones disponibles'));const go=el('button','Abrir centro de grabación');go.onclick=()=>navigateTo('Producción');overview.append(go);view.append(overview);mountCampaignDashboard(view,{records:data,today,open:id=>{focusCollection(id);navigateTo('Clips')},navigate:navigateTo});return
 }
- if(active==='Carousel Studio'){optionalMount(view,()=>import('./carousel-studio.js?v=4'),'mountCarouselStudio',[{data,save,onDirty:value=>{unsavedRecord=value}}]);return}
+ if(active==='Carousel Studio'){optionalMount(view,()=>import('./carousel-studio.js?v=5'),'mountCarouselStudio',[{data,save,onDirty:value=>{unsavedRecord=value}}]);return}
 if(active==='Email Studio'){optionalMount(view,()=>import('./email-studio.js?v=5'),'mountEmailStudio',[{data,save,canLeave:confirmLeave,onDirty:value=>{unsavedRecord=value}}]);return}
 if(active==='Brand Kit'){mountBrandKit(view);return}
 if(active==='Contracts'){mountContracts(view,{data,save,canLeave:confirmLeave,onDirty:value=>{unsavedRecord=value}});return}

@@ -1,0 +1,76 @@
+// Project Hub: private coordination over existing campaigns and tasks.
+const norm=v=>String(v??'').trim().toLowerCase();
+const clean=v=>String(v??'').trim();
+export const done=t=>/^(completad[oa]|listo|aprobado)$/i.test(clean(t.Estado));
+export const projectTasks=(data,c)=>c?.HubId?(data.Tareas||[]).filter(t=>t.HubCampaignId===c.HubId):[];
+export function newSteps(lines,existing){
+ const seen=new Set(existing.map(t=>norm(t.Título)));
+ return String(lines).split(/\r?\n/).map(clean).filter(t=>t&&t.length<=240).filter(t=>{const k=norm(t);if(seen.has(k))return false;seen.add(k);return true}).slice(0,50);
+}
+export function workRequest(c,t){
+ return ['PROYECTO: '+clean(c.Título),'MARCA: '+clean(c.Marca),'TAREA: '+clean(t.Título),'BRIEF: '+clean(c.Brief),'ENTREGABLES: '+clean(c.Entregables),'FEEDBACK: '+clean(t.HubFeedback),'Entrega una propuesta verificable para revisión de Dailin. No publiques, envíes, compres ni modifiques servicios sin autorización explícita. Indica qué comprobaste y qué falta.'].join('\n');
+}
+export function mountProjectHub(root,{data,save,navigate,canLeave=()=>true}){
+ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
+ const box=el('section');box.className='vault-panel';box.setAttribute('aria-label','My Project Hub');
+ const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b};
+ const opt=(s,label,value)=>{const o=el('option',label);o.value=value;s.append(o)};
+ const status=el('p');status.setAttribute('role','status');
+ const say=s=>{status.textContent=s};
+ const nav=el('div');nav.className='creator-actions';
+ for(const [m,label] of [['Campañas','Mis proyectos'],['Tareas','Mis tareas'],['Producción','Producción'],['Entregas','Entregas al cliente']])nav.append(button(label,()=>navigate(m)));
+ box.append(el('h3','My Project Hub'),el('p','Organiza campañas, tareas y aprobaciones internas. Tus proyectos y archivos siguen en los módulos existentes.'),nav);
+ const campaigns=(data.Campañas||[]).filter(c=>clean(c.Título));
+ const selector=el('select');selector.setAttribute('aria-label','Selecciona tu proyecto');opt(selector,'Selecciona una campaña existente','');
+ campaigns.forEach((c,i)=>opt(selector,[c.Marca,c.Título].filter(Boolean).join(' · '),String(i)));
+ try{const key=sessionStorage.getItem('ugc-hub-selection');const i=campaigns.findIndex(c=>c.HubId&&c.HubId===key);if(i>=0)selector.value=String(i)}catch{}
+ const tabs=el('div');tabs.className='creator-actions';const pane=el('div');
+ box.append(selector,tabs,pane,status);root.append(box);
+ let tab='Ficha';
+ const selected=()=>selector.value===''?null:campaigns[Number(selector.value)];
+ const persist=(apply,undo,message)=>{apply();if(!save()){undo();say('No se guardó. Tus registros anteriores se conservaron.');return false}say(message);return true};
+ const patch=(obj,values,message)=>{const old=Object.fromEntries(Object.keys(values).map(k=>[k,[Object.hasOwn(obj,k),obj[k]]]));return persist(()=>Object.assign(obj,values),()=>{for(const [k,[exists,value]] of Object.entries(old)){if(exists)obj[k]=value;else delete obj[k]}},message)};
+ function draw(){
+  tabs.replaceChildren();pane.replaceChildren();const c=selected();
+  if(!c){pane.append(el('p','Crea o selecciona una campaña para comenzar.'),button('Crear campaña',()=>navigate('Campañas')));return}
+  const tasks=projectTasks(data,c);
+  const review=tasks.filter(t=>t.HubReview==='Pendiente');
+  const progress=el('progress');progress.max=Math.max(1,tasks.length);progress.value=tasks.filter(done).length;progress.setAttribute('aria-label','Progreso del proyecto');
+  pane.append(el('h4',c.Título),el('p',(c.Marca||'Sin marca')+' · '+tasks.filter(done).length+' de '+tasks.length+' tareas completadas'),progress);
+  for(const name of ['Ficha','Checklist','AI Workspace','Para revisar']){
+   const b=button(name==='Para revisar'?name+' ('+review.length+')':name,()=>{tab=name;draw()});b.setAttribute('aria-pressed',String(tab===name));tabs.append(b)
+  }
+  if(tab==='Ficha'){
+   const brief=el('textarea');brief.value=c.Brief||'';brief.maxLength=8000;const l=el('label','¿Qué es?');l.append(brief);
+   const steps=el('textarea');steps.placeholder='Una tarea por línea';steps.maxLength=12000;const sl=el('label','Lo que hay que hacer');sl.append(steps);
+   pane.append(l,button('Guardar ficha',()=>patch(c,{Brief:brief.value},'Ficha guardada.')),sl,button('Crear checklist',()=>{
+    const lines=newSteps(steps.value,tasks);if(!lines.length){say('Añade tareas nuevas de hasta 240 caracteres.');return}
+    const old=data.Tareas,oldId=c.HubId,had=Object.hasOwn(c,'HubId'),id=c.HubId||crypto.randomUUID();
+    const records=lines.map(Título=>({Título,Fecha:'',Prioridad:'Normal',Estado:'Pendiente',Tipo:'Proyecto',HubCampaignId:id,HubTaskId:crypto.randomUUID(),HubOwner:'Dailin'}));
+    if(persist(()=>{c.HubId=id;data.Tareas=[...(old||[]),...records]},()=>{if(had)c.HubId=oldId;else delete c.HubId;if(old===undefined)delete data.Tareas;else data.Tareas=old},lines.length+' tareas añadidas.')){try{sessionStorage.setItem('ugc-hub-selection',id)}catch{}tab='Checklist';draw()}
+   }),el('p','Guarda la ficha antes de cambiar de pestaña. Las tareas se guardan al crearlas.'));return
+  }
+  if(tab==='Checklist'){
+   if(!tasks.length)pane.append(el('p','Añade pasos desde Ficha.'));
+   for(const t of tasks){const a=el('article');a.append(el('h4',t.Título));const s=el('select');s.setAttribute('aria-label','Responsable: '+t.Título);for(const name of ['Dailin','ChatGPT','Otro agente'])opt(s,name,name);s.value=t.HubOwner||'Dailin';
+    s.onchange=()=>{if(!patch(t,{HubOwner:s.value},'Responsable guardado.'))s.value=t.HubOwner||'Dailin';else draw()};
+    const check=el('input');check.type='checkbox';check.style.width='auto';check.checked=done(t);check.disabled=t.HubReview==='Pendiente'||(t.HubOwner!=='Dailin'&&!done(t));const label=el('label',' Completada');label.prepend(check);check.onchange=()=>{if(patch(t,{Estado:check.checked?'Completado':'Pendiente',HubReview:check.checked?'Aprobado':''},'Checklist guardada.'))draw();else check.checked=done(t)};
+    a.append(s,label,el('p',t.Estado||'Pendiente'));pane.append(a)
+   }return
+  }
+  if(tab==='AI Workspace'){
+   pane.append(el('p','La asignación no inicia un agente. Copia las instrucciones, pégalas en tu conversación y registra el resultado aquí.'));
+   const assigned=tasks.filter(t=>t.HubOwner&&t.HubOwner!=='Dailin'&&!done(t)&&t.HubReview!=='Pendiente');
+   if(!assigned.length)pane.append(el('p','No hay tareas de IA pendientes.'));
+   for(const t of assigned){const a=el('article');a.append(el('h4',t.Título),el('p',t.HubOwner));const req=el('textarea');req.readOnly=true;req.hidden=true;req.setAttribute('aria-label','Instrucciones para el agente');const result=el('textarea');result.maxLength=12000;result.placeholder='Pega aquí el resultado o referencia verificable';const lab=el('label','Resultado para revisión');lab.append(result);
+    a.append(button('Preparar instrucciones',()=>{req.value=workRequest(c,t);req.hidden=false}),button('Copiar instrucciones',async()=>{req.value=workRequest(c,t);req.hidden=false;try{await navigator.clipboard.writeText(req.value);say('Instrucciones copiadas.')}catch{req.focus();req.select();say('Copia las instrucciones seleccionadas.')}}),req,lab,button('Enviar a revisión interna',()=>{if(!clean(result.value)){say('Añade un resultado antes de enviarlo.');return}if(patch(t,{HubResult:clean(result.value),HubReview:'Pendiente',Estado:'En revisión'},'Resultado registrado para revisión.')){tab='Para revisar';draw()}}));pane.append(a)
+   }return
+  }
+  if(!review.length)pane.append(el('p','No hay resultados pendientes de aprobación.'));
+  for(const t of review){const a=el('article');a.append(el('h4',t.Título),el('p',t.HubResult||''));const feedback=el('textarea');feedback.placeholder='Indica qué debe cambiar';feedback.maxLength=4000;const lab=el('label','Comentarios');lab.append(feedback);
+   a.append(lab,button('Aprobar resultado',()=>{if(!confirm('¿Aprobar este resultado interno? No se enviará al cliente.'))return;if(patch(t,{HubReview:'Aprobado',Estado:'Completado',HubApprovedAt:new Date().toISOString()},'Resultado aprobado.'))draw()}),button('Solicitar cambios',()=>{if(!clean(feedback.value)){say('Escribe los cambios solicitados.');return}if(patch(t,{HubReview:'Cambios solicitados',Estado:'Pendiente',HubFeedback:clean(feedback.value)},'Cambios registrados.'))draw()}));pane.append(a)
+  }
+  for(const t of tasks.filter(t=>t.HubReview==='Aprobado'&&t.HubResult)){const a=el('details');a.append(el('summary','Aprobado · '+t.Título),el('p',t.HubResult));pane.append(a)}
+ }
+ selector.onchange=()=>{const c=selected();try{sessionStorage.setItem('ugc-hub-selection',c?.HubId||'')}catch{}tab='Ficha';draw()};draw();return box;
+}

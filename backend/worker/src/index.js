@@ -1,3 +1,4 @@
+import {publishInquiryTemplate} from './live-email-templates.js';
 import {canvaCallback,ownerCanva} from './canva.js';
 import {imageId,storeEmailImage,readEmailImage,sharePreviewImages,readImageJson} from './email-images.js';
 import {validateTemplate} from '../../../email-studio.js';
@@ -171,6 +172,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const emailImageUpload=path==='/v1/email/image-upload';
     const inquiryList=path==='/v1/inquiries';
     const emailPreview=path==='/v1/email/preview';
+    const liveEmailTemplate=path==='/v1/email/inquiry-template';
     const automationStatus=path==='/v1/automation/status';
     const publicMatch=/^\/v1\/public-portfolio\/media\/([0-9a-f-]{36})\/(?:video|photo)\.(mp4|webm|mov|jpg|png|webp)$/i.exec(path);
     const posterMatch=/^\/v1\/public-portfolio\/poster\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/i.exec(path);
@@ -215,8 +217,8 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const libraryRoute=importsRoute||mediaStatus||path==='/v1/media'||!!mediaMatch;
     const otpRoute=['/v1/session/code/send','/v1/session/code/verify'].includes(path);
     const sessionRoute=otpRoute||['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
-    if(path!=='/v1/workspace' && !nativeRoute && !uploadRoute && !syncRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute && !writeSettings && !automationStatus && !inquiryList && !emailPreview && !privateEmailImage && !emailImageUpload && !canvaRoute) return json({error:'Not found'},404,cors);
-    if(!(canvaRoute?(['/v1/canva/connect','/v1/canva/import'].includes(path)?['POST']:['GET']):(emailPreview||emailImageUpload)?['POST']:privateEmailImage?['GET']:(automationStatus||inquiryList)?['GET']:sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):writeSettings?['GET','POST']:(nativeRoute||uploadRoute||publishRoute||syncRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
+    if(path!=='/v1/workspace' && !nativeRoute && !uploadRoute && !syncRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute && !writeSettings && !automationStatus && !inquiryList && !emailPreview && !privateEmailImage && !emailImageUpload && !liveEmailTemplate && !canvaRoute) return json({error:'Not found'},404,cors);
+    if(!(liveEmailTemplate?['GET','POST']:canvaRoute?(['/v1/canva/connect','/v1/canva/import'].includes(path)?['POST']:['GET']):(emailPreview||emailImageUpload)?['POST']:privateEmailImage?['GET']:(automationStatus||inquiryList)?['GET']:sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):writeSettings?['GET','POST']:(nativeRoute||uploadRoute||publishRoute||syncRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
     // Browser mutations require the exact trusted Origin, including cookie-authenticated writes.
     if(request.method!=='GET'&&origin!==env.STUDIO_ORIGIN)return json({error:'Forbidden'},403,cors);
@@ -289,6 +291,16 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       if(privateEmailImage){if(!imageId('email-image:'+privateEmailImage[1]))return json({error:'Not found'},404,cors);return await readEmailImage(sql,env,subject,privateEmailImage[1],false)||json({error:'Not found'},404,cors);}
       if(emailImageUpload){try{const body=await readImageJson(request);const ref=await storeEmailImage(sql,env,subject,body?.image);return json({ref},201,cors)}catch{return json({error:'Image invalid or storage limit reached'},400,cors)}}
       if(canvaRoute)return ownerCanva({path,request,env,sql,subject,session:token,fetcher:authRequest,readJson:boundedJson,cors});
+      if(liveEmailTemplate){
+        if(request.method==='GET'){const rows=await sql`SELECT * FROM ugc.read_inquiry_template_status(${env.AUTH_ISSUER},${subject})`;return json({versions:rows},200,cors);}
+        try{
+          const body=await boundedJson(request);
+          if(body?.action==='reset'&&['en','es'].includes(body.lang)){const [row]=await sql`SELECT ugc.reset_inquiry_template(${env.AUTH_ISSUER},${subject},${body.lang}) AS reset`;return json({state:row?.reset?'default':'failed'},row?.reset?200:400,cors);}
+          if(body?.action!=='activate')throw Error();
+          const version=await publishInquiryTemplate(sql,env,subject,body.template);
+          return json({state:'active',version},201,cors);
+        }catch{return json({error:'Invalid template or activation unavailable'},400,cors);}
+      }
       if(emailPreview){
         let body;try{body=await boundedJson(request);if(!body||typeof body!=='object'||Array.isArray(body)||!body.template||Object.keys(body).some(k=>!['template','requestId'].includes(k)))throw Error();}catch{return json({error:'Invalid preview'},400,cors);}
         try{if(!validateTemplate(body.template)||!imageId('email-image:'+body.requestId))throw Error();if(!env.UGC_RESEND_API_KEY)return json({error:'Preview unavailable'},503,cors);const urls=await sharePreviewImages(sql,env,subject,body.template);const result=await sendPreviewEmail({template:body.template,id:body.requestId,env,urls,request:authRequest});return json(result,result.state==='accepted'?202:result.state==='limited'?429:503,cors);}catch{return json({error:'Preview unavailable or invalid'},400,cors);}

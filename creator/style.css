@@ -323,3 +323,20 @@ html[data-gallery-layout=carousel] #videoGrid:empty,html[data-gallery-layout=car
 html[data-hero-drag] .hero-element{pointer-events:auto;touch-action:none;cursor:grab;outline:1px dashed #68846b}
 html[data-hero-drag] .hero-element:active{cursor:grabbing}
 .hero[data-hero-loading=true] .hero-elements{visibility:hidden}
+
+/* Scoped appearance overrides. Original palette remains when no style is selected. */
+[data-appearance-bg]{background-color:var(--appearance-base,transparent)!important;background-image:var(--appearance-image,none)!important;background-size:var(--appearance-size,auto)!important}
+[data-appearance-ink]{color:var(--appearance-ink)!important}
+[data-appearance-ink] :is(h1,h2,h3,h4,p,a,span,strong,.eyebrow,.cover-kicker){color:var(--appearance-ink)!important}
+[data-appearance-font] :is(h1,h2,h3){font-family:var(--appearance-font)!important}
+@media(min-width:1025px){
+ body{font-size:calc(15px * var(--desktop-body,1))}
+ main .section h2{font-size:clamp(34px,calc(5vw * var(--desktop-heading,1.1)),130px);overflow-wrap:anywhere}
+ main .section h3{font-size:clamp(17px,calc(2.2vw * var(--desktop-subheading,1.05)),48px);overflow-wrap:anywhere}
+ main .section .heading>p,main .section .intro{font-size:calc(16px * var(--desktop-body,1));line-height:1.55}
+ .hero.has-creator-portrait[data-hero-sync=true] h1{font-size:clamp(26px,calc(18cqw * var(--hero-textScale,1) * var(--desktop-hero,1.1)),260px)}
+ .hero.has-creator-portrait[data-hero-sync=false] h1{font-size:clamp(28px,calc(12vw * var(--hero-textScale,1) * var(--desktop-hero,1.1)),260px)}
+ .ticker .track{font-size:calc(11px * var(--desktop-stripe,1.1))}
+ .editorial-stripes .specialty-grid h3{font-size:clamp(16px,calc(2.2vw * var(--desktop-stripe,1.1)),48px)}
+ .editorial-stripes .format-cloud span{font-size:calc(15px * var(--desktop-stripe,1.1))}
+}

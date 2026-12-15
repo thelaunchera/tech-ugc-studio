@@ -245,7 +245,7 @@ function optionalMount(root,loader,name,args){
  const status=document.createElement('p');status.textContent='Cargando herramienta…';status.setAttribute('role','status');host.append(status);root.append(host);
  void loader().then(m=>{if(!host.isConnected)return;host.replaceChildren();m[name](host,...args);}).catch(()=>{if(host.isConnected)host.textContent='Esta herramienta no pudo cargar. El resto del Studio sigue disponible. Actualiza para reintentar.';});
 }
-const mountAcademyPractice=(root,...args)=>optionalMount(root,()=>import('./academy-practice.js?v=2'),'mountAcademyPractice',args);
+const mountAcademyPractice=(root,...args)=>optionalMount(root,()=>import('./academy-practice.js?v=3'),'mountAcademyPractice',args);
 const mountVideoSkills=(root,...args)=>optionalMount(root,()=>import('./video-skills.js?v=3'),'mountVideoSkills',args);
 const mountDeliveryTools=(root,...args)=>optionalMount(root,()=>import('./delivery-tools.js?v=2'),'mountDeliveryTools',args);
 const mountCampaignBuilder=(root,...args)=>optionalMount(root,()=>import('./campaign-builder.js?v=3'),'mountCampaignBuilder',args);
@@ -488,7 +488,7 @@ for(const [section,items] of groups){
 if(active==='Video Skills'){mountVideoSkills(view,{data,save,navigate:navigateTo});return}
 if(active==='Creator Academy'){
  const tabs=mountAcademyTabs(view,{initial:academyTab,onChange:id=>{academyTab=id;try{sessionStorage.setItem('ugc-academy-tab',id)}catch{}},onLeave:id=>{if(id==='teleprompter')stop();if(id==='english')try{globalThis.speechSynthesis?.cancel()}catch{}}});
- mountAcademyPractice(tabs.panels.learning,{data,save,navigate:navigateTo});
+ mountAcademyPractice(tabs.panels.learning,{data,save,navigate:navigateTo,canLeave:confirmLeave,onDirty:value=>{unsavedRecord=value}});
  mountAcademy(tabs.panels.learning,data,save,navigateTo,tabs.panels.resources);
  mountCreativeDirection(tabs.panels.creative,data,save);
  mountPricingLab(tabs.panels.pricing,data,save);

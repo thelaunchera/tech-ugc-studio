@@ -1,3 +1,4 @@
+import {summarizeWorkspace,automationTokenMatches} from './automation.js';
 import {validateCreatorSettings} from '../../../creator-settings-schema.js';
 import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
@@ -132,6 +133,15 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     if(request.method==='OPTIONS') return origin===env.STUDIO_ORIGIN && origin
       ? new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'GET,PUT,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type,Range,X-Media-Name','Access-Control-Max-Age':'600'}})
       : json({error:'Forbidden'},403);
+    // Service credential is scoped to aggregates; cannot act as an owner session.
+    if(path==='/v1/automation/daily-summary'){
+      if(request.method!=='GET')return json({error:'Method not allowed'},405,cors);
+      if(!configured(env)||!await automationTokenMatches(request,env))return json({error:'Unauthorized'},401,cors);
+      try{const sql=connect(env);const rows=await sql`SELECT * FROM ugc.read_workspace(${env.AUTH_ISSUER},${env.OWNER_SUBJECT})`;if(!rows.length)return json({error:'Workspace unavailable'},503,cors);
+        return json(summarizeWorkspace(rows[0].payload,Number(rows[0].revision)),200,cors);
+      }catch{return json({error:'Service unavailable'},503,cors)}
+    }
+    const automationStatus=path==='/v1/automation/status';
     const publicMatch=/^\/v1\/public-portfolio\/media\/([0-9a-f-]{36})\/(?:video|photo)\.(mp4|webm|mov|jpg|png|webp)$/i.exec(path);
     const posterMatch=/^\/v1\/public-portfolio\/poster\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/i.exec(path);
     const publicList=path==='/v1/public-portfolio';const publicSettings=path==='/v1/public-portfolio/settings';const writeSettings=path==='/v1/portfolio/settings';
@@ -174,8 +184,8 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const libraryRoute=importsRoute||mediaStatus||path==='/v1/media'||!!mediaMatch;
     const otpRoute=['/v1/session/code/send','/v1/session/code/verify'].includes(path);
     const sessionRoute=otpRoute||['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
-    if(path!=='/v1/workspace' && !nativeRoute && !uploadRoute && !syncRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute && !writeSettings) return json({error:'Not found'},404,cors);
-    if(!(sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):writeSettings?['GET','POST']:(nativeRoute||uploadRoute||publishRoute||syncRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
+    if(path!=='/v1/workspace' && !nativeRoute && !uploadRoute && !syncRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute && !writeSettings && !automationStatus) return json({error:'Not found'},404,cors);
+    if(!(automationStatus?['GET']:sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):writeSettings?['GET','POST']:(nativeRoute||uploadRoute||publishRoute||syncRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
     // Browser mutations require the exact trusted Origin, including cookie-authenticated writes.
     if(request.method!=='GET'&&origin!==env.STUDIO_ORIGIN)return json({error:'Forbidden'},403,cors);
@@ -243,6 +253,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       }
       const subject=env.ENABLE_SESSIONS==='true'?await sessionIdentity(sql,token,env):await authenticate(request,env);
       if(!subject)return json({error:'Unauthorized'},401,cors);
+      if(automationStatus){const rows=await sql`SELECT * FROM ugc.read_workspace(${env.AUTH_ISSUER},${subject})`;return json({summary:summarizeWorkspace(rows[0]?.payload,Number(rows[0]?.revision)),serviceCredentialConfigured:typeof env.UGC_AUTOMATION_TOKEN==='string'&&env.UGC_AUTOMATION_TOKEN.length>=32},200,cors)}
       if(nativeRoute){let input;try{input=await nativeUpload(request)}catch{return json({error:'Invalid file or maximum 16 MiB exceeded'},400,cors)}const rows=await sql`SELECT * FROM ugc.save_native_media(${env.AUTH_ISSUER},${subject},${input.name},${input.mime},${input.base64})`;return rows.length?json({mediaId:rows[0].media_id,filename:rows[0].filename,mimeType:rows[0].mime_type,sizeBytes:Number(rows[0].size_bytes)},201,cors):json({error:'Storage limit reached'},413,cors)}
       if(writeSettings){if(request.method==='GET'){const rows=await sql`SELECT * FROM ugc.read_creator_settings(${env.AUTH_ISSUER},${subject})`;return json({settings:validateCreatorSettings(rows[0]?.settings||{})},200,cors)}let settings;try{const input=await boundedJson(request);if(input?.approved!==true)throw Error();settings=validateCreatorSettings(input.settings)}catch{return json({error:'Explicit approval and valid settings required'},400,cors)}for(const entry of Object.values(settings.showcaseCovers||{})){const eligible=await sql`SELECT * FROM ugc.check_showcase_cover(${env.AUTH_ISSUER},${subject},${entry.id}::uuid)`;if(!eligible.length)return json({error:'Cover not eligible'},409,cors)}for(const [videoId,entry] of Object.entries(settings.mediaPresentation||{})){if(!entry.posterId)continue;const eligible=await sql`SELECT * FROM ugc.check_portfolio_poster(${env.AUTH_ISSUER},${subject},${videoId}::uuid,${entry.posterId}::uuid)`;if(!eligible.length){const current=await sql`SELECT * FROM ugc.read_creator_settings(${env.AUTH_ISSUER},${subject})`;if(current[0]?.settings?.mediaPresentation?.[videoId]?.posterId!==entry.posterId)return json({error:'Poster not eligible'},409,cors);delete entry.posterId}}const rows=await sql`SELECT * FROM ugc.save_creator_settings(${env.AUTH_ISSUER},${subject},${JSON.stringify(settings)}::jsonb)`;return rows.length?json({published:true,settings:validateCreatorSettings(rows[0].settings)},200,cors):json({error:'Not saved'},409,cors)}
       if(publishRoute){

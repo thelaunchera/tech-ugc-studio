@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectTasks,newSteps,done,workRequest} from '../project-hub.js';
+import {projectTasks,newSteps,done,workRequest,reviewPatch} from '../project-hub.js';
 test('project tasks use stable campaign identity, not brand or title',()=>{
  const c={HubId:'a',Título:'Launch'};
  const d={Tareas:[{HubCampaignId:'a',Título:'One'},{HubCampaignId:'b',Título:'Two'},{Título:'Unassigned'}]};
@@ -14,4 +14,16 @@ test('review is not completion and handoff requires authorization',()=>{
  assert.equal(done({Estado:'En revisión'}),false);
  assert.equal(done({Estado:'Completado'}),true);
  assert.match(workRequest({Título:'Demo'},{Título:'Guion'}),/sin autorización explícita/);
+});
+
+test('review preserves previous versions and requires explicit approval',()=>{
+ const t={HubOwner:'ChatGPT',Estado:'Pendiente'};
+ assert.equal(reviewPatch(t,'approve',''),null);
+ Object.assign(t,reviewPatch(t,'submit','first','2026-12-15'));
+ assert.equal(reviewPatch(t,'submit','duplicate'),null);
+ Object.assign(t,reviewPatch(t,'changes','revise','2026-12-15'));
+ Object.assign(t,reviewPatch(t,'submit','second','2026-12-15'));
+ Object.assign(t,reviewPatch(t,'approve','','2026-12-15'));
+ assert.equal(t.HubVersion,2);assert.equal(t.HubHistory[0].text,'first');assert.equal(t.HubHistory.length,4);assert.equal(done(t),true);
+ assert.equal(reviewPatch(t,'submit','third'),null);
 });

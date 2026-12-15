@@ -50,3 +50,8 @@ export function validateCreatorSettings(input){
 
 // Shared composition is the default; old per-device values remain recoverable.
 export function resolveHeroDesign(settings,device){const designs=settings.heroDesign||{};if(settings.heroSync===false)return designs[device]||{};return {font:designs.phone?.font||'original',layer:designs.phone?.layer||'front',...designs.desktop};}
+
+// Seasonal collection labels reuse existing bilingual campaign metadata.
+export const seasonalCollections=Object.freeze([
+ ['Christmas Collection','Colección de Navidad'],['Valentine’s Collection','Colección de San Valentín'],['New Year Collection','Colección de Año Nuevo'],['Spring Collection','Colección de Primavera'],['Summer Collection','Colección de Verano'],['Fall Collection','Colección de Otoño'],['Halloween Collection','Colección de Halloween'],['Mother’s Day Collection','Colección del Día de las Madres'],['Holiday Gift Guide','Guía de regalos']
+].map(([en,es])=>Object.freeze({en,es}))); 

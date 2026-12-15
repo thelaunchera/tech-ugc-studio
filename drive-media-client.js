@@ -44,7 +44,7 @@ export function createDriveMediaClient({apiOrigin,getToken,sessionMode=false,req
    const response=await request(new URL('/v1/media/native',base),{method:'POST',headers:{...await authHeaders(),'Content-Type':file.type,'X-Media-Name':encodeURIComponent(file.name)},body:file,signal:controller.signal,credentials:sessionMode?'include':'omit',redirect:'error',cache:'no-store'});
    if(!response.ok)throw Error(response.status===401?'Inicia sesión':response.status===413?'Espacio de biblioteca agotado':response.status===400?'El servidor rechazó el formato o tamaño del archivo':response.status===403?'El servidor rechazó el origen de la solicitud':response.status===404?'Ruta de subida no disponible':response.status===503?'Servicio de archivos temporalmente no disponible':'No se pudo guardar el archivo (HTTP '+response.status+').');
    const result=await response.json();if(!result.mediaId)throw Error('Guardado no confirmado');
-   onProgress({phase:'saved',percent:100});return result;
+   onProgress({phase:'saved',percent:100});if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('ugc-private-media-saved',{detail:result}));return result;
    }catch(err){if(controller.signal.aborted)throw Error('No se confirmó la subida. Comprueba la biblioteca antes de reintentar.');throw err;}finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);}
   }
  });

@@ -7,6 +7,15 @@ export function newSteps(lines,existing){
  const seen=new Set(existing.map(t=>norm(t.Título)));
  return String(lines).split(/\r?\n/).map(clean).filter(t=>t&&t.length<=240).filter(t=>{const k=norm(t);if(seen.has(k))return false;seen.add(k);return true}).slice(0,50);
 }
+export function reviewPatch(t,action,value,at=new Date().toISOString()){
+ const history=Array.isArray(t.HubHistory)?t.HubHistory:[];
+ const version=Number.isSafeInteger(t.HubVersion)?t.HubVersion:0;
+ const entry={action,at,version:action==='submit'?version+1:version,owner:t.HubOwner||'Dailin',text:clean(value)};
+ if(action==='submit'&&clean(value)&&t.HubReview!=='Pendiente'&&!done(t))return {HubHistory:[...history,entry],HubVersion:version+1,HubResult:entry.text,HubReview:'Pendiente',Estado:'En revisión',HubApprovedAt:''};
+ if(action==='approve'&&t.HubReview==='Pendiente'&&clean(t.HubResult))return {HubHistory:[...history,entry],HubReview:'Aprobado',Estado:'Completado',HubApprovedAt:at};
+ if(action==='changes'&&t.HubReview==='Pendiente'&&clean(value))return {HubHistory:[...history,entry],HubReview:'Cambios solicitados',Estado:'Pendiente',HubFeedback:entry.text,HubApprovedAt:''};
+ return null;
+}
 export function workRequest(c,t){
  return ['PROYECTO: '+clean(c.Título),'MARCA: '+clean(c.Marca),'TAREA: '+clean(t.Título),'BRIEF: '+clean(c.Brief),'ENTREGABLES: '+clean(c.Entregables),'FEEDBACK: '+clean(t.HubFeedback),'Entrega una propuesta verificable para revisión de Dailin. No publiques, envíes, compres ni modifiques servicios sin autorización explícita. Indica qué comprobaste y qué falta.'].join('\n');
 }
@@ -26,12 +35,12 @@ export function mountProjectHub(root,{data,save,navigate,canLeave=()=>true,onDir
  try{const key=sessionStorage.getItem('ugc-hub-selection');const i=campaigns.findIndex(c=>c.HubId&&c.HubId===key);if(i>=0)selector.value=String(i)}catch{}
  const tabs=el('div');tabs.className='creator-actions';const pane=el('div');
  box.append(selector,tabs,pane,status);root.append(box);
- let tab='Ficha',drafts=new Set();const dirty=(input,value)=>{if(value)drafts.add(input);else drafts.delete(input);onDirty(drafts.size>0)};const leave=()=>{if(drafts.size&&!canLeave())return false;drafts.clear();onDirty(false);return true};
+ let tab='Ficha',drafts=new Set();try{const saved=sessionStorage.getItem('ugc-hub-tab');if(['Ficha','Checklist','AI Workspace','Para revisar'].includes(saved))tab=saved}catch{}const dirty=(input,value)=>{if(value)drafts.add(input);else drafts.delete(input);onDirty(drafts.size>0)};const leave=()=>{if(drafts.size&&!canLeave())return false;drafts.clear();onDirty(false);return true};
  const selected=()=>selector.value===''?null:campaigns[Number(selector.value)];
  const persist=(apply,undo,message)=>{apply();if(!save()){undo();say('No se guardó. Tus registros anteriores se conservaron.');return false}say(message);return true};
- const patch=(obj,values,message)=>{const old=Object.fromEntries(Object.keys(values).map(k=>[k,[Object.hasOwn(obj,k),obj[k]]]));return persist(()=>Object.assign(obj,values),()=>{for(const [k,[exists,value]] of Object.entries(old)){if(exists)obj[k]=value;else delete obj[k]}},message)};
+ const patch=(obj,values,message)=>{if(!values){say('El estado cambió. Revisa la tarea antes de continuar.');return false}const old=Object.fromEntries(Object.keys(values).map(k=>[k,[Object.hasOwn(obj,k),obj[k]]]));return persist(()=>Object.assign(obj,values),()=>{for(const [k,[exists,value]] of Object.entries(old)){if(exists)obj[k]=value;else delete obj[k]}},message)};
  function draw(){
-  tabs.replaceChildren();pane.replaceChildren();const c=selected();
+  try{sessionStorage.setItem('ugc-hub-tab',tab)}catch{}tabs.replaceChildren();pane.replaceChildren();const c=selected();
   if(!c){pane.append(el('p','Crea o selecciona una campaña para comenzar.'),button('Crear campaña',()=>navigate('Campañas')));return}
   const tasks=projectTasks(data,c);
   const review=tasks.filter(t=>t.HubReview==='Pendiente');
@@ -52,7 +61,7 @@ export function mountProjectHub(root,{data,save,navigate,canLeave=()=>true,onDir
   }
   if(tab==='Checklist'){
    if(!tasks.length)pane.append(el('p','Añade pasos desde Ficha.'));
-   for(const t of tasks){const a=el('article');a.append(el('h4',t.Título));const s=el('select');s.setAttribute('aria-label','Responsable: '+t.Título);for(const name of ['Dailin','ChatGPT','Otro agente'])opt(s,name,name);s.value=t.HubOwner||'Dailin';
+   for(const t of tasks){const a=el('article');a.append(el('h4',t.Título));const s=el('select');s.setAttribute('aria-label','Responsable: '+t.Título);for(const name of ['Dailin','ChatGPT','Otro agente'])opt(s,name,name);s.value=t.HubOwner||'Dailin';s.disabled=t.HubReview==='Pendiente'||done(t)||!!t.HubResult;
     s.onchange=()=>{if(!patch(t,{HubOwner:s.value},'Responsable guardado.'))s.value=t.HubOwner||'Dailin';else draw()};
     const check=el('input');check.type='checkbox';check.style.width='auto';check.checked=done(t);check.disabled=t.HubReview==='Pendiente'||(t.HubOwner||'Dailin')!=='Dailin'||!!t.HubResult;const label=el('label',' Completada');label.prepend(check);check.onchange=()=>{if(patch(t,{Estado:check.checked?'Completado':'Pendiente',HubReview:check.checked?'Aprobado':''},'Checklist guardada.'))draw();else check.checked=done(t)};
     a.append(s,label,el('p',t.Estado||'Pendiente'));pane.append(a)
@@ -63,14 +72,14 @@ export function mountProjectHub(root,{data,save,navigate,canLeave=()=>true,onDir
    const assigned=tasks.filter(t=>t.HubOwner&&t.HubOwner!=='Dailin'&&!done(t)&&t.HubReview!=='Pendiente');
    if(!assigned.length)pane.append(el('p','No hay tareas de IA pendientes.'));
    for(const t of assigned){const a=el('article');a.append(el('h4',t.Título),el('p',t.HubOwner));const req=el('textarea');req.readOnly=true;req.hidden=true;req.setAttribute('aria-label','Instrucciones para el agente');const result=el('textarea');result.maxLength=12000;result.oninput=()=>dirty(result,!!clean(result.value));result.placeholder='Pega aquí el resultado o referencia verificable';const lab=el('label','Resultado para revisión');lab.append(result);
-    a.append(button('Preparar instrucciones',()=>{req.value=workRequest(c,t);req.hidden=false}),button('Copiar instrucciones',async()=>{req.value=workRequest(c,t);req.hidden=false;try{await navigator.clipboard.writeText(req.value);say('Instrucciones copiadas.')}catch{req.focus();req.select();say('Copia las instrucciones seleccionadas.')}}),req,lab,button('Enviar a revisión interna',()=>{if(!clean(result.value)){say('Añade un resultado antes de enviarlo.');return}if([...drafts].some(x=>x!==result)){say('Guarda o limpia los otros borradores antes de continuar.');return}if(patch(t,{HubResult:clean(result.value),HubReview:'Pendiente',Estado:'En revisión'},'Resultado registrado para revisión.')){dirty(result,false);tab='Para revisar';draw()}}));pane.append(a)
+    a.append(button('Preparar instrucciones',()=>{req.value=workRequest(c,t);req.hidden=false}),button('Copiar instrucciones',async()=>{req.value=workRequest(c,t);req.hidden=false;try{await navigator.clipboard.writeText(req.value);say('Instrucciones copiadas.')}catch{req.focus();req.select();say('Copia las instrucciones seleccionadas.')}}),req,lab,button('Enviar a revisión interna',()=>{if(!clean(result.value)){say('Añade un resultado antes de enviarlo.');return}if([...drafts].some(x=>x!==result)){say('Guarda o limpia los otros borradores antes de continuar.');return}if(patch(t,reviewPatch(t,'submit',result.value),'Resultado registrado para revisión.')){dirty(result,false);tab='Para revisar';draw()}}));pane.append(a)
    }return
   }
   if(!review.length)pane.append(el('p','No hay resultados pendientes de aprobación.'));
   for(const t of review){const a=el('article');a.append(el('h4',t.Título),el('p',t.HubResult||''));const feedback=el('textarea');feedback.placeholder='Indica qué debe cambiar';feedback.maxLength=4000;feedback.oninput=()=>dirty(feedback,!!clean(feedback.value));const lab=el('label','Comentarios');lab.append(feedback);
-   a.append(lab,button('Aprobar resultado',()=>{if([...drafts].some(x=>x!==feedback)){say('Guarda o limpia los otros borradores antes de continuar.');return}if(!confirm('¿Aprobar este resultado interno? No se enviará al cliente.'))return;if(patch(t,{HubReview:'Aprobado',Estado:'Completado',HubApprovedAt:new Date().toISOString()},'Resultado aprobado.')){dirty(feedback,false);draw()}}),button('Solicitar cambios',()=>{if(!clean(feedback.value)){say('Escribe los cambios solicitados.');return}if([...drafts].some(x=>x!==feedback)){say('Guarda o limpia los otros borradores antes de continuar.');return}if(patch(t,{HubReview:'Cambios solicitados',Estado:'Pendiente',HubFeedback:clean(feedback.value)},'Cambios registrados.')){dirty(feedback,false);draw()}}));pane.append(a)
+   a.append(lab,button('Aprobar resultado',()=>{if([...drafts].some(x=>x!==feedback)){say('Guarda o limpia los otros borradores antes de continuar.');return}if(!confirm('¿Aprobar este resultado interno? No se enviará al cliente.'))return;if(patch(t,reviewPatch(t,'approve',feedback.value),'Resultado aprobado.')){dirty(feedback,false);draw()}}),button('Solicitar cambios',()=>{if(!clean(feedback.value)){say('Escribe los cambios solicitados.');return}if([...drafts].some(x=>x!==feedback)){say('Guarda o limpia los otros borradores antes de continuar.');return}if(patch(t,reviewPatch(t,'changes',feedback.value),'Cambios registrados.')){dirty(feedback,false);draw()}}));pane.append(a)
   }
-  for(const t of tasks.filter(t=>t.HubReview==='Aprobado'&&t.HubResult)){const a=el('details');a.append(el('summary','Aprobado · '+t.Título),el('p',t.HubResult));pane.append(a)}
+  for(const t of tasks.filter(t=>Array.isArray(t.HubHistory)&&t.HubHistory.length)){const a=el('details');a.append(el('summary','Historial · '+t.Título));for(const event of t.HubHistory){const labels={submit:'Resultado recibido',approve:'Aprobado',changes:'Cambios solicitados'};a.append(el('h4',(labels[event.action]||event.action)+' · V'+event.version),el('p',event.at+' · '+event.owner),el('p',event.text||'Sin comentario'))}pane.append(a)}
  }
  let previous=selector.value;selector.onchange=()=>{if(!leave()){selector.value=previous;return}previous=selector.value;const c=selected();try{sessionStorage.setItem('ugc-hub-selection',c?.HubId||'')}catch{}tab='Ficha';draw()};draw();return box;
 }

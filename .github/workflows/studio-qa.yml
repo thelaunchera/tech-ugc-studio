@@ -35,6 +35,7 @@ jobs:
           node --test tests/workspace-handler.test.mjs
           node --test tests/studio-session-client.test.mjs
           node --test tests/creator-academy.test.mjs
+          node --test tests/academy-practice.test.mjs
           node --test tests/recording-lab.test.mjs
           node --test tests/creative-direction-lab.test.mjs
           node --test tests/professional-english-lab.test.mjs

@@ -215,6 +215,7 @@ import {createDriveMediaClient} from "./drive-media-client.js?v=upload-recovery-
 import {notificationCenter} from "./notification-center.js";
 import {makeControlTabs,matchesMessage,uniqueAlerts} from "./studio-control-tabs.js";
 import {mountAcademy} from "./creator-academy.js";
+import {mountAcademyPractice} from "./academy-practice.js?v=1";
 import {mountVideoSkills} from "./video-skills.js?v=1";
 import {mountDeliveryTools} from "./delivery-tools.js?v=1";
 import {mountCampaignBuilder} from "./campaign-builder.js?v=1";
@@ -474,6 +475,7 @@ if(active==='Video Skills'){mountVideoSkills(view,{data,save,navigate:navigateTo
 if(active==='Creator Academy'){
  const tabs=mountAcademyTabs(view,{initial:academyTab,onChange:id=>{academyTab=id;try{sessionStorage.setItem('ugc-academy-tab',id)}catch{}},onLeave:id=>{if(id==='teleprompter')stop();if(id==='english')try{globalThis.speechSynthesis?.cancel()}catch{}}});
  mountAcademy(tabs.panels.learning,data,save,navigateTo,tabs.panels.resources);
+ mountAcademyPractice(tabs.panels.learning,{data,save,navigate:navigateTo});
  mountCreativeDirection(tabs.panels.creative,data,save);
  mountPricingLab(tabs.panels.pricing,data,save);
  const resources=(data.Biblioteca||[]).filter(r=>String(r.Categoría||'').startsWith('Creator Academy'));

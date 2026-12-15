@@ -9,7 +9,7 @@ test('independent portfolio includes original SOVA, gallery, lab and contact',()
  for(const id of ['work','films','photos','lab','about','kit','contact','viewer','videoGrid','photoGrid','aiGrid'])assert.ok(html.includes('id="'+id+'"'),id);
  assert.match(html,/https:\/\/thelaunchera\.com\/demos\/sova\//);
  assert.match(html,/not a sponsored collaboration/);
- assert.match(html,/Nothing is submitted automatically/);
+ assert.match(html,/Your details are used to respond to your inquiry/);assert.match(html,/id="briefStatus"/);assert.match(js,/\/v1\/public-portfolio\/inquiry/);assert.doesNotMatch(js,/location\.href\s*=\s*['"]mailto:/);
  assert.match(html,/dailincreatesugc1@gmail\.com/);
  assert.doesNotMatch(html,/ownerbar|studio-session|indexedDB|localStorage|private.*token/i);
 });

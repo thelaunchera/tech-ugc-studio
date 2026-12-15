@@ -7,7 +7,21 @@ function show(id){const d=$(id);if(!d)return;for(const other of dialogs)if(other
 document.querySelectorAll('[data-dialog]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.dialog)));
 for(const d of dialogs){d.querySelector('.close')?.addEventListener('click',()=>d.close());d.addEventListener('click',e=>{if(e.target===d)d.close()})}
 $('viewer').addEventListener('close',()=>{$('viewerMedia').replaceChildren()});
-$('brief').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const body=tr('Brand')+': '+f.get('brand')+'\n'+tr('Business email')+': '+f.get('email')+'\n\n'+tr('Project details')+':\n'+f.get('details');location.href='mailto:dailincreatesugc1@gmail.com?subject='+encodeURIComponent((getLanguage()==='es'?'Consulta UGC — ':'UGC inquiry — ')+f.get('brand'))+'&body='+encodeURIComponent(body)});
+let inquiryRequestId=null,inquiryPayload=null;
+$('brief').addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type="submit"]'),status=$('briefStatus');if(button.disabled)return;
+ const f=new FormData(form),lang=getLanguage()==='es'?'es':'en',es=lang==='es';
+ const payload={brand:String(f.get('brand')||'').trim(),email:String(f.get('email')||'').trim(),details:String(f.get('details')||'').trim(),website:String(f.get('website')||''),lang};
+ const signature=JSON.stringify(payload);if(signature!==inquiryPayload||!inquiryRequestId){inquiryPayload=signature;inquiryRequestId=crypto.randomUUID()}
+ button.disabled=true;status.textContent=es?'Enviando solicitud…':'Sending inquiry…';
+ try{
+ const response=await fetch('/v1/public-portfolio/inquiry',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,requestId:inquiryRequestId}),redirect:'error',signal:AbortSignal.timeout(20000)});
+ const data=await response.json();
+ if(response.status===429){status.textContent=es?'Inténtalo más tarde.':'Please try again later.';return}
+ if(response.status!==202||data.accepted!==true)throw Error('not accepted');
+ form.reset();inquiryRequestId=null;inquiryPayload=null;status.textContent=es?'¡Gracias! Tu solicitud fue recibida.':'Thank you! Your inquiry has been received.';
+ }catch{status.textContent=es?'No pudimos confirmar la recepción. Inténtalo de nuevo.':'We could not confirm receipt. Please try again.'}finally{button.disabled=false}
+});
 document.addEventListener('play',event=>{if(event.target.tagName==='VIDEO')for(const v of document.querySelectorAll('video'))if(v!==event.target)v.pause()},true);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');let paused=reduce.matches;
 function motion(){document.body.classList.toggle('paused',paused);$('motionToggle').textContent=paused?'Resume motion':'Pause motion';$('motionToggle').setAttribute('aria-pressed',String(paused));translatePage()}

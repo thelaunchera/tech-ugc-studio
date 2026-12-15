@@ -1,0 +1,5 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {EMAIL_TEMPLATES,templateDefaults,validateTemplate,readTemplate,withinWorkspaceBudget} from './email-studio.js';
+test('twenty bilingual variants are valid and independent',()=>{assert.equal(EMAIL_TEMPLATES.length,10);for(const [id] of EMAIL_TEMPLATES)for(const lang of ['en','es'])assert.equal(validateTemplate(templateDefaults(id,lang)),true);const en=templateDefaults('inquiry','en');assert.equal(readTemplate([{...en,subject:'Custom'}],'inquiry','en').subject,'Custom');assert.notEqual(readTemplate([{...en,subject:'Custom'}],'inquiry','es').subject,'Custom')});
+test('reject active URLs, SVG, invalid subject and excessive workspace size',()=>{const t=templateDefaults('inquiry','en');assert.equal(validateTemplate({...t,showCta:true,ctaUrl:'javascript:alert(1)'}),false);assert.equal(validateTemplate({...t,logo:'data:image/svg+xml;base64,AAAA'}),false);assert.equal(validateTemplate({...t,subject:'x\ny'}),false);assert.equal(withinWorkspaceBudget({},[t]),true);assert.equal(withinWorkspaceBudget({Other:['x'.repeat(185000)]},[t]),false)});

@@ -1,4 +1,4 @@
-import {seasonalCollections} from './creator-settings-schema.js?v=portfolio22';
+import {seasonalCollections} from './creator-settings-schema.js?v=portfolio25';
 import {privatePhotoPicker} from './private-photo-picker.js?v=2';
 import {createDriveMediaClient,portfolioPhotoAccept,isPortfolioPhoto,preparePortfolioPhoto} from './drive-media-client.js?v=upload-recovery-5';
 const categories=['Tech & Apps','Beauty & Haircare','Fragrance','Lifestyle','AI & Creative','Wellness','Beauty & Skincare','Fashion & Accessories','Lifestyle & Wellness','Tech & Digital Products','Food & Beverage','Product Photography','Meet Dailin','AI Campaigns','Cinematic Product Videos','Creative Advertising','Product Animations','Concept Photography','Visual Storytelling','Mixed Media'];

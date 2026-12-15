@@ -248,7 +248,7 @@ function optionalMount(root,loader,name,args){
 const mountAcademyPractice=(root,...args)=>optionalMount(root,()=>import('./academy-practice.js?v=2'),'mountAcademyPractice',args);
 const mountVideoSkills=(root,...args)=>optionalMount(root,()=>import('./video-skills.js?v=3'),'mountVideoSkills',args);
 const mountDeliveryTools=(root,...args)=>optionalMount(root,()=>import('./delivery-tools.js?v=2'),'mountDeliveryTools',args);
-const mountCampaignBuilder=(root,...args)=>optionalMount(root,()=>import('./campaign-builder.js?v=2'),'mountCampaignBuilder',args);
+const mountCampaignBuilder=(root,...args)=>optionalMount(root,()=>import('./campaign-builder.js?v=3'),'mountCampaignBuilder',args);
 const mountResourceVault=(root,...args)=>optionalMount(root,()=>import('./resource-vault.js?v=2'),'mountResourceVault',args);
 function startStudio(session,lock){
  const modules=['Dashboard','Calendario','Producción','Productos','Clips','Biblioteca','Tendencias','Oportunidades','Inquiries','CRM','Creator Inbox','Campañas','Entregas','Portfolio','Ingresos','Analytics','Tareas','Ideas','Prompts','Integraciones','Notificaciones','Ajustes','Creator Academy','Video Skills'];

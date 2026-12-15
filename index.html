@@ -215,11 +215,11 @@ import {createDriveMediaClient} from "./drive-media-client.js?v=upload-recovery-
 import {notificationCenter} from "./notification-center.js";
 import {makeControlTabs,matchesMessage,uniqueAlerts} from "./studio-control-tabs.js";
 import {mountAcademy} from "./creator-academy.js";
-import {mountAcademyPractice} from "./academy-practice.js?v=1";
-import {mountVideoSkills} from "./video-skills.js?v=1";
-import {mountDeliveryTools} from "./delivery-tools.js?v=1";
-import {mountCampaignBuilder} from "./campaign-builder.js?v=1";
-import {mountResourceVault} from "./resource-vault.js?v=1";
+
+
+
+
+
 let archiveModule;
 import {mountRecordingLab} from "./recording-lab.js";
 import {mountCreativeDirection} from "./creative-direction-lab.js";
@@ -233,11 +233,23 @@ import {mountCampaignWorkspace} from "./creative-campaign-workspace.js?v=2";
 import {mountCampaignDashboard} from "./campaign-dashboard.js?v=1";
 import {integrationCenter} from "./integration-center.js";
 import {settingsCenter} from "./settings-center.js";
-import {createStudioSession} from "./studio-session-client.js?v=private-entry-1";
-import {mountStudioEntry} from "./studio-owner-access.js?v=session-recovery-3";
+import {createStudioSession} from "./studio-session-client.js?v=private-entry-2";
+import {mountStudioEntry} from "./studio-owner-access.js?v=session-recovery-4";
 import {sameRecords,recoveryPlan} from "./studio-sync-state.js";
 import {readPosition,rememberPosition,restoreSelect,safeScroll} from "./studio-view-position.js";
 if("serviceWorker" in navigator && window.isSecureContext)navigator.serviceWorker.register("./studio-sw.js").catch(console.warn);
+// Optional creative modules must not block the private session gate.
+function optionalMount(root,loader,name,args){
+ const host=document.createElement('div');
+ if(name==='mountResourceVault'||name==='mountCampaignBuilder')host.dataset.workspacePanel='overview';
+ const status=document.createElement('p');status.textContent='Cargando herramienta…';status.setAttribute('role','status');host.append(status);root.append(host);
+ void loader().then(m=>{if(!host.isConnected)return;host.replaceChildren();m[name](host,...args);}).catch(()=>{if(host.isConnected)host.textContent='Esta herramienta no pudo cargar. El resto del Studio sigue disponible. Actualiza para reintentar.';});
+}
+const mountAcademyPractice=(root,...args)=>optionalMount(root,()=>import('./academy-practice.js?v=2'),'mountAcademyPractice',args);
+const mountVideoSkills=(root,...args)=>optionalMount(root,()=>import('./video-skills.js?v=2'),'mountVideoSkills',args);
+const mountDeliveryTools=(root,...args)=>optionalMount(root,()=>import('./delivery-tools.js?v=2'),'mountDeliveryTools',args);
+const mountCampaignBuilder=(root,...args)=>optionalMount(root,()=>import('./campaign-builder.js?v=2'),'mountCampaignBuilder',args);
+const mountResourceVault=(root,...args)=>optionalMount(root,()=>import('./resource-vault.js?v=2'),'mountResourceVault',args);
 function startStudio(session,lock){
  const modules=['Dashboard','Calendario','Producción','Productos','Clips','Biblioteca','Tendencias','Oportunidades','Inquiries','CRM','Creator Inbox','Campañas','Entregas','Portfolio','Ingresos','Analytics','Tareas','Ideas','Prompts','Integraciones','Notificaciones','Ajustes','Creator Academy','Video Skills'];
 const moduleIcons={Dashboard:'dashboard.png',Calendario:'calendario.png','Producción':'produccion.png',Biblioteca:'biblioteca.png',Oportunidades:'oportunidades.png',Inquiries:'inquiries.png',CRM:'crm.png','Campañas':'campanas.png',Entregas:'entregas.png',Portfolio:'portfolio.png',Ingresos:'ingresos.png',Ideas:'ideas.png',Integraciones:'integraciones.png',Notificaciones:'notificaciones.png',Ajustes:'ajustes.png'};

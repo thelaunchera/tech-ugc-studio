@@ -1,4 +1,4 @@
-import {mountCanvaConnection} from './canva-connection.js?v=1';
+import {mountCanvaConnection} from './canva-connection.js?v=2';
 export function integrationCenter(root){
 const tools=[['Google Drive','Archivos y material original','https://drive.google.com/'],['Notion','Guiones, planificación y biblioteca','https://www.notion.so/'],['Metricool','Calendario y métricas sociales','https://app.metricool.com/'],['ElevenLabs','Voz y narración','https://elevenlabs.io/'],['Canva','Diseños editables: exporta PPTX desde Carousel Studio e importa en Canva Projects. Conecta tu cuenta para importar desde Carousel Studio.','https://www.canva.com/projects'],['CapCut','Edición de video','https://www.capcut.com/'],['GitHub','Código del Studio','https://github.com/thelaunchera/tech-ugc-studio']];
 const key='ugc-integration-links-v1';let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}

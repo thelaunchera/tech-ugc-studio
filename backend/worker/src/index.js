@@ -1,7 +1,8 @@
+import {publishInquiryTemplate} from './live-email-templates.js';
 import {canvaCallback,ownerCanva} from './canva.js';
 import {imageId,storeEmailImage,readEmailImage,sharePreviewImages,readImageJson} from './email-images.js';
 import {validateTemplate} from '../../../email-studio.js';
-import {sendPreviewEmail} from './email-preview.js';
+import {sendPreviewEmail,buildPreviewEmail} from './email-preview.js';
 import {validateInquiry,inquiryDigest,sendInquiryAcknowledgment} from './inquiries.js';
 import {summarizeWorkspace,automationTokenMatches} from './automation.js';
 import {validateCreatorSettings} from '../../../creator-settings-schema.js';
@@ -171,6 +172,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const emailImageUpload=path==='/v1/email/image-upload';
     const inquiryList=path==='/v1/inquiries';
     const emailPreview=path==='/v1/email/preview';
+    const liveEmailTemplate=path==='/v1/email/inquiry-template';
     const automationStatus=path==='/v1/automation/status';
     const publicMatch=/^\/v1\/public-portfolio\/media\/([0-9a-f-]{36})\/(?:video|photo)\.(mp4|webm|mov|jpg|png|webp)$/i.exec(path);
     const posterMatch=/^\/v1\/public-portfolio\/poster\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/i.exec(path);
@@ -215,8 +217,8 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const libraryRoute=importsRoute||mediaStatus||path==='/v1/media'||!!mediaMatch;
     const otpRoute=['/v1/session/code/send','/v1/session/code/verify'].includes(path);
     const sessionRoute=otpRoute||['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
-    if(path!=='/v1/workspace' && !nativeRoute && !uploadRoute && !syncRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute && !writeSettings && !automationStatus && !inquiryList && !emailPreview && !privateEmailImage && !emailImageUpload && !canvaRoute) return json({error:'Not found'},404,cors);
-    if(!(canvaRoute?(['/v1/canva/connect','/v1/canva/import'].includes(path)?['POST']:['GET']):(emailPreview||emailImageUpload)?['POST']:privateEmailImage?['GET']:(automationStatus||inquiryList)?['GET']:sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):writeSettings?['GET','POST']:(nativeRoute||uploadRoute||publishRoute||syncRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
+    if(path!=='/v1/workspace' && !nativeRoute && !uploadRoute && !syncRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute && !writeSettings && !automationStatus && !inquiryList && !emailPreview && !privateEmailImage && !emailImageUpload && !liveEmailTemplate && !canvaRoute) return json({error:'Not found'},404,cors);
+    if(!(liveEmailTemplate?['GET','POST']:canvaRoute?(['/v1/canva/connect','/v1/canva/import'].includes(path)?['POST']:['GET']):(emailPreview||emailImageUpload)?['POST']:privateEmailImage?['GET']:(automationStatus||inquiryList)?['GET']:sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):writeSettings?['GET','POST']:(nativeRoute||uploadRoute||publishRoute||syncRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
     // Browser mutations require the exact trusted Origin, including cookie-authenticated writes.
     if(request.method!=='GET'&&origin!==env.STUDIO_ORIGIN)return json({error:'Forbidden'},403,cors);
@@ -289,6 +291,16 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       if(privateEmailImage){if(!imageId('email-image:'+privateEmailImage[1]))return json({error:'Not found'},404,cors);return await readEmailImage(sql,env,subject,privateEmailImage[1],false)||json({error:'Not found'},404,cors);}
       if(emailImageUpload){try{const body=await readImageJson(request);const ref=await storeEmailImage(sql,env,subject,body?.image);return json({ref},201,cors)}catch{return json({error:'Image invalid or storage limit reached'},400,cors)}}
       if(canvaRoute)return ownerCanva({path,request,env,sql,subject,session:token,fetcher:authRequest,readJson:boundedJson,cors});
+      if(liveEmailTemplate){
+        if(request.method==='GET'){const rows=await sql`SELECT * FROM ugc.read_inquiry_template_status(${env.AUTH_ISSUER},${subject})`;return json({versions:rows},200,cors);}
+        try{
+          const body=await boundedJson(request);
+          if(body?.action==='reset'&&['en','es'].includes(body.lang)){const [row]=await sql`SELECT ugc.reset_inquiry_template(${env.AUTH_ISSUER},${subject},${body.lang}) AS reset`;return json({state:row?.reset?'default':'failed'},row?.reset?200:400,cors);}
+          if(body?.action!=='activate')throw Error();
+          const version=await publishInquiryTemplate(sql,env,subject,body.template);
+          return json({state:'active',version},201,cors);
+        }catch{return json({error:'Invalid template or activation unavailable'},400,cors);}
+      }
       if(emailPreview){
         let body;try{body=await boundedJson(request);if(!body||typeof body!=='object'||Array.isArray(body)||!body.template||Object.keys(body).some(k=>!['template','requestId'].includes(k)))throw Error();}catch{return json({error:'Invalid preview'},400,cors);}
         try{if(!validateTemplate(body.template)||!imageId('email-image:'+body.requestId))throw Error();if(!env.UGC_RESEND_API_KEY)return json({error:'Preview unavailable'},503,cors);const urls=await sharePreviewImages(sql,env,subject,body.template);const result=await sendPreviewEmail({template:body.template,id:body.requestId,env,urls,request:authRequest});return json(result,result.state==='accepted'?202:result.state==='limited'?429:503,cors);}catch{return json({error:'Preview unavailable or invalid'},400,cors);}
@@ -339,7 +351,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
  if(!gmailConfigured(env))return path==='/v1/gmail/status'?json({state:'configuration_required'},200,cors):json({error:'Gmail unavailable'},503,cors);
  let input;if(path==='/v1/gmail/draft'){
   try{input=await boundedJson(request)}catch{return json({error:'Invalid request'},400,cors)}
-  if(!emailValid(input?.to)||typeof input.subject!=='string'||!input.subject.trim()||input.subject.length>120||/[\r\n\u0000]/.test(input.subject)||typeof input.body!=='string'||!input.body.trim()||input.body.length>20000)return json({error:'Invalid message'},400,cors);
+  if(!emailValid(input?.to)||typeof input.subject!=='string'||!input.subject.trim()||input.subject.length>(input.studioTemplate?180:120)||/[\r\n\u0000]/.test(input.subject)||typeof input.body!=='string'||!input.body.trim()||input.body.length>20000)return json({error:'Invalid message'},400,cors);
  }
  let access;try{access=await gmailAccess(env,authRequest)}catch{return json({state:'authorization_required'},path==='/v1/gmail/status'?200:503,cors)}
  if(path==='/v1/gmail/status')return json({state:'ready',email:access.email,mode:'draft'},200,cors);
@@ -368,8 +380,18 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
  const boundary='ugc-'+crypto.randomUUID();const encode=v=>b64text(v).match(/.{1,76}/g).join('\r\n');
  mime=['From: Dailin Creates UGC <'+access.email+'>','To: '+input.to,'Subject: '+encodedSubject,'MIME-Version: 1.0','Content-Type: multipart/alternative; boundary="'+boundary+'"','','--'+boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',body,'--'+boundary,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',encode(html),'--'+boundary+'--',''].join('\r\n');
  }
+ if(input.studioTemplate){
+  try{
+   const t=input.studioTemplate;
+   if(t.template==='inquiry'||!validateTemplate(t)||t.subject!==input.subject||t.body!==input.body||t.lang!==input.lang||input.brandActions||input.brandKind)throw Error();
+   const urls=await sharePreviewImages(sql,env,subject,t);
+   const message=buildPreviewEmail(t,urls);
+   const boundary='ugc-'+crypto.randomUUID();const encode=v=>b64text(v.replace(/\r?\n/g,'\r\n')).match(/.{1,76}/g).join('\r\n');
+   mime=['From: Dailin Creates UGC <'+access.email+'>','To: '+input.to,'Subject: '+encodedSubject,'MIME-Version: 1.0','Content-Type: multipart/alternative; boundary="'+boundary+'"','','--'+boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',encode(message.text),'--'+boundary,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',encode(message.html),'--'+boundary+'--',''].join('\r\n');
+  }catch{return json({error:'Invalid Studio template or image unavailable'},400,cors);}
+ }
  const raw=b64text(mime).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
- try{const response=await authRequest('https://gmail.googleapis.com/gmail/v1/users/me/drafts',{method:'POST',headers:{...access.headers,'Content-Type':'application/json'},body:JSON.stringify({message:{raw}}),redirect:'error',signal:AbortSignal.timeout(15000)});if(!response.ok)return json({error:'Draft not confirmed'},502,cors);const result=await response.json();if(typeof result.id!=='string'||!result.id)return json({error:'Draft not confirmed'},502,cors);return json({state:'draft_created',draftId:result.id,branded:input.brandActions===true||['contact','review','final','renewal'].includes(input.brandKind)},201,cors)}catch{return json({error:'Draft status unknown; check Gmail before retrying'},502,cors)}
+ try{const response=await authRequest('https://gmail.googleapis.com/gmail/v1/users/me/drafts',{method:'POST',headers:{...access.headers,'Content-Type':'application/json'},body:JSON.stringify({message:{raw}}),redirect:'error',signal:AbortSignal.timeout(15000)});if(!response.ok)return json({error:'Draft not confirmed'},502,cors);const result=await response.json();if(typeof result.id!=='string'||!result.id)return json({error:'Draft not confirmed'},502,cors);return json({state:'draft_created',draftId:result.id,branded:!!input.studioTemplate||input.brandActions===true||['contact','review','final','renewal'].includes(input.brandKind)},201,cors)}catch{return json({error:'Draft status unknown; check Gmail before retrying'},502,cors)}
  }
  if(importsRoute){const rows=await sql`SELECT * FROM ugc.read_pending_imports(${env.AUTH_ISSUER},${subject})`;return json({imports:rows.map(r=>({key:r.import_key,records:r.payload}))},200,cors);}
       if(syncRoute){

@@ -3,3 +3,6 @@ Local-first montage, not a CapCut clone. 12 clips, 120 seconds, 150 MiB/project,
 
 ## Overlay QA
 Two independently timed, muted image/video overlays, six blend modes, static or linear keyframed transform and geometric masks. Main timeline controls output duration, overlays outside its bounds are not rendered. Verify PNG alpha, video overlay sync, mask reveal of lower clip, blend appearance, and export with audio on real iPhone/iPad. Main-track cross-dissolve overlap and automatic cutout are not implemented.
+
+## Advanced tools
+Undo/redo (session history), shared cross-dissolve timeline (up to 0.5s), color correction, chroma key, title styles and entrance animations, audio fades, safe-area guides, four edit presets, optional 1080p (device dependent). Verify frame timing, audio transitions and decoding on iPhone and iPad, especially simultaneous video streams and pixel-based filters. Original files remain local. Reverse and freeze frame still pending.

@@ -91,11 +91,18 @@ async function nativeUpload(request){
  let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
  return {name,mime,base64:btoa(binary)};
 }
+// Native decoding avoids a per-byte callback on multi-megabyte images.
+export function decodeNativePayload(payload){
+ if(typeof Uint8Array.fromBase64==='function')return Uint8Array.fromBase64(payload);
+ const binary=atob(payload);const bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ return bytes;
+}
 async function readStoredMedia(sql,env,subject,media,range,publicRead,legacy){
  if(!String(media.drive_file_id).startsWith('native-'))return legacy(env,media,range);
  const rows=await sql`SELECT * FROM ugc.read_native_media(${env.AUTH_ISSUER},${subject},${media.drive_file_id},${publicRead})`;
  if(!rows.length)throw Error('Missing native media');
- const bytes=Uint8Array.from(atob(rows[0].payload.replace(/\s/g,'')),c=>c.charCodeAt(0));const size=bytes.length;
+ const bytes=decodeNativePayload(rows[0].payload);const size=bytes.length;
  if(size!==Number(media.size_bytes))throw Error('Incomplete media');
  let start=0,end=size-1;
  if(range!==null){const m=/^bytes=(\d*)-(\d*)$/.exec(range);if(!m||(!m[1]&&!m[2]))return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});if(!m[1]){const n=Number(m[2]);if(!Number.isSafeInteger(n)||n<1)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});start=Math.max(0,size-n)}else{start=Number(m[1]);end=m[2]?Math.min(size-1,Number(m[2])):size-1}if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}})}
@@ -136,13 +143,13 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       if(!configured(env))return json({error:'Portfolio unavailable'},503,cors);
       try{
         const sql=connect(env);
-        if(showcaseMatch){const rows=await sql`SELECT * FROM ugc.read_showcase_cover(${env.AUTH_ISSUER},${env.OWNER_SUBJECT},${showcaseMatch[1]},${showcaseMatch[2]}::uuid)`;if(!rows.length||!['image/jpeg','image/png','image/webp'].includes(rows[0].mime_type))return json({error:'Not found'},404,cors);return new Response(Uint8Array.from(atob(rows[0].payload.replace(/\s/g,'')),c=>c.charCodeAt(0)),{headers:{...cors,'Content-Type':rows[0].mime_type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'}})}
+        if(showcaseMatch){const rows=await sql`SELECT * FROM ugc.read_showcase_cover(${env.AUTH_ISSUER},${env.OWNER_SUBJECT},${showcaseMatch[1]},${showcaseMatch[2]}::uuid)`;if(!rows.length||!['image/jpeg','image/png','image/webp'].includes(rows[0].mime_type))return json({error:'Not found'},404,cors);return new Response(decodeNativePayload(rows[0].payload),{headers:{...cors,'Content-Type':rows[0].mime_type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'}})}
         if(posterMatch){
           const valid=id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
           if(!valid(posterMatch[1])||!valid(posterMatch[2]))return json({error:'Not found'},404,cors);
           const rows=await sql`SELECT * FROM ugc.read_portfolio_poster(${env.AUTH_ISSUER},${env.OWNER_SUBJECT},${posterMatch[1]}::uuid,${posterMatch[2]}::uuid)`;
           if(!rows.length||!['image/jpeg','image/png','image/webp'].includes(rows[0].mime_type))return json({error:'Not found'},404,cors);
-          const bytes=Uint8Array.from(atob(rows[0].payload.replace(/\s/g,'')),c=>c.charCodeAt(0));
+          const bytes=decodeNativePayload(rows[0].payload);
           return new Response(bytes,{headers:{...cors,'Content-Type':rows[0].mime_type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'}});
         }
         if(publicSettings){const rows=await sql`SELECT * FROM ugc.read_creator_settings(${env.AUTH_ISSUER},${env.OWNER_SUBJECT})`;const settings=validateCreatorSettings(rows[0]?.settings||{});if(settings.showRates!==true){delete settings.kitRates;delete settings.kitRatesEs}if(settings.showStats!==true){delete settings.kitStats;delete settings.kitStatsEs}return json({settings},200,cors)}

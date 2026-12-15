@@ -1,5 +1,5 @@
-import {loadCreatorSettings} from './settings.js?v=18';
-import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=7';
+import {loadCreatorSettings} from './settings.js?v=25';
+import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=8';
 initLanguage();
 const $=id=>document.getElementById(id);
 const dialogs=[...document.querySelectorAll('dialog')];

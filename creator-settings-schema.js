@@ -26,6 +26,49 @@ export function validateMediaPresentation(value){
   }if(Object.keys(row).length)out[id]=row;
  }if(JSON.stringify(out).length>14000)throw Error('Media settings too large');return out;
 }
+export const heroElementTypes=['text','sparkle','star','ring','oval','line','arrow','bow','heart','snowflake'];
+export function validateHeroElements(value){
+ if(!Array.isArray(value)||value.length>16)throw Error('Invalid hero elements');
+ const seen=new Set();return value.map(e=>{
+  if(!e||typeof e!=='object'||Object.keys(e).some(k=>!['id','type','text','textEs','x','y','size','rotation','opacity','color','layer','visible','devices'].includes(k))||!/^[-0-9a-f]{36}$/i.test(e.id||'')||seen.has(e.id)||!heroElementTypes.includes(e.type))throw Error('Invalid hero element');
+  seen.add(e.id);const limits={x:[0,100],y:[0,100],size:[3,45],rotation:[-180,180],opacity:[10,100]};
+  for(const [k,[min,max]] of Object.entries(limits))if(!Number.isInteger(e[k])||e[k]<min||e[k]>max)throw Error('Invalid element range');
+  if(!/^#[0-9a-f]{6}$/i.test(e.color||'')||!['behind','front'].includes(e.layer)||typeof e.visible!=='boolean'||!Array.isArray(e.devices)||!e.devices.length||e.devices.some(d=>!['phone','tablet','desktop'].includes(d)))throw Error('Invalid element style');
+  for(const k of ['text','textEs'])if(typeof e[k]!=='string'||e[k].length>100||/[\u0000-\u001f]/.test(e[k]))throw Error('Invalid element text');
+  return {...e,devices:[...new Set(e.devices)]};
+ });
+}
+export const textureTypes=['original','inherit','solid','grain','linen','canvas','marble','grid','festive','stripes'];
+export const appearanceTargets=['global','hero','meet','ticker','films','photos','lab','work','content-style','formats','services','process','why','about','kit','contact','footer'];
+export const texturePresets={
+ 'Soft Editorial':{texture:'grain',base:'#faf8f3',ink:'#344531',accent:'#aab49c',intensity:20},
+ 'Olive Minimal':{texture:'linen',base:'#e8ebdf',ink:'#344531',accent:'#78866d',intensity:18},
+ 'Warm Paper':{texture:'canvas',base:'#f5ebdc',ink:'#493c31',accent:'#bca88c',intensity:15},
+ 'Holiday Campaign':{texture:'festive',base:'#f8f2e7',ink:'#344531',accent:'#b49863',intensity:28},
+ 'Romantic Valentine':{texture:'grain',base:'#fae9e8',ink:'#743e4b',accent:'#c28791',intensity:23}
+};
+export function validateAppearance(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid appearance');
+ const out={};for(const [target,row] of Object.entries(value)){
+  if(!appearanceTargets.includes(target)||!row||typeof row!=='object'||Array.isArray(row))throw Error('Invalid appearance target');
+  const style={};for(const [key,v] of Object.entries(row)){
+   if(key==='texture'){if(!textureTypes.includes(v))throw Error('Invalid texture')}
+   else if(['base','ink','accent'].includes(key)){if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))throw Error('Invalid appearance color')}
+   else if(['intensity','stripeWidth','stripeGap','angle'].includes(key)){const limits={intensity:[0,100],stripeWidth:[1,100],stripeGap:[1,100],angle:[0,180]}[key];if(!Number.isInteger(v)||v<limits[0]||v>limits[1])throw Error('Invalid appearance range')}
+   else if(key==='font'){if(!fonts.heading.includes(v))throw Error('Invalid appearance font')}
+   else throw Error('Unknown appearance field');
+   style[key]=v;
+  }out[target]=style;
+ }return out;
+}
+export function validateDesktopType(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid desktop type');
+ const out={};for(const [key,v] of Object.entries(value)){if(!['hero','heading','subheading','body','stripe'].includes(key)||!Number.isInteger(v)||v<75||v>150)throw Error('Invalid desktop type size');out[key]=v}return out;
+}
+export function validateStripeCopy(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid stripe copy');
+ const out={};for(const [target,row] of Object.entries(value)){if(!['content-style','why','ticker'].includes(target)||!row||typeof row!=='object'||Array.isArray(row))throw Error('Invalid stripe target');const allowed=target==='ticker'?['item1','item2','item3','item4']:['kicker','title','accent',...Array.from({length:6},(_,i)=>'item'+(i+1))];const fields={};for(const [key,v] of Object.entries(row)){if(!allowed.includes(key.replace(/Es$/,''))||typeof v!=='string'||v.length>120||/[\u0000-\u001f]/.test(v))throw Error('Invalid stripe text');fields[key]=v}out[target]=fields}return out;
+}
 export function validateCreatorSettings(input){
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Invalid settings');
  const out={};for(const [k,v] of Object.entries(input)){
@@ -33,6 +76,10 @@ export function validateCreatorSettings(input){
  else if(Object.hasOwn(socialFields,k)){if(typeof v!=='string'||v.length>300)throw Error('Invalid social link');if(v){const u=new URL(v);const allowed={instagramUrl:['instagram.com','www.instagram.com'],tiktokUrl:['tiktok.com','www.tiktok.com'],youtubeUrl:['youtube.com','www.youtube.com']}[k];if(u.protocol!=='https:'||!allowed.includes(u.hostname)||u.username||u.password||u.port||u.search||u.hash||u.pathname==='/'||!/^\/[a-zA-Z0-9_.@/-]+$/.test(u.pathname))throw Error('Invalid social link')}out[k]=v}
  else if(k==='categoryLabels'){if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length>20)throw Error('Invalid category labels');const labels={};for(const [category,entry] of Object.entries(v)){if(!portfolioCategories.includes(category)||!entry||typeof entry!=='object'||Array.isArray(entry))throw Error('Invalid category');const row={};for(const [lang,label] of Object.entries(entry)){if(!['en','es'].includes(lang)||typeof label!=='string'||label.length>80||/[\u0000-\u001f]/.test(label))throw Error('Invalid category label');if(label.trim())row[lang]=label.trim()}if(Object.keys(row).length)labels[category]=row}out[k]=labels}
  else if(k==='customCategories'){if(!Array.isArray(v)||v.length>20)throw Error('Invalid custom categories');const seen=new Set();out[k]=v.map(entry=>{if(!entry||typeof entry!=='object'||Object.keys(entry).some(k=>!['id','en','es'].includes(k))||typeof entry.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entry.id)||seen.has(entry.id)||typeof entry.en!=='string'||!entry.en.trim()||entry.en.length>80||typeof entry.es!=='string'||entry.es.length>80)throw Error('Invalid custom category');seen.add(entry.id);return {id:entry.id,en:entry.en.trim(),es:entry.es.trim()}})}
+ else if(k==='appearance'){out[k]=validateAppearance(v)}
+ else if(k==='desktopType'){out[k]=validateDesktopType(v)}
+ else if(k==='stripeCopy'){out[k]=validateStripeCopy(v)}
+ else if(k==='heroElements'){out[k]=validateHeroElements(v)}
  else if(k==='heroSync'){if(typeof v!=='boolean')throw Error('Invalid hero sync');out[k]=v}
  else if(k==='heroDesign'){if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid hero design');const outDesign={};for(const [device,entry] of Object.entries(v)){if(!['desktop','tablet','phone'].includes(device)||!entry||typeof entry!=='object'||Array.isArray(entry))throw Error('Invalid device');const row={};for(const [key,value] of Object.entries(entry)){const limits={photoScale:[50,200],photoX:[-50,50],photoY:[-50,50],textScale:[50,180],textX:[-50,50],textY:[-50,50],overlap:[0,70]};if(Object.hasOwn(limits,key)){if(!Number.isInteger(value)||value<limits[key][0]||value>limits[key][1])throw Error('Invalid hero range');row[key]=value}else if(key==='layer'){if(!['front','behind'].includes(value))throw Error('Invalid layer');row[key]=value}else if(key==='font'){if(!fonts.heading.includes(value))throw Error('Invalid font');row[key]=value}else if(key==='color'){if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value))throw Error('Invalid color');row[key]=value}else throw Error('Invalid hero field')}outDesign[device]=row}out[k]=outDesign}
  else if(k==='heroCopy'){if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid hero copy');const copy={};for(const [key,value] of Object.entries(v)){if(!['title','accent','kicker','signature','titleEs','accentEs','kickerEs','signatureEs'].includes(key)||typeof value!=='string'||value.length>120||/[\u0000-\u001f]/.test(value))throw Error('Invalid hero text');copy[key]=value}out[k]=copy}

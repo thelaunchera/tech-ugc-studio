@@ -1,3 +1,30 @@
+// Prepare a portfolio-ready copy without changing the original on the device.
+export const portfolioPhotoAccept='image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,.jpg,.jpeg,.png,.webp';
+export function isPortfolioPhoto(file){
+ return !!file&&(/^(image\/(jpeg|png|webp|heic|heif|heic-sequence|heif-sequence))$/i.test(file.type||'')||((!file.type||file.type==='application/octet-stream')&&/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name||'')));
+}
+export async function preparePortfolioPhoto(file){
+ if(!isPortfolioPhoto(file)||!file.size)throw Error('Selecciona una fotografía JPG, PNG, WebP o HEIC.');
+ const supported=['image/jpeg','image/png','image/webp'].includes(file.type);
+ if(supported&&file.size<=3*1048576)return file;
+ if(file.size>50*1048576)throw Error('La foto original supera 50 MB. Usa una copia más pequeña.');
+ if(typeof document==='undefined'||typeof Image==='undefined')throw Error('No se pudo preparar esta foto en el dispositivo.');
+ const source=URL.createObjectURL(file);const img=new Image();
+ try{
+  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('No se pudo abrir esta foto. Exporta una copia JPG desde Fotos e inténtalo de nuevo.'));img.src=source});
+  if(!img.naturalWidth||!img.naturalHeight)throw Error('No se pudo leer la fotografía.');
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)throw Error('No se pudo preparar la foto.');
+  const transparent=/png|webp/i.test(file.type||file.name);const mime=transparent?'image/webp':'image/jpeg';
+  for(const edge of [2048,1600,1200]){
+   const scale=Math.min(1,edge/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   for(const quality of [.9,.8,.7]){
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,mime,quality));
+    if(blob&&['image/jpeg','image/png','image/webp'].includes(blob.type)&&blob.size>0&&blob.size<=3*1048576){const ext=blob.type==='image/jpeg'?'jpg':blob.type==='image/webp'?'webp':'png';const name=(file.name||'photo').replace(/\.[^.]+$/,'').slice(0,220)+'.'+ext;return new File([blob],name,{type:blob.type,lastModified:file.lastModified})}
+   }
+  }
+  throw Error('La foto sigue siendo demasiado grande. Prueba una copia más pequeña.');
+ }finally{img.onload=img.onerror=null;URL.revokeObjectURL(source)}
+}
 // Browser adapter; host supplies a short-lived authenticated token.
 // No credentials or upload session URLs are persisted or logged.
 export function createDriveMediaClient({apiOrigin,getToken,sessionMode=false,request=fetch}){
@@ -31,18 +58,19 @@ export function createDriveMediaClient({apiOrigin,getToken,sessionMode=false,req
   async download(item,{signal}={}){
    if(!item||typeof item.mediaId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.mediaId)||!Number.isSafeInteger(item.sizeBytes)||item.sizeBytes<1||item.sizeBytes>104857600||typeof item.filename!=='string'||!item.filename||item.filename.length>255||!['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/quicktime','video/webm'].includes(item.mimeType))throw Error('Invalid media');
    const res=await get('/v1/media/'+encodeURIComponent(item.mediaId)+'/content',signal);
-   if(res.status!==200||res.headers.get('Content-Type')?.split(';')[0]!==item.mimeType||Number(res.headers.get('Content-Length'))!==item.sizeBytes||!res.body){await res.body?.cancel();throw Error('Unexpected file response');}
+   if(res.status!==200||res.headers.get('Content-Type')?.split(';')[0]!==item.mimeType||(res.headers.has('Content-Length')&&Number(res.headers.get('Content-Length'))!==item.sizeBytes)||!res.body){await res.body?.cancel();throw Error('Unexpected file response');}
    const reader=res.body.getReader();const chunks=[];let total=0;
    try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>item.sizeBytes){await reader.cancel();throw Error('Unexpected file size');}chunks.push(value);}}finally{reader.releaseLock();}
    if(total!==item.sizeBytes)throw Error('Incomplete download');
    return new File(chunks,item.filename,{type:item.mimeType});
   },
   async upload(file,{onProgress=()=>{},signal}={}){
+   if(isPortfolioPhoto(file))file=await preparePortfolioPhoto(file);
    if(!(file instanceof Blob)||!file.name||file.size<1||file.size>16777216||!['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/quicktime','video/webm'].includes(file.type))throw Error('Selecciona una foto o video compatible de hasta 16 MiB.');
    onProgress({phase:'uploading',percent:5});
-   const controller=new AbortController();const cancel=()=>controller.abort();if(signal?.aborted)cancel();else signal?.addEventListener('abort',cancel,{once:true});const timer=setTimeout(cancel,45000);try{
+   const controller=new AbortController();const cancel=()=>controller.abort();if(signal?.aborted)cancel();else signal?.addEventListener('abort',cancel,{once:true});const timer=setTimeout(cancel,90000);try{
    const response=await request(new URL('/v1/media/native',base),{method:'POST',headers:{...await authHeaders(),'Content-Type':file.type,'X-Media-Name':encodeURIComponent(file.name)},body:file,signal:controller.signal,credentials:sessionMode?'include':'omit',redirect:'error',cache:'no-store'});
-   if(!response.ok)throw Error(response.status===401?'Inicia sesión':response.status===413?'Espacio de biblioteca agotado':response.status===400?'El servidor rechazó el formato o tamaño del archivo':response.status===403?'El servidor rechazó el origen de la solicitud':response.status===404?'Ruta de subida no disponible':response.status===503?'Servicio de archivos temporalmente no disponible':'No se pudo guardar el archivo (HTTP '+response.status+').');
+   if(!response.ok)throw Error(response.status===401?'Inicia sesión':response.status===413?'La biblioteca alcanzó su límite de espacio o el archivo es demasiado grande':response.status===400?'El servidor rechazó el formato o tamaño del archivo':response.status===403?'El servidor rechazó el origen de la solicitud':response.status===404?'Ruta de subida no disponible':response.status===503?'Servicio de archivos temporalmente no disponible':'No se pudo guardar el archivo (HTTP '+response.status+').');
    const result=await response.json();if(!result.mediaId)throw Error('Guardado no confirmado');
    onProgress({phase:'saved',percent:100});if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('ugc-private-media-saved',{detail:result}));return result;
    }catch(err){if(controller.signal.aborted)throw Error('No se confirmó la subida. Comprueba la biblioteca antes de reintentar.');throw err;}finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);}

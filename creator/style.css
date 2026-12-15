@@ -310,3 +310,16 @@ html[data-gallery-layout=carousel] #films #videoGrid,html[data-gallery-layout=ca
 html[data-gallery-layout=carousel] #photoGrid .media-card,html[data-gallery-layout=carousel] #aiGrid .media-card,html[data-gallery-layout=carousel] #videoGrid .media-card{flex:0 0 min(43vw,220px)}
 html[data-gallery-layout=carousel] #aiGrid .campaign-group{flex:0 0 100%}
 html[data-gallery-layout=carousel] #videoGrid:empty,html[data-gallery-layout=carousel] #photoGrid:empty,html[data-gallery-layout=carousel] #aiGrid:empty{display:none}
+
+/* Optional Hero layers: decorative elements never alter the approved composition. */
+.hero{position:relative;isolation:isolate;container-type:inline-size}
+.hero-elements{position:absolute;inset:0 0 58px;pointer-events:none;overflow:hidden}
+.hero-elements[data-layer=behind]{z-index:0}
+.hero-elements[data-layer=front]{z-index:3}
+.hero-element{position:absolute;display:grid;place-items:center;min-width:0;text-align:center;transform-origin:center;user-select:none}
+.hero-element svg{display:block;width:100%;height:auto;overflow:visible}
+.hero-element[data-kind=text]{font-family:var(--creator-heading,Georgia,serif);line-height:1.15;overflow-wrap:anywhere;white-space:normal;letter-spacing:.015em}
+.hero-minimal-actions{position:relative;z-index:4}
+html[data-hero-drag] .hero-element{pointer-events:auto;touch-action:none;cursor:grab;outline:1px dashed #68846b}
+html[data-hero-drag] .hero-element:active{cursor:grabbing}
+.hero[data-hero-loading=true] .hero-elements{visibility:hidden}

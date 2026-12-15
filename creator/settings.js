@@ -18,7 +18,7 @@ export function applyCreatorSettings(input){
  for(const id of ['films','photos','lab','work','content-style','formats','services','process','why','about','meet','kit']){const hidden=(s.hiddenSections||[]).includes(id);if(id==='kit'){for(const b of document.querySelectorAll('[data-dialog="kit"]'))b.hidden=hidden;const d=document.getElementById('kit');if(hidden&&d?.open)d.close()}else{const n=document.getElementById(id);if(n)n.hidden=hidden;for(const a of document.querySelectorAll('a[href="#'+id+'"]'))a.hidden=hidden}}
  for(const [key,id] of [['instagramUrl','instagramLink'],['tiktokUrl','tiktokLink'],['youtubeUrl','youtubeLink']]){for(const link of document.querySelectorAll('#'+id+', [data-social="'+key+'"]')){link.hidden=!s[key];if(s[key])link.href=s[key];else link.removeAttribute('href')}}
  for(const key of Object.keys(galleryDefaults))root.dataset[key]=s[key]??galleryDefaults[key];
- window.dispatchEvent(new CustomEvent('creator-media-settings',{detail:{covers:s.showcaseCovers||{},media:s.mediaPresentation||{},labels:s.categoryLabels||{},custom:s.customCategories||[]}}));
+ window.dispatchEvent(new CustomEvent('creator-media-settings',{detail:{privatePreview:draftActive,covers:s.showcaseCovers||{},media:s.mediaPresentation||{},labels:s.categoryLabels||{},custom:s.customCategories||[]}}));
  return true;
 }
 let draftActive=false;

@@ -3,7 +3,7 @@ import {scene} from './carousel-art.js?v=1';
 export const fonts=['Arial','Georgia','Helvetica','Verdana','Trebuchet MS','Times New Roman','Courier New','Palatino','Impact','Futura'];
 export const geometries=['rect','roundRect','ellipse','triangle','diamond','star5','heart','rightArrow'];
 export const MAX_LAYERS=24;
-const num=(v,min,max,f)=>Number.isFinite(v)?Math.round(Math.min(max,Math.max(min,v))*100)/100:f;
+const num=(v,min,max,f)=>Number.isFinite(v)?(Math.round(Math.min(max,Math.max(min,v))*100)/100||0):f;
 const col=(v,f='#191919')=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v:f;
 const photoId=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/i.test(v);
 const text=(v,n)=>typeof v==='string'?v.slice(0,n):'';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectTasks,newSteps,done,workRequest,reviewPatch,handoffId,importHandoff} from '../project-hub.js';
+import {projectTasks,newSteps,done,workRequest,reviewPatch,handoffId,importHandoff,taskMetadata} from '../project-hub.js';
 test('project tasks use stable campaign identity, not brand or title',()=>{
  const c={HubId:'a',Título:'Launch'};
  const d={Tareas:[{HubCampaignId:'a',Título:'One'},{HubCampaignId:'b',Título:'Two'},{Título:'Unassigned'}]};
@@ -36,4 +36,11 @@ test('AI handoff is scoped to task and next version',()=>{
  assert.equal(importHandoff(raw,{...t,HubVersion:3}),null);
  assert.equal(importHandoff('invalid',t),null);
  assert.match(workRequest({Título:'Demo'},t),/task-1:3/);
+});
+
+test('task metadata rejects impossible dates and unknown priorities',()=>{
+ assert.deepEqual(taskMetadata(' Script ','2026-12-15','Alta'),{Título:'Script',Fecha:'2026-12-15',Prioridad:'Alta'});
+ assert.equal(taskMetadata('Script','2026-02-30','Alta'),null);
+ assert.equal(taskMetadata('Script','','unknown'),null);
+ assert.equal(taskMetadata('','','Normal'),null);
 });

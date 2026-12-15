@@ -1,3 +1,4 @@
+import {sendPreviewEmail} from './email-preview.js';
 import {validateInquiry,inquiryDigest,sendInquiryAcknowledgment} from './inquiries.js';
 import {summarizeWorkspace,automationTokenMatches} from './automation.js';
 import {validateCreatorSettings} from '../../../creator-settings-schema.js';
@@ -162,6 +163,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       }catch{return json({error:'Service unavailable'},503,cors)}
     }
     const inquiryList=path==='/v1/inquiries';
+    const emailPreview=path==='/v1/email/preview';
     const automationStatus=path==='/v1/automation/status';
     const publicMatch=/^\/v1\/public-portfolio\/media\/([0-9a-f-]{36})\/(?:video|photo)\.(mp4|webm|mov|jpg|png|webp)$/i.exec(path);
     const posterMatch=/^\/v1\/public-portfolio\/poster\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/i.exec(path);
@@ -205,8 +207,8 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     const libraryRoute=importsRoute||mediaStatus||path==='/v1/media'||!!mediaMatch;
     const otpRoute=['/v1/session/code/send','/v1/session/code/verify'].includes(path);
     const sessionRoute=otpRoute||['/v1/session/login','/v1/session','/v1/session/logout'].includes(path);
-    if(path!=='/v1/workspace' && !nativeRoute && !uploadRoute && !syncRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute && !writeSettings && !automationStatus && !inquiryList) return json({error:'Not found'},404,cors);
-    if(!((automationStatus||inquiryList)?['GET']:sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):writeSettings?['GET','POST']:(nativeRoute||uploadRoute||publishRoute||syncRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
+    if(path!=='/v1/workspace' && !nativeRoute && !uploadRoute && !syncRoute && !libraryRoute && !sessionRoute && !gmailRoute && !publishRoute && !writeSettings && !automationStatus && !inquiryList && !emailPreview) return json({error:'Not found'},404,cors);
+    if(!(emailPreview?['POST']:(automationStatus||inquiryList)?['GET']:sessionRoute?(path==='/v1/session'?['GET']:['POST']):gmailRoute?(path==='/v1/gmail/draft'?['POST']:['GET']):writeSettings?['GET','POST']:(nativeRoute||uploadRoute||publishRoute||syncRoute)?['POST']:libraryRoute?['GET']:['GET','PUT']).includes(request.method)) return json({error:'Method not allowed'},405,cors);
     if(!configured(env)) return json({error:'Service unavailable'},503,cors);
     // Browser mutations require the exact trusted Origin, including cookie-authenticated writes.
     if(request.method!=='GET'&&origin!==env.STUDIO_ORIGIN)return json({error:'Forbidden'},403,cors);
@@ -274,6 +276,10 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       }
       const subject=env.ENABLE_SESSIONS==='true'?await sessionIdentity(sql,token,env):await authenticate(request,env);
       if(!subject)return json({error:'Unauthorized'},401,cors);
+      if(emailPreview){
+        let body;try{body=await boundedJson(request);if(!body||typeof body!=='object'||Array.isArray(body)||!body.template||Object.keys(body).some(k=>!['template','requestId'].includes(k)))throw Error();}catch{return json({error:'Invalid preview'},400,cors);}
+        try{const result=await sendPreviewEmail({template:body.template,id:body.requestId,env,request:authRequest});return json(result,result.state==='accepted'?202:result.state==='limited'?429:503,cors);}catch{return json({error:'Preview unavailable or invalid'},400,cors);}
+      }
       if(inquiryList){const offset=Number(new URL(request.url).searchParams.get('offset')||'0');if(!Number.isSafeInteger(offset)||offset<0||offset>10000)return json({error:'Invalid request'},400,cors);const rows=await sql`SELECT * FROM ugc.list_portfolio_inquiries(${env.AUTH_ISSUER},${subject},${offset})`;return json({items:rows,next:rows.length===50?offset+50:null,acknowledgmentConfigured:!!env.UGC_RESEND_API_KEY},200,cors);}
       if(automationStatus){const rows=await sql`SELECT * FROM ugc.read_workspace(${env.AUTH_ISSUER},${subject})`;return json({summary:summarizeWorkspace(rows[0]?.payload,Number(rows[0]?.revision)),serviceCredentialConfigured:typeof env.UGC_AUTOMATION_TOKEN==='string'&&env.UGC_AUTOMATION_TOKEN.length>=32},200,cors)}
       if(nativeRoute){let input;try{input=await nativeUpload(request)}catch{return json({error:'Invalid file or maximum 16 MiB exceeded'},400,cors)}const rows=await sql`SELECT * FROM ugc.save_native_media(${env.AUTH_ISSUER},${subject},${input.name},${input.mime},${input.base64})`;return rows.length?json({mediaId:rows[0].media_id,filename:rows[0].filename,mimeType:rows[0].mime_type,sizeBytes:Number(rows[0].size_bytes)},201,cors):json({error:'Storage limit reached'},413,cors)}

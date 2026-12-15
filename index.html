@@ -249,7 +249,7 @@ const mountAcademyPractice=(root,...args)=>optionalMount(root,()=>import('./acad
 const mountVideoSkills=(root,...args)=>optionalMount(root,()=>import('./video-skills.js?v=3'),'mountVideoSkills',args);
 const mountDeliveryTools=(root,...args)=>optionalMount(root,()=>import('./delivery-tools.js?v=2'),'mountDeliveryTools',args);
 const mountCampaignBuilder=(root,...args)=>optionalMount(root,()=>import('./campaign-builder.js?v=3'),'mountCampaignBuilder',args);
-const mountResourceVault=(root,...args)=>optionalMount(root,()=>import('./resource-vault.js?v=2'),'mountResourceVault',args);
+const mountResourceVault=(root,...args)=>optionalMount(root,()=>import('./resource-vault.js?v=3'),'mountResourceVault',args);
 function startStudio(session,lock){
  const modules=['Dashboard','Calendario','Producción','Productos','Clips','Biblioteca','Tendencias','Oportunidades','Inquiries','CRM','Creator Inbox','Campañas','Entregas','Portfolio','Ingresos','Analytics','Tareas','Ideas','Prompts','Integraciones','Notificaciones','Ajustes','Creator Academy','Video Skills'];
 const moduleIcons={Dashboard:'dashboard.png',Calendario:'calendario.png','Producción':'produccion.png',Biblioteca:'biblioteca.png',Oportunidades:'oportunidades.png',Inquiries:'inquiries.png',CRM:'crm.png','Campañas':'campanas.png',Entregas:'entregas.png',Portfolio:'portfolio.png',Ingresos:'ingresos.png',Ideas:'ideas.png',Integraciones:'integraciones.png',Notificaciones:'notificaciones.png',Ajustes:'ajustes.png'};

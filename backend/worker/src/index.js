@@ -207,7 +207,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
         return new Response(response.body,{status:response.status,headers});
       }catch{return json({error:'Portfolio unavailable'},503,cors);}
     }
-    const canvaRoute=['/v1/canva/status','/v1/canva/connect','/v1/canva/callback','/v1/canva/return','/v1/canva/import','/v1/canva/import-status'].includes(path);
+    const canvaRoute=['/v1/canva/status','/v1/canva/connect','/v1/canva/callback','/v1/canva/return','/v1/canva/import','/v1/canva/import-status','/v1/canva/design'].includes(path);
     const nativeRoute=path==='/v1/media/native';
     const syncRoute=path==='/v1/media/sync';
     const uploadRoute=['/v1/media/begin','/v1/media/complete'].includes(path);

@@ -62,7 +62,7 @@ test('Studio displays only the actual creator portfolio and refreshes after publ
  assert.match(studio,/frame\.src='\/creator\/'/);
  assert.ok(studio.indexOf('view.append(mainPortfolio)')<studio.indexOf('view.append(publication)'));
  assert.match(studio,/creatorPublicationPanel\(publication,\{mediaClient,vaultClips:data\.Clips\|\|\[\],collections:data\.CreativeCollections\|\|\[\],onMediaLinked:/);
- assert.match(studio,/onPublished:\(\)=>\{frame\.src='\/creator\/\?refresh='\+Date\.now\(\)\}/);
+ assert.match(studio,/onPublished:\(\)=>\{frame\.src='\/creator\/\?refresh='\+Date\.now\(\);settingsHost/);
  assert.doesNotMatch(studio,/portfolioEditor\(/);assert.doesNotMatch(studio,/import \{portfolioEditor\}/);assert.match(studio,/canvas\.append\(frame\)/);assert.match(studio,/viewport\.append\(canvas\)/);
  assert.match(editor,/if\(!legacyOnly&&currentTab==='inicio'\)creatorPublicationPanel/);
  assert.equal((panel.match(/onPublished\(\);/g)||[]).length,5);

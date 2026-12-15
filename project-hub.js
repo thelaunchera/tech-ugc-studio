@@ -27,6 +27,20 @@ export function importHandoff(raw,t){
   return clean(p.result);
  }catch{return null}
 }
+export function hubState(t){
+ if(t.HubReview==='Pendiente')return 'En revisión';
+ if(done(t))return 'Completado';
+ if(t.HubReview==='Cambios solicitados')return 'Cambios solicitados';
+ return 'Pendiente';
+}
+export function hubMetrics(tasks,today){
+ const completed=tasks.filter(t=>hubState(t)==='Completado').length;
+ return {total:tasks.length,completed,percent:tasks.length?Math.round(completed/tasks.length*100):0,review:tasks.filter(t=>hubState(t)==='En revisión').length,ai:tasks.filter(t=>(t.HubOwner||'Dailin')!=='Dailin'&&['Pendiente','Cambios solicitados'].includes(hubState(t))).length,overdue:tasks.filter(t=>hubState(t)!=='Completado'&&/^\d{4}-\d{2}-\d{2}$/.test(t.Fecha||'')&&t.Fecha<today).length};
+}
+export function filterHubTasks(tasks,owner='Todos',state='Todos'){
+ const rank={Alta:0,Normal:1,Baja:2};
+ return tasks.filter(t=>(owner==='Todos'||(t.HubOwner||'Dailin')===owner)&&(state==='Todos'||hubState(t)===state)).sort((a,b)=>Number(hubState(a)==='Completado')-Number(hubState(b)==='Completado')||String(a.Fecha||'9999').localeCompare(String(b.Fecha||'9999'))||(rank[a.Prioridad]??1)-(rank[b.Prioridad]??1));
+}
 export function taskMetadata(title,date,priority){
  const name=clean(title),day=clean(date);
  if(!name||name.length>240||!['Alta','Normal','Baja'].includes(priority))return null;
@@ -38,21 +52,21 @@ export function workRequest(c,t){
 }
 export function mountProjectHub(root,{data,save,navigate,canLeave=()=>true,onDirty=()=>{}}){
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
- const box=el('section');box.className='vault-panel';box.setAttribute('aria-label','My Project Hub');
+ const box=el('section');box.className='vault-panel project-hub';box.setAttribute('aria-label','My Project Hub');
  const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b};
  const opt=(s,label,value)=>{const o=el('option',label);o.value=value;s.append(o)};
  const status=el('p');status.setAttribute('role','status');
  const say=s=>{status.textContent=s};
- const nav=el('div');nav.className='creator-actions';
+ const nav=el('div');nav.className='project-hub-nav';
  for(const [m,label] of [['Campañas','Mis proyectos'],['Tareas','Mis tareas'],['Producción','Producción'],['Entregas','Entregas al cliente']])nav.append(button(label,()=>navigate(m)));
  box.append(el('h3','My Project Hub'),el('p','Organiza campañas, tareas y aprobaciones internas. Tus proyectos y archivos siguen en los módulos existentes.'),nav);
  const campaigns=(data.Campañas||[]).filter(c=>clean(c.Título));
  const selector=el('select');selector.setAttribute('aria-label','Selecciona tu proyecto');opt(selector,'Selecciona una campaña existente','');
  campaigns.forEach((c,i)=>opt(selector,[c.Marca,c.Título].filter(Boolean).join(' · '),String(i)));
  try{const key=sessionStorage.getItem('ugc-hub-selection');const i=campaigns.findIndex(c=>c.HubId&&c.HubId===key);if(i>=0)selector.value=String(i)}catch{}
- const tabs=el('div');tabs.className='creator-actions';const pane=el('div');
+ const tabs=el('div');tabs.className='project-hub-tabs';const pane=el('div');pane.className='project-hub-pane';
  box.append(selector,tabs,pane,status);root.append(box);
- let tab='Ficha',drafts=new Set();try{const saved=sessionStorage.getItem('ugc-hub-tab');if(['Ficha','Checklist','AI Workspace','Para revisar'].includes(saved))tab=saved}catch{}const dirty=(input,value)=>{if(value)drafts.add(input);else drafts.delete(input);onDirty(drafts.size>0)};const leave=()=>{if(drafts.size&&!canLeave())return false;drafts.clear();onDirty(false);return true};
+ let tab='Ficha',ownerFilter='Todos',stateFilter='Todos',drafts=new Set();try{const saved=sessionStorage.getItem('ugc-hub-tab');if(['Ficha','Checklist','AI Workspace','Para revisar'].includes(saved))tab=saved}catch{}const dirty=(input,value)=>{if(value)drafts.add(input);else drafts.delete(input);onDirty(drafts.size>0)};const leave=()=>{if(drafts.size&&!canLeave())return false;drafts.clear();onDirty(false);return true};
  const selected=()=>selector.value===''?null:campaigns[Number(selector.value)];
  const persist=(apply,undo,message)=>{apply();if(!save()){undo();say('No se guardó. Tus registros anteriores se conservaron.');return false}say(message);return true};
  const patch=(obj,values,message)=>{if(!values){say('El estado cambió. Revisa la tarea antes de continuar.');return false}const old=Object.fromEntries(Object.keys(values).map(k=>[k,[Object.hasOwn(obj,k),obj[k]]]));return persist(()=>Object.assign(obj,values),()=>{for(const [k,[exists,value]] of Object.entries(old)){if(exists)obj[k]=value;else delete obj[k]}},message)};
@@ -64,8 +78,14 @@ export function mountProjectHub(root,{data,save,navigate,canLeave=()=>true,onDir
   if(!c){pane.append(el('p','Crea o selecciona una campaña para comenzar.'),button('Crear campaña',()=>navigate('Campañas')));return}
   const tasks=projectTasks(data,c);
   const review=tasks.filter(t=>t.HubReview==='Pendiente');
-  const progress=el('progress');progress.max=Math.max(1,tasks.length);progress.value=tasks.filter(done).length;progress.setAttribute('aria-label','Progreso del proyecto');
-  pane.append(el('h4',c.Título),el('p',(c.Marca||'Sin marca')+' · '+tasks.filter(done).length+' de '+tasks.length+' tareas completadas'),progress);
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const day=['year','month','day'].map(k=>today.find(p=>p.type===k).value).join('-');
+  const m=hubMetrics(tasks,day),overview=el('div');overview.className='project-hub-overview';
+  const progress=el('progress');progress.max=Math.max(1,m.total);progress.value=m.completed;progress.setAttribute('aria-label','Progreso del proyecto');
+  const heading=el('div');heading.className='project-hub-heading';heading.append(el('h4',c.Título),el('strong',m.percent+'%'));
+  overview.append(el('small',c.Marca||'Sin marca'),heading,progress,el('p',m.completed+' de '+m.total+' tareas completadas'));
+  const metrics=el('div');metrics.className='project-hub-metrics';
+  for(const [n,label,dest] of [[m.total-m.completed,'Pendientes','Checklist'],[m.ai,'IA pendiente','AI Workspace'],[m.review,'Para revisar','Para revisar'],[m.overdue,'Vencidas','Checklist']]){const k=button('',()=>{if(!leave())return;ownerFilter='Todos';stateFilter='Todos';tab=dest;draw()});k.append(el('strong',String(n)),el('span',label));metrics.append(k)}
+  overview.append(metrics);pane.append(overview);
   for(const name of ['Ficha','Checklist','AI Workspace','Para revisar']){
    const b=button(name==='Para revisar'?name+' ('+review.length+')':name,()=>{if(!leave())return;tab=name;draw()});b.setAttribute('aria-pressed',String(tab===name));tabs.append(b)
   }
@@ -81,10 +101,18 @@ export function mountProjectHub(root,{data,save,navigate,canLeave=()=>true,onDir
   }
   if(tab==='Checklist'){
    if(!tasks.length)pane.append(el('p','Añade pasos desde Ficha.'));
-   for(const t of tasks){const a=el('article');a.append(el('h4',t.Título),el('p',[t.Fecha||'Sin fecha',t.Prioridad||'Normal'].join(' · ')));const s=el('select');s.setAttribute('aria-label','Responsable: '+t.Título);for(const name of ['Dailin','ChatGPT','Otro agente'])opt(s,name,name);s.value=t.HubOwner||'Dailin';s.disabled=t.HubReview==='Pendiente'||done(t)||!!t.HubResult||!!t.HubResultDraft;
+   const filters=el('div');filters.className='project-hub-filters';
+   const owner=el('select'),state=el('select');
+   for(const v of ['Todos','Dailin','ChatGPT','Otro agente'])opt(owner,v==='Todos'?'Todos los responsables':v,v);
+   for(const v of ['Todos','Pendiente','En revisión','Cambios solicitados','Completado'])opt(state,v==='Todos'?'Todos los estados':v,v);
+   owner.value=ownerFilter;state.value=stateFilter;
+   for(const [input,title] of [[owner,'Responsable'],[state,'Estado']]){const label=el('label',title);label.append(input);filters.append(label)}
+   const apply=()=>{if(!leave()){owner.value=ownerFilter;state.value=stateFilter;return}ownerFilter=owner.value;stateFilter=state.value;draw()};owner.onchange=state.onchange=apply;
+   const visible=filterHubTasks(tasks,ownerFilter,stateFilter);pane.append(filters,el('small',visible.length+' de '+tasks.length+' tareas'));if(tasks.length&&!visible.length)pane.append(el('p','No hay tareas con estos filtros.'));
+   for(const t of visible){const a=el('article');a.className='project-hub-task';a.append(el('h4',t.Título),el('p',[t.Fecha||'Sin fecha',t.Prioridad||'Normal'].join(' · ')));const s=el('select');s.setAttribute('aria-label','Responsable: '+t.Título);for(const name of ['Dailin','ChatGPT','Otro agente'])opt(s,name,name);s.value=t.HubOwner||'Dailin';s.disabled=t.HubReview==='Pendiente'||done(t)||!!t.HubResult||!!t.HubResultDraft;
     s.onchange=()=>{if(!leave()){s.value=t.HubOwner||'Dailin';return}if(!patch(t,{HubOwner:s.value},'Responsable guardado.'))s.value=t.HubOwner||'Dailin';else draw()};
     const check=el('input');check.type='checkbox';check.style.width='auto';check.checked=done(t);check.disabled=t.HubReview==='Pendiente'||(t.HubOwner||'Dailin')!=='Dailin'||!!t.HubResult;const label=el('label',' Completada');label.prepend(check);check.onchange=()=>{if(!leave()){check.checked=done(t);return}if(patch(t,{Estado:check.checked?'Completado':'Pendiente',HubReview:check.checked?'Aprobado':''},'Checklist guardada.'))draw();else check.checked=done(t)};
-    const meta=el('details');meta.append(el('summary','Editar tarea y fecha'));const name=el('input');name.value=t.Título||'';name.maxLength=240;const date=el('input');date.type='date';date.value=t.Fecha||'';const priority=el('select');for(const p of ['Alta','Normal','Baja'])opt(priority,p,p);priority.value=['Alta','Normal','Baja'].includes(t.Prioridad)?t.Prioridad:'Normal';for(const [field,title] of [[name,'Tarea'],[date,'Fecha límite'],[priority,'Prioridad']]){const l=el('label',title);l.append(field);field.oninput=()=>dirty(field,true);meta.append(l)}meta.append(button('Guardar ajustes',()=>{if([...drafts].some(x=>![name,date,priority].includes(x))){say('Guarda primero los otros ajustes.');return}const values=taskMetadata(name.value,date.value,priority.value);if(!values){say('Revisa el nombre, fecha y prioridad.');return}if(tasks.some(x=>x!==t&&norm(x.Título)===norm(values.Título))){say('Ya existe una tarea con ese nombre.');return}if(t.HubResult||t.HubResultDraft||done(t))values.Título=t.Título;if(patch(t,values,'Tarea actualizada.')){for(const field of [name,date,priority])dirty(field,false);draw()}}));name.disabled=!!(t.HubResult||t.HubResultDraft||done(t));a.append(s,label,el('p',t.Estado||'Pendiente'),meta);pane.append(a)
+    const meta=el('details');meta.append(el('summary','Editar tarea y fecha'));const name=el('input');name.value=t.Título||'';name.maxLength=240;const date=el('input');date.type='date';date.value=t.Fecha||'';const priority=el('select');for(const p of ['Alta','Normal','Baja'])opt(priority,p,p);priority.value=['Alta','Normal','Baja'].includes(t.Prioridad)?t.Prioridad:'Normal';for(const [field,title] of [[name,'Tarea'],[date,'Fecha límite'],[priority,'Prioridad']]){const l=el('label',title);l.append(field);field.oninput=()=>dirty(field,true);meta.append(l)}meta.append(button('Guardar ajustes',()=>{if([...drafts].some(x=>![name,date,priority].includes(x))){say('Guarda primero los otros ajustes.');return}const values=taskMetadata(name.value,date.value,priority.value);if(!values){say('Revisa el nombre, fecha y prioridad.');return}if(tasks.some(x=>x!==t&&norm(x.Título)===norm(values.Título))){say('Ya existe una tarea con ese nombre.');return}if(t.HubResult||t.HubResultDraft||done(t))values.Título=t.Título;if(patch(t,values,'Tarea actualizada.')){for(const field of [name,date,priority])dirty(field,false);draw()}}));name.disabled=!!(t.HubResult||t.HubResultDraft||done(t));label.className='project-hub-check';const tag=el('span',hubState(t));tag.className='project-hub-state';tag.setAttribute('data-state',hubState(t));a.append(tag,s,label,meta);pane.append(a)
    }return
   }
   if(tab==='AI Workspace'){
@@ -101,5 +129,5 @@ export function mountProjectHub(root,{data,save,navigate,canLeave=()=>true,onDir
   }
   for(const t of tasks.filter(t=>Array.isArray(t.HubHistory)&&t.HubHistory.length)){const a=el('details');a.append(el('summary','Historial · '+t.Título));for(const event of t.HubHistory){const labels={submit:'Resultado recibido',approve:'Aprobado',changes:'Cambios solicitados'};a.append(el('h4',(labels[event.action]||event.action)+' · V'+event.version),el('p',event.at+' · '+event.owner),el('p',event.text||'Sin comentario'))}pane.append(a)}
  }
- let previous=selector.value;selector.onchange=()=>{if(!leave()){selector.value=previous;return}const c=selected();if(c&&!ensureProject(c)){selector.value=previous;return}previous=selector.value;rememberProject(c);tab='Ficha';draw()};draw();return box;
+ let previous=selector.value;selector.onchange=()=>{if(!leave()){selector.value=previous;return}const c=selected();if(c&&!ensureProject(c)){selector.value=previous;return}previous=selector.value;rememberProject(c);ownerFilter='Todos';stateFilter='Todos';tab='Ficha';draw()};draw();return box;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {directorPlan,parseSRT,captionAt,sceneFX,planFX,frameMotion,scorePixels,trackPatch,detectBPM,snapDurations,mixSoundEffects} from '../video-lab-effects.js';
+import {directorPlan,parseSRT,captionAt,sceneFX,planFX,frameMotion,scorePixels,trackPatch,trackSequence,normalizeTrack,focusAt,detectBPM,snapDurations,mixSoundEffects} from '../video-lab-effects.js';
 import {normalizePlan,drawFrame} from '../ai-video-lab.js';
 const assets=[{name:'hair.mp4',role:'result',quality:.6},{name:'bottle.png',role:'product',quality:.9},{name:'texture.jpg',role:'detail',quality:.8},{name:'apply.mov',role:'application',quality:.7}];
 test('director produces product-led plans with real source indices and multiple skill styles',()=>{for(const mode of ['natural','premium','energy']){const {plan,picks}=directorPlan({title:'Hair ritual',mode,skillIds:['reels-glass-edit','reels-split-card'],assets,bpm:120,duration:15});const p=normalizePlan(plan);assert.ok(Math.abs(p.duration-15)<.001);assert.equal(p.scenes[0].role,'product');assert.equal(picks[0],1);assert.equal(p.scenes.at(-1).role,'product');assert.equal(p.scenes[0].styleOverride,'glass');assert.equal(p.scenes[1].styleOverride,'split');assert.ok(picks.every(i=>i>=0&&i<assets.length));assert.ok(p.scenes.every(s=>s.effects.length))}});
@@ -11,3 +11,13 @@ test('local quality heuristic penalizes pure black and template matching rejects
 test('texture tracking locates an unchanged patch translated across a frame',()=>{const w=48,h=48,before=new Uint8ClampedArray(w*h*4),after=new Uint8ClampedArray(w*h*4);for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){const v=((dx+5)*83+(dy+5)*47+(dx*dy+25)*11)%230+15;for(const [arr,x,y] of [[before,17,17],[after,29,25]]){const i=((y+dy)*w+x+dx)*4;arr[i]=arr[i+1]=arr[i+2]=v}}const p=trackPatch(before,after,w,h,17/47,17/47);assert.ok(p);assert.ok(Math.abs(p.x-29/47)<.05);assert.ok(Math.abs(p.y-25/47)<.05)});
 test('synthetic transition audio has actual nonzero samples and retains timeline',()=>{const ctx={createBuffer:(c,n,sampleRate)=>{const arr=Array.from({length:c},()=>new Float32Array(n));return{numberOfChannels:c,sampleRate,length:n,getChannelData:i=>arr[i]}}};const b=mixSoundEffects(ctx,null,[{seconds:1,effects:[]},{seconds:1,effects:['photo']}]);assert.equal(b.length,88200);assert.ok(b.getChannelData(0).some(v=>Math.abs(v)>.001));assert.equal(detectBPM({duration:1}),0)});
 test('all effects draw through canvas without external assets',()=>{const g={addColorStop(){}};const calls=[];const ctx=new Proxy({measureText:t=>({width:t.length*12}),createLinearGradient:()=>g,createRadialGradient:()=>g},{get:(o,k)=>o[k]??((...a)=>calls.push([k,...a]))});const canvas={width:720,height:1280,getContext:()=>ctx};for(const effect of ['punch','flash','freeze','photo','split','glass','kinetic','parallax','ramp','spotlight','mask','cutout','grain','match']){const p=normalizePlan({scenes:[{title:'Hero',caption:'Two words',seconds:1,effects:[effect],cutout:true}]});drawFrame(canvas,p,.08,[{width:300,height:600}]);}assert.ok(calls.some(c=>c[0]==='drawImage'));assert.ok(calls.some(c=>c[0]==='ellipse'))});
+
+test('multi-point tracking follows a curved path, rejects loss of subject and normalizes imported keyframes',()=>{
+ const w=48,h=48;
+ const frame=(cx,cy)=>{const a=new Uint8ClampedArray(w*h*4);for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){const v=((dx+5)*83+(dy+5)*47+(dx*dy+25)*11)%230+15;const k=((cy+dy)*w+cx+dx)*4;a[k]=a[k+1]=a[k+2]=v}return a};
+ const a=frame(17,17),b=frame(29,25),c=frame(19,31);
+ const path=trackSequence([a,b,c],w,h,17/47,17/47);assert.ok(path);assert.equal(path.length,3);assert.ok(Math.abs(path[1].x-29/47)<.05);
+ const s=sceneFX({focusX:path[0].x,focusY:path[0].y,endX:path[2].x,endY:path[2].y,track:path});assert.equal(focusAt(s,.5).x,path[1].x);
+ assert.equal(trackSequence([a,new Uint8ClampedArray(a.length)],w,h,17/47,17/47),null);
+ assert.deepEqual(normalizeTrack([{t:.5,x:8,y:-1},{t:.5,x:.7,y:.8},{t:NaN,x:.2,y:.2}]),[{t:.5,x:.7,y:.8}]);
+});

@@ -29,3 +29,16 @@ export function transcriptionCues(result,offset,duration){
  const cues=[];let prior=0;for(const chunk of Array.isArray(result?.chunks)?result.chunks.slice(0,300):[]){const [start,end]=chunk.timestamp||[],text=typeof chunk.text==='string'?chunk.text.trim().slice(0,145):'';if(!text||!Number.isFinite(start))continue;const a=Math.max(prior,Math.min(duration,start+offset)),b=Math.min(duration,Number.isFinite(end)?end+offset:duration);if(b>a){cues.push({start:+a.toFixed(3),end:+b.toFixed(3),text});prior=b}}
  return cues.filter(c=>c.end>c.start)
 }
+
+export function runWhisper(audio,language,{signal,onProgress=()=>{}}={}){
+ return new Promise((resolve,reject)=>{
+  if(signal?.aborted){reject(Error('Transcripción cancelada.'));return}
+  if(typeof Worker!=='function'){reject(Error('Este navegador no admite Whisper local.'));return}
+  let worker;try{worker=new Worker(new URL('./video-lab-whisper-worker.js?v=1',import.meta.url),{type:'module'})}catch(e){reject(e);return}
+  let settled=false;const finish=(err,result)=>{if(settled)return;settled=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);worker.terminate();err?reject(err):resolve(result)};
+  const abort=()=>finish(Error('Transcripción cancelada.')),timer=setTimeout(()=>finish(Error('Whisper excedió el tiempo de procesamiento. Usa un clip más corto o el SRT manual.')),180000);
+  worker.onmessage=({data})=>{if(data?.type==='progress')onProgress(data.message);else if(data?.type==='result')finish(null,data.result);else if(data?.type==='error')finish(Error(data.message))};
+  worker.onerror=()=>finish(Error('No se pudo ejecutar Whisper en este navegador.'));signal?.addEventListener('abort',abort,{once:true});
+  try{worker.postMessage({audio,language},[audio.buffer])}catch(e){finish(e)}
+ })
+}

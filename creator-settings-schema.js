@@ -26,18 +26,22 @@ export function validateMediaPresentation(value){
   }if(Object.keys(row).length)out[id]=row;
  }if(JSON.stringify(out).length>14000)throw Error('Media settings too large');return out;
 }
-export const heroElementTypes=['text','sparkle','star','ring','oval','line','arrow','bow','heart','snowflake'];
+export const heroElementTypes=['text','sparkle','star','ring','oval','line','arrow','bow','heart','snowflake','sticker'];
 export function validateHeroElements(value){
  if(!Array.isArray(value)||value.length>16)throw Error('Invalid hero elements');
  const seen=new Set();return value.map(e=>{
-  if(!e||typeof e!=='object'||Object.keys(e).some(k=>!['id','type','text','textEs','x','y','size','rotation','opacity','color','layer','visible','devices'].includes(k))||!/^[-0-9a-f]{36}$/i.test(e.id||'')||seen.has(e.id)||!heroElementTypes.includes(e.type))throw Error('Invalid hero element');
+  if(!e||typeof e!=='object'||Object.keys(e).some(k=>!['id','type','text','textEs','x','y','size','rotation','opacity','color','layer','visible','devices','mediaId','deviceLayout'].includes(k))||!/^[-0-9a-f]{36}$/i.test(e.id||'')||seen.has(e.id)||!heroElementTypes.includes(e.type))throw Error('Invalid hero element');
   seen.add(e.id);const limits={x:[0,100],y:[0,100],size:[3,45],rotation:[-180,180],opacity:[10,100]};
   for(const [k,[min,max]] of Object.entries(limits))if(!Number.isInteger(e[k])||e[k]<min||e[k]>max)throw Error('Invalid element range');
   if(!/^#[0-9a-f]{6}$/i.test(e.color||'')||!['behind','front'].includes(e.layer)||typeof e.visible!=='boolean'||!Array.isArray(e.devices)||!e.devices.length||e.devices.some(d=>!['phone','tablet','desktop'].includes(d)))throw Error('Invalid element style');
   for(const k of ['text','textEs'])if(typeof e[k]!=='string'||e[k].length>100||/[\u0000-\u001f]/.test(e[k]))throw Error('Invalid element text');
+  if(e.type==='sticker'){if(typeof e.mediaId!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(e.mediaId))throw Error('Invalid sticker reference');}
+  else if(e.mediaId!==undefined||e.deviceLayout!==undefined)throw Error('Unexpected sticker fields');
+  if(e.deviceLayout!==undefined){if(!e.deviceLayout||typeof e.deviceLayout!=='object'||Array.isArray(e.deviceLayout))throw Error('Invalid sticker layout');for(const [device,row] of Object.entries(e.deviceLayout)){if(!['phone','tablet','desktop'].includes(device)||!row||typeof row!=='object'||Array.isArray(row))throw Error('Invalid sticker device');for(const [key,v] of Object.entries(row)){if(!limits[key]||!Number.isInteger(v)||v<limits[key][0]||v>limits[key][1])throw Error('Invalid sticker layout');}}}
   return {...e,devices:[...new Set(e.devices)]};
  });
 }
+export function resolveHeroElement(item,device,heroSync=true){return item.type==='sticker'&&!heroSync?{...item,...item.deviceLayout?.[device]}:item}
 export const textureTypes=['original','inherit','solid','grain','linen','canvas','marble','grid','festive','stripes'];
 export const appearanceTargets=['global','hero','meet','ticker','films','photos','lab','work','content-style','formats','services','process','why','about','kit','contact','footer'];
 export const texturePresets={

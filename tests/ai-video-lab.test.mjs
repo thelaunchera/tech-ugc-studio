@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {normalizePlan,makePlan,frameAt,styleFor,chooseMime,extensionFor,STYLES} from '../ai-video-lab.js';
+import {builtInSkills} from '../video-skills.js';
+const plan=()=>normalizePlan({title:'Hair ritual',skillId:'reels-glass-edit',style:'glass',scenes:[{title:'First',seconds:2},{title:'Second',seconds:3,caption:'Real description',motion:'pan'}]});
+test('all existing video skills generate bounded scene plans with their own shot directions',()=>{
+ for(const skill of builtInSkills){const p=makePlan(skill,'Product campaign');assert.equal(p.skillId,skill.id);assert.equal(p.scenes[0].title,'Product campaign');assert.equal(p.scenes.length,skill.shots.length);assert.equal(p.scenes[0].direction,skill.shots[0]);assert.ok(p.duration<=60);assert.ok(STYLES.includes(p.style))}
+ assert.equal(styleFor('reels-glass-edit'),'glass');assert.equal(styleFor('reels-split-card'),'split');assert.equal(styleFor('reels-motion-studio'),'motion');
+});
+test('timeline picks correct scene at boundaries',()=>{const p=plan();assert.equal(p.duration,5);assert.equal(frameAt(p,0).index,0);assert.equal(frameAt(p,2).index,1);assert.equal(frameAt(p,2.5).local,.5);assert.equal(frameAt(p,99).index,1);assert.equal(frameAt(p,-2).index,0)});
+test('JSON validation bounds scenes and duration, ignores external code or arbitrary fields',()=>{
+ assert.throws(()=>normalizePlan({scenes:[]}));assert.throws(()=>normalizePlan({scenes:[{seconds:0}]}));assert.throws(()=>normalizePlan({scenes:Array.from({length:5},()=>({seconds:15}))}));assert.throws(()=>normalizePlan({scenes:Array.from({length:9},()=>({seconds:1}))}));
+ const p=normalizePlan({style:'untrusted',background:'bad',remote:'https://example.test',scenes:[{seconds:1,title:' x ',direction:'shot',src:'https://example.test',motion:'unknown'}]});
+ assert.equal(p.background,'#171717');assert.equal(p.style,'editorial');assert.equal(p.scenes[0].title,'x');assert.equal(p.scenes[0].motion,'zoom');assert.ok(!('remote'in p));assert.ok(!('src'in p.scenes[0]));
+});
+test('MP4 preferred when supported, WebM fallback is labeled accurately',()=>{assert.equal(extensionFor(chooseMime({isTypeSupported:t=>t==='video/mp4'})),'mp4');assert.equal(extensionFor(chooseMime({isTypeSupported:t=>t==='video/webm'})),'webm');assert.equal(chooseMime({isTypeSupported:()=>false}),'');assert.equal(extensionFor('application/octet-stream'),'')});
+test('lab mounts only in authenticated Studio, not public portfolio',()=>{const html=readFileSync('index.html','utf8');assert.match(html,/if\(active==='AI Video Lab'\)\{optionalMount\(view,\(\)=>import\('\.\/ai-video-lab\.js\?v=1'\)/);assert.match(html,/onDispose:fn=>mediaDisposers\.add\(fn\)/);assert.doesNotMatch(readFileSync('creator/index.html','utf8'),/ai-video-lab\.js/);assert.ok(html.indexOf("if(active==='AI Video Lab')")>html.indexOf('function startStudio(session,lock)'))});

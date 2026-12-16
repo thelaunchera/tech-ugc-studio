@@ -57,6 +57,7 @@ jobs:
           node --test tests/video-lab-smart-cutout.test.mjs
           node --test tests/video-lab-editor.test.mjs
           node --test tests/video-lab-overlays.test.mjs
+          node --test tests/video-lab-creative.test.mjs
           node --test tests/carousel-studio.test.mjs
           node --test tests/delivery-tools.test.mjs
           node --test tests/campaign-builder.test.mjs

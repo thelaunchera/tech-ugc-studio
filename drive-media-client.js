@@ -3,27 +3,36 @@ export const portfolioPhotoAccept='image/jpeg,image/png,image/webp,image/heic,im
 export function isPortfolioPhoto(file){
  return !!file&&(/^(image\/(jpeg|png|webp|heic|heif|heic-sequence|heif-sequence))$/i.test(file.type||'')||((!file.type||file.type==='application/octet-stream')&&/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name||'')));
 }
+export const portfolioPhotoTargetBytes=768*1024;
 export async function preparePortfolioPhoto(file){
  if(!isPortfolioPhoto(file)||!file.size)throw Error('Selecciona una fotografía JPG, PNG, WebP o HEIC.');
- const supported=['image/jpeg','image/png','image/webp'].includes(file.type);
- if(supported&&file.size<=3*1048576)return file;
+ const supported=['image/jpeg','image/png','image/webp'].includes(file.type),max=3*1048576;
+ if(supported&&file.size<=portfolioPhotoTargetBytes)return file;
  if(file.size>50*1048576)throw Error('La foto original supera 50 MB. Usa una copia más pequeña.');
- if(typeof document==='undefined'||typeof Image==='undefined')throw Error('No se pudo preparar esta foto en el dispositivo.');
- const source=URL.createObjectURL(file);const img=new Image();
+ if(typeof document==='undefined'||typeof Image==='undefined'){if(supported&&file.size<=max)return file;throw Error('No se pudo preparar esta foto en el dispositivo.')}
+ const source=URL.createObjectURL(file),img=new Image();let best=supported&&file.size<=max?file:null;
  try{
   await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('No se pudo abrir esta foto. Exporta una copia JPG desde Fotos e inténtalo de nuevo.'));img.src=source});
   if(!img.naturalWidth||!img.naturalHeight)throw Error('No se pudo leer la fotografía.');
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)throw Error('No se pudo preparar la foto.');
-  const transparent=/png|webp/i.test(file.type||file.name);const mime=transparent?'image/webp':'image/jpeg';
-  for(const edge of [2048,1600,1200]){
+  // Retain alpha in PNG/WebP originals. Safari may return PNG when WebP encoding is unavailable.
+  const transparent=/png|webp/i.test(file.type||file.name),mime=transparent?'image/webp':'image/jpeg';
+  for(const edge of [1800,1500,1200,1000,800]){
    const scale=Math.min(1,edge/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));ctx.drawImage(img,0,0,canvas.width,canvas.height);
-   for(const quality of [.9,.8,.7]){
+   for(const quality of [.9,.82,.74]){
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,mime,quality));
-    if(blob&&['image/jpeg','image/png','image/webp'].includes(blob.type)&&blob.size>0&&blob.size<=3*1048576){const ext=blob.type==='image/jpeg'?'jpg':blob.type==='image/webp'?'webp':'png';const name=(file.name||'photo').replace(/\.[^.]+$/,'').slice(0,220)+'.'+ext;return new File([blob],name,{type:blob.type,lastModified:file.lastModified})}
+    if(!blob||!['image/jpeg','image/png','image/webp'].includes(blob.type)||!blob.size||blob.size>max)continue;
+    if(transparent&&blob.type==='image/jpeg')continue;
+    const ext=blob.type==='image/jpeg'?'jpg':blob.type==='image/webp'?'webp':'png';const name=(file.name||'photo').replace(/\.[^.]+$/,'').slice(0,220)+'.'+ext;
+    const prepared=new File([blob],name,{type:blob.type,lastModified:file.lastModified});
+    if(!best||prepared.size<best.size)best=prepared;
+    if(best.size<=portfolioPhotoTargetBytes)return best;
    }
   }
+  if(best)return best;
   throw Error('La foto sigue siendo demasiado grande. Prueba una copia más pequeña.');
- }finally{img.onload=img.onerror=null;URL.revokeObjectURL(source)}
+ }catch(error){if(best)return best;throw error}
+ finally{img.onload=img.onerror=null;URL.revokeObjectURL(source)}
 }
 // Browser adapter; host supplies a short-lived authenticated token.
 // No credentials or upload session URLs are persisted or logged.

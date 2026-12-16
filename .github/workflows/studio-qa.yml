@@ -51,6 +51,7 @@ jobs:
           node --test tests/resource-vault.test.mjs
           node --test tests/video-skills.test.mjs
           node --test tests/ai-video-lab.test.mjs
+          node --test tests/video-lab-effects.test.mjs
           node --test tests/carousel-studio.test.mjs
           node --test tests/delivery-tools.test.mjs
           node --test tests/campaign-builder.test.mjs
@@ -68,6 +69,8 @@ jobs:
               w,h=struct.unpack('>II',b[16:24])
               assert icon['sizes']==f'{w}x{h}', str(p)
           PY
+      - name: Render and decode a synthetic Reel in Chrome
+        run: node tests/video-lab-browser-smoke.mjs
       - name: Validate independent public creator portfolio
         run: |
           node --check creator/app.js
@@ -118,3 +121,30 @@ jobs:
           }
           console.log('Starter records validated');
           JS
+
+  remotion-evaluation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request' && github.head_ref == 'ai-video-lab-v2-effects-director'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Ensure video inspection tools are installed
+        run: |
+          if ! command -v ffprobe >/dev/null || ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffprobe -version | head -n 1
+      - name: Install pinned local renderer and render synthetic test only
+        working-directory: renderers/remotion
+        run: |
+          npm install --no-audit --no-fund
+          npm run smoke
+          test -s out/smoke.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,nb_frames -of json out/smoke.mp4 > out/smoke-probe.json
+          node -e "const s=require('./out/smoke-probe.json').streams[0]; require('node:assert/strict').deepEqual([s.codec_name,s.width,s.height,Number(s.nb_frames)],['h264',1080,1920,30]); console.log('Verified H.264 1080x1920, 30 frames')"
+          ffmpeg -v error -xerror -i out/smoke.mp4 -map 0:v:0 -f null -
+          echo "Remotion MP4 decoded successfully"

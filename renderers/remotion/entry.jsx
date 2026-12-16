@@ -1,5 +1,5 @@
-import React,{useCallback,useRef} from 'react';
-import {AbsoluteFill,Composition,Sequence,Img,OffthreadVideo,Audio,Freeze,useCurrentFrame,useVideoConfig,registerRoot,staticFile,interpolate} from 'remotion';
+import React,{useCallback,useLayoutEffect,useRef} from 'react';
+import {AbsoluteFill,Composition,Sequence,Img,OffthreadVideo,Audio,Freeze,useCurrentFrame,useVideoConfig,registerRoot,staticFile,interpolate,delayRender,continueRender,cancelRender} from 'remotion';
 import {normalizePlan} from '../../ai-video-lab.js';
 import {captionAt,frameMotion} from '../../video-lab-effects.js';
 import {maskRGBA,normalizeMask} from '../../video-lab-masks.js';
@@ -10,16 +10,25 @@ const demo={title:'Motion Studio',scenes:[{seconds:1,title:'Private creative lab
 const MaskedVisual=({scene,src,isVideo,mediaStyle,fps})=>{
  const canvas=useRef(null),mask=normalizeMask(scene.mask);
  const paint=useCallback(source=>{
-  const target=canvas.current;if(!target||!source)return;
-  const w=source.videoWidth||source.naturalWidth||source.width,h=source.videoHeight||source.naturalHeight||source.height;if(!w||!h)return;
+  const target=canvas.current;if(!target||!source)throw Error('Missing mask canvas or frame');
+  const w=source.videoWidth||source.naturalWidth||source.width,h=source.videoHeight||source.naturalHeight||source.height;if(!w||!h)throw Error('Mask source has no dimensions');
   const factor=Math.min(1,(isVideo?480:900)/Math.max(w,h)),dw=Math.max(1,Math.round(w*factor)),dh=Math.max(1,Math.round(h*factor));
   if(target.width!==dw||target.height!==dh){target.width=dw;target.height=dh}
   const ctx=target.getContext('2d',{willReadFrequently:true});ctx.clearRect(0,0,dw,dh);ctx.drawImage(source,0,0,dw,dh);
   const pixels=ctx.getImageData(0,0,dw,dh);pixels.data.set(maskRGBA(pixels.data,dw,dh,mask));ctx.putImageData(pixels,0,0);
  },[mask.mode,mask.color,mask.tolerance,mask.feather,isVideo]);
+ // Explicitly block capture until the still image has decoded and the mask has been painted.
+ useLayoutEffect(()=>{
+  if(isVideo)return;
+  const handle=delayRender('Decode and paint foreground still');let active=true,settled=false;
+  const finish=()=>{if(!settled){settled=true;continueRender(handle)}};
+  const image=new Image();image.src=src;
+  image.decode().then(()=>{if(!active)return;paint(image);finish()}).catch(error=>{if(active){settled=true;cancelRender(error)}});
+  return ()=>{active=false;finish()};
+ },[src,isVideo,paint]);
  return <AbsoluteFill>
-  {isVideo?<OffthreadVideo muted src={src} trimBefore={Math.round(scene.start*fps)} onVideoFrame={paint} style={{opacity:0}}/>:<Img src={src} onLoad={e=>paint(e.currentTarget)} style={{opacity:0}}/>}
-  <canvas ref={canvas} style={mediaStyle}/>
+  <AbsoluteFill><canvas ref={canvas} style={{...mediaStyle,display:'block'}}/></AbsoluteFill>
+  {isVideo&&<AbsoluteFill><OffthreadVideo muted src={src} trimBefore={Math.round(scene.start*fps)} onVideoFrame={paint} style={{opacity:0}}/></AbsoluteFill>}
  </AbsoluteFill>;
 };
 const Scene=({scene,plan,from,previous})=>{

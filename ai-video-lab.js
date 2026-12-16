@@ -12,7 +12,7 @@ export function normalizePlan(raw){
  if(!raw||typeof raw!=='object'||!Array.isArray(raw.scenes)||raw.scenes.length<1||raw.scenes.length>8)throw Error('El plan necesita entre 1 y 8 escenas.');
  const scenes=raw.scenes.map((s,i)=>{
   if(!s||typeof s!=='object'||!Number.isFinite(Number(s.seconds))||Number(s.seconds)<1||Number(s.seconds)>15)throw Error('Duración por escena: 1–15 segundos.');
-  return {id:'scene-'+(i+1),seconds:Number(s.seconds),title:clean(s.title,95),caption:clean(s.caption,145),motion:['zoom','pan','still'].includes(s.motion)?s.motion:'zoom',mediaName:clean(s.mediaName,160)};
+  return {id:'scene-'+(i+1),seconds:Number(s.seconds),title:clean(s.title,95),caption:clean(s.caption,145),direction:clean(s.direction,250),motion:['zoom','pan','still'].includes(s.motion)?s.motion:'zoom',mediaName:clean(s.mediaName,160)};
  });
  const duration=scenes.reduce((a,s)=>a+s.seconds,0);
  if(duration>60)throw Error('Duración máxima: 60 segundos.');
@@ -20,11 +20,10 @@ export function normalizePlan(raw){
 }
 export function makePlan(skill,brief){
  const title=clean(brief,120)||'New Reel';
- return normalizePlan({title,skillId:skill.id,style:styleFor(skill.id),scenes:[
- {seconds:3,title:title,caption:'',motion:'zoom'},
- {seconds:4,title:'The details',caption:'',motion:'pan'},
- {seconds:4,title:'See it in action',caption:'',motion:'zoom'},
- {seconds:3,title:'Discover more',caption:'',motion:'still'}]});
+ const shots=Array.isArray(skill.shots)&&skill.shots.length?skill.shots.slice(0,8):['Opening','Details','Demonstration','Close'];
+ const titles=['The details','See it in action','A closer look','One more detail','The result','Take a closer look'];
+ const scenes=shots.map((shot,i)=>({seconds:i===0||i===shots.length-1?3:4,title:i===0?title:i===shots.length-1?'Discover more':titles[(i-1)%titles.length],caption:'',direction:shot,motion:i===shots.length-1?'still':i%2?'pan':'zoom'}));
+ return normalizePlan({title,skillId:skill.id,style:styleFor(skill.id),scenes});
 }
 export function frameAt(plan,t){
  const end=plan.duration,position=clamp(Number(t)||0,0,Math.max(0,end-.001));let start=0;
@@ -56,7 +55,7 @@ export function drawFrame(canvas,plan,t,media){
  if(asset){const inset=style==='journal'?26:0;cover(ctx,asset,inset,inset,w-inset*2,split?h*.65:h-inset*2,zoom,pan)}
  else {const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,plan.background);g.addColorStop(1,plan.accent);ctx.fillStyle=g;ctx.globalAlpha=.27;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;ctx.strokeStyle=plan.accent;ctx.lineWidth=2;ctx.beginPath();ctx.arc(w*.72,h*.31,140+progress*35,0,Math.PI*2);ctx.stroke()}
  if(!split){const g=ctx.createLinearGradient(0,h*.38,0,h);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.86)');ctx.fillStyle=g;ctx.fillRect(0,h*.38,w,h*.62)}
- const x=48,y=(split?h*.69:h*.63)+(1-eased)*22;
+ const x=48,y=(split?h*.66:h*.63)+(1-eased)*22;
  ctx.globalAlpha=eased;
  if(style==='glass'){ctx.fillStyle='rgba(20,20,20,.70)';ctx.fillRect(26,y-26,w-52,238);ctx.strokeStyle='rgba(255,255,255,.55)';ctx.strokeRect(26,y-26,w-52,238)}
  if(style==='journal'||style==='illustrated'){ctx.strokeStyle=plan.accent;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x,y-17);ctx.quadraticCurveTo(135,y-24,240,y-15);ctx.stroke()}
@@ -78,7 +77,8 @@ async function loadVisual(file,signal){
 }
 export async function renderVideo({canvas,plan,files,audioBuffer=null,audioContext=null,signal,onProgress=()=>{}}){
  const mime=chooseMime();if(!mime||typeof canvas.captureStream!=='function')throw Error('Este navegador no admite exportación de video. Conserva el plan JSON.');
- const loaded=[];let stream,recorder,source,destination,raf=0,visibility,outputPromise;
+ if(!Array.isArray(files)||files.length!==plan.scenes.length)throw Error('Asignación de archivos incompleta.');
+ const loaded=[];let stream,recorder,source,destination,raf=0,visibility,outputPromise,stopTimer;
  try{
   for(const file of files){if(signal?.aborted)throw Error('Cancelado');loaded.push(await loadVisual(file,signal))}
   const media=loaded.map(v=>v?.node||null);if(signal?.aborted)throw Error('Cancelado');
@@ -95,8 +95,8 @@ export async function renderVideo({canvas,plan,files,audioBuffer=null,audioConte
    const tick=now=>{try{if(signal?.aborted||document.hidden){abort();return}if(start===null){start=now;recorder.start();source?.start()}const t=(now-start)/1000;if(t>=plan.duration){finish();return}const f=frameAt(plan,t);if(f.index!==current){if(media[current]?.tagName==='VIDEO')media[current].pause();current=f.index;const m=media[current];if(m?.tagName==='VIDEO'){m.currentTime=0;void m.play().catch(()=>finish(Error('No se pudo reproducir un clip.')))}}drawFrame(canvas,plan,t,media);onProgress(clamp(t/plan.duration,0,1));raf=requestAnimationFrame(tick)}catch(e){finish(e)}};
    raf=requestAnimationFrame(tick);
   });
-  const blob=await outputPromise;onProgress(1);return blob;
- }finally{cancelAnimationFrame(raf);if(visibility)document.removeEventListener('visibilitychange',visibility);try{if(recorder&&recorder.state!=='inactive')recorder.stop()}catch{}try{source?.disconnect()}catch{}for(const track of stream?.getTracks()||[])track.stop();for(const item of loaded)item?.dispose()}
+  const blob=await Promise.race([outputPromise,new Promise((_,reject)=>{stopTimer=setTimeout(()=>reject(Error('El codificador no finalizó el archivo.')),12000)})]);onProgress(1);return blob;
+ }finally{clearTimeout(stopTimer);cancelAnimationFrame(raf);if(visibility)document.removeEventListener('visibilitychange',visibility);try{if(recorder&&recorder.state!=='inactive')recorder.stop()}catch{}try{source?.disconnect()}catch{}for(const track of stream?.getTracks()||[])track.stop();for(const item of loaded)item?.dispose()}
 }
 const dbName='ugc-video-lab-local-v1';
 async function localFiles(id,files){
@@ -136,17 +136,17 @@ export function mountVideoLab(root,{data,save,onDispose,onDirty=()=>{},setBusy=(
   for(const n of [title,caption,seconds,motion])n.onchange=change;
   file.onchange=()=>{const f=file.files[0];if(!f)return;if(f.size>80*1024*1024){say('Máximo 80 MiB por archivo local.');file.value='';return}files[i]=f;plan.scenes[i].mediaName=f.name;info.textContent=f.name;update();void preview()};
   const remove=btn('Quitar archivo',()=>{files[i]=null;plan.scenes[i].mediaName='';file.value='';info.textContent='Sin archivo';update();void preview()});
-  box.append(label('Texto principal',title),label('Subtítulo',caption),label('Segundos',seconds),label('Movimiento',motion),label('Foto o clip',file),info,remove,btn('Eliminar escena',()=>{if(plan.scenes.length===1)return say('Conserva una escena como mínimo.');plan.scenes.splice(i,1);files.splice(i,1);clearPreview();update();drawScenes();void preview()}));sceneHost.append(box)
+  box.append(el('p',s.direction||'Toma personalizada'),label('Texto principal',title),label('Subtítulo',caption),label('Segundos',seconds),label('Movimiento',motion),label('Foto o clip',file),info,remove,btn('Eliminar escena',()=>{if(plan.scenes.length===1)return say('Conserva una escena como mínimo.');plan.scenes.splice(i,1);files.splice(i,1);clearPreview();update();drawScenes();void preview()}));sceneHost.append(box)
  })}
  const add=btn('Añadir escena',()=>{try{plan=normalizePlan({...plan,scenes:[...plan.scenes,{title:'',caption:'',seconds:3,motion:'zoom'}]});files.push(null);update();drawScenes()}catch(e){say(e.message)}});
- const generate=btn('Generar storyboard base',()=>{const selected=skills.find(x=>x.id===skill.value);if(!selected)return say('Selecciona un skill.');if(files.some(Boolean)&&!confirm('Crear un storyboard nuevo quitará los archivos asignados de este borrador.'))return;clearPreview();plan=makePlan(selected,brief.value);files=[];setForm();dirty();say('Storyboard base creado. Personaliza los textos o importa un plan de ChatGPT.');});
- const copyPrompt=btn('Copiar prompt para ChatGPT',async()=>{const selected=skills.find(x=>x.id===skill.value);const prompt='Crea un storyboard original para '+brief.value+' usando '+(selected?.title||'Video Skill')+'. '+(selected?.prompt||'')+' Devuelve solo JSON con title, skillId ('+skill.value+'), style (editorial, glass, split, journal, ugc, illustrated o motion), background, foreground, accent (HEX), scenes (1–8 objetos con title, caption, seconds 1–15 y motion zoom/pan/still), total máximo 60 segundos. Usa textos en inglés, no inventes testimonios ni datos del producto.';try{await navigator.clipboard.writeText(prompt);say('Prompt copiado.')}catch{json.value=prompt;say('Copia el prompt del campo.')}});
+ const generate=btn('Generar storyboard base',()=>{const selected=skills.find(x=>x.id===skill.value);if(!selected)return say('Selecciona un skill.');if(files.some(Boolean)&&!confirm('Crear un storyboard nuevo quitará los archivos asignados de este borrador.'))return;clearPreview();plan=makePlan(selected,brief.value);plan.audioName=sound?.name||'';files=[];setForm();dirty();say('Storyboard base creado. Personaliza los textos o importa un plan de ChatGPT.');});
+ const copyPrompt=btn('Copiar prompt para ChatGPT',async()=>{const selected=skills.find(x=>x.id===skill.value);const prompt='Crea un storyboard original para '+brief.value+' usando '+(selected?.title||'Video Skill')+'. '+(selected?.prompt||'')+' Devuelve solo JSON con title, skillId ('+skill.value+'), style (editorial, glass, split, journal, ugc, illustrated o motion), background, foreground, accent (HEX), scenes (1–8 objetos con title, caption, direction, seconds 1–15 y motion zoom/pan/still), total máximo 60 segundos. Usa textos en inglés, no inventes testimonios ni datos del producto.';try{await navigator.clipboard.writeText(prompt);say('Prompt copiado.')}catch{json.value=prompt;say('Copia el prompt del campo.')}});
  const importPlan=btn('Importar plan JSON',()=>{try{const next=normalizePlan(JSON.parse(json.value));if(!skills.some(s=>s.id===next.skillId))next.skillId=skill.value;if(files.some(Boolean)&&!confirm('La importación reemplaza las asignaciones del borrador actual.'))return;clearPreview();plan=next;files=[];sound=null;setForm();dirty();say('Plan importado. Asigna tus archivos.')}catch(e){say('JSON inválido: '+e.message)}});
  const downloadPlan=btn('Descargar plan JSON',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(plan,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download='reel-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),15000)});
  const saveProject=btn('Guardar proyecto',async()=>{if(busy)return;setRunning(true);try{const snapshot=normalizePlan(plan);await localFiles(id,{files:[...files],audio:sound});if(disposed)return;const old=data.VideoLabProjects;data.VideoLabProjects=[...(old||[]).filter(x=>x.id!==id),{id,plan:snapshot,updatedAt:new Date().toISOString()}];if(!save()){if(old===undefined)delete data.VideoLabProjects;else data.VideoLabProjects=old;say('No se guardó el plan.');return}onDirty(false);refreshProjects();say('Proyecto guardado. Archivos multimedia en este dispositivo.')}catch(e){say('No se pudo guardar: '+e.message)}finally{setRunning(false)}});
  const openProject=btn('Abrir proyecto seleccionado',async()=>{if(busy)return;const selected=projects.value;if(!confirm('Abrir otro proyecto reemplaza el borrador visible. ¿Continuar?'))return;setRunning(true);try{const row=(data.VideoLabProjects||[]).find(x=>x.id===selected);const stored=row?await localFiles(row.id):null;if(disposed)return;clearPreview();id=row?.id||crypto.randomUUID();plan=row?normalizePlan(row.plan):makePlan(skills[0]||{id:''},'');files=stored?.files||[];sound=stored?.audio||null;setForm();onDirty(false);say(row?'Proyecto abierto. Los archivos ausentes deben volver a seleccionarse.':'Nuevo proyecto.')}catch(e){say(e.message)}finally{setRunning(false);void preview()}});
  const controls=el('div');const start=btn('Renderizar video',async()=>{if(busy)return;if(!chooseMime()||typeof canvas.captureStream!=='function'){say('Este navegador no permite exportar video. Descarga el plan JSON.');return}if(plan.scenes.some((s,i)=>s.mediaName&&!files[i])||(plan.audioName&&!sound)){say('Vuelve a seleccionar los archivos que faltan antes de renderizar.');return}
-  const snapshot=normalizePlan(plan);setRunning(true);clearPreview();clearResult();controller=new AbortController();progress.hidden=false;progress.value=0;say('Renderizando. Mantén esta pantalla abierta y visible.');let context;
+  const snapshot=normalizePlan(plan);setRunning(true);clearPreview();clearResult();controller=new AbortController();stop.disabled=false;progress.hidden=false;progress.value=0;say('Renderizando. Mantén esta pantalla abierta y visible.');let context;
   try{let buffer=null;if(sound){const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)throw Error('Audio no compatible.');context=new AC();await context.resume();buffer=await context.decodeAudioData(await sound.arrayBuffer())}
    canvas.width=Number(res.value);canvas.height=canvas.width*16/9;
    const blob=await renderVideo({canvas,plan:snapshot,files:snapshot.scenes.map((_,i)=>files[i]||null),audioBuffer:buffer,audioContext:context,signal:controller.signal,onProgress:v=>{progress.value=v}});
@@ -155,8 +155,7 @@ export function mountVideoLab(root,{data,save,onDispose,onDirty=()=>{},setBusy=(
  });
  const stop=btn('Cancelar render',()=>controller?.abort());stop.disabled=true;
  function setRunning(v){busy=v;setBusy(v);for(const n of panel.querySelectorAll('button,input,select,textarea'))n.disabled=v;stop.disabled=!v||!controller; if(v&&controller)stop.disabled=false}
- // Set the cancellation control after the controller is created.
- start.addEventListener('click',()=>{if(controller)stop.disabled=false});
+
  audio.onchange=()=>{const f=audio.files[0];if(f?.size>30*1024*1024){audio.value='';say('Máximo 30 MiB de audio.');return}sound=f||null;plan.audioName=sound?.name||'';audioInfo.textContent=plan.audioName||'Sin audio';update()};
  const clearAudio=btn('Quitar audio',()=>{sound=null;plan.audioName='';audio.value='';audioInfo.textContent='Sin audio';update()});
  for(const n of [brief,skill,preset,bg,fg,accent])n.onchange=update;seek.oninput=paint;

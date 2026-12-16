@@ -4,6 +4,7 @@ import {normalizePlan} from '../../ai-video-lab.js';
 import {captionAt,frameMotion} from '../../video-lab-effects.js';
 import {maskRGBA,normalizeMask} from '../../video-lab-masks.js';
 import {exportSize,transformAt} from '../../video-lab-editor.js';
+import {overlayFrame} from '../../video-lab-overlays.js';
 const safeName=(v)=>typeof v==='string'&&v.length<=160&&!/[\\/:\u0000-\u001f]/.test(v)&&v!=='.'&&v!=='..'&&v.length?v:'';
 const local=(name)=>{const n=safeName(name);if(!n)throw Error('Use a local filename, not a URL or path.');return staticFile(n)};
 const demo={title:'Motion Studio',scenes:[{seconds:1,title:'Private creative lab',effects:['kinetic']}]};
@@ -38,6 +39,7 @@ const Scene=({scene,plan,from,previous})=>{
  const mask=normalizeMask(scene.mask),masked=mask.mode!=='none'&&!!scene.mediaName;
  const tr=transformAt(scene.edit,progress),transformed={transform:'translate('+tr.x*width+'px,'+tr.y*height+'px) rotate('+tr.rotation+'deg) scale('+tr.scale+')',opacity:tr.opacity};
  const layers=position=>scene.edit.layers.filter(l=>l.position===position&&progress>=l.start&&progress<l.end).map((l,i)=><div key={i} style={{position:'absolute',left:l.x*width,top:l.y*height,width:l.width*width,transform:'translate(-50%,-50%) rotate('+l.rotation+'deg)',opacity:l.opacity,color:l.color,background:l.kind==='shape'?l.color:'transparent',height:l.kind==='shape'?l.size*width:undefined,fontSize:l.size*width,fontWeight:700,textAlign:'center',whiteSpace:'nowrap',overflow:'hidden',pointerEvents:'none'}}>{l.kind==='text'?l.text:null}</div>);
+ const mediaLayers=position=>scene.overlays.filter(o=>o.position===position&&overlayFrame(o,scene.seconds,t)).map(o=>{const state=overlayFrame(o,scene.seconds,t),start=Math.ceil(o.start*scene.seconds*fps),trim=Math.round(o.offset*fps),style={width:'100%',height:'100%',objectFit:'cover'};return <div key={o.id} style={{position:'absolute',left:o.x*width,top:o.y*height,width:o.width*width,height:o.height*height,transform:'translate(-50%,-50%) rotate('+o.rotation+'deg)',opacity:o.opacity,overflow:'hidden',clipPath:o.shape==='rectangle'?'none':'ellipse('+(50*state.mask)+'% '+(50*state.mask)+'% at 50% 50%)'}}>{o.kind==='video'?<Sequence from={start} layout="none"><OffthreadVideo muted src={local(o.name)} trimBefore={trim} style={style}/></Sequence>:<Img src={local(o.name)} style={style}/>}</div>});
  const visual=(s,extra={},applyMask=false)=>{
   if(!s?.mediaName)return null;
   const isVideo=/\.(mp4|mov|webm|m4v)$/i.test(s.mediaName),mediaStyle={width:'100%',height:'100%',objectFit:fx.includes('cutout')&&scene.cutout?'contain':'cover',objectPosition:(m.focus.x*100)+'% '+(m.focus.y*100)+'%',transform:'scale('+m.zoom+')',...extra};
@@ -52,14 +54,14 @@ const Scene=({scene,plan,from,previous})=>{
   {!masked&&fx.includes('split')&&previous?.mediaName&&<div style={{position:'absolute',top:'45%',height:'19%',left:'5%',width:'90%',overflow:'hidden',border:'4px solid '+plan.foreground}}>{visual(previous)}</div>}
   {!split&&<AbsoluteFill style={{background:'linear-gradient(transparent 40%, rgba(0,0,0,.85))'}}/>}
   {fx.includes('spotlight')&&<AbsoluteFill style={{background:'radial-gradient(circle at '+m.focus.x*100+'% '+m.focus.y*100+'%, transparent 15%, rgba(0,0,0,.45) 100%)'}}/>}
-  {layers('behind')}
+  {layers('behind')}{mediaLayers('behind')}
   <div style={{position:'absolute',left:72,right:72,top:masked&&mask.placement==='behind'?'35%':split?'68%':'64%',opacity:enter,transform:'translateY('+((1-enter)*28)+'px)',padding:fx.includes('glass')||style==='glass'?24:0,background:fx.includes('glass')||style==='glass'?'rgba(20,20,20,.7)':'transparent',clipPath:fx.includes('kinetic')?'inset(0 '+((1-enter)*100)+'% 0 0)':'none'}}>
    {scene.title&&<><div style={{width:135,height:6,background:plan.accent,marginBottom:22}}/><div style={{fontSize:Math.min(76,height*.065),fontWeight:750,lineHeight:1.1,overflowWrap:'anywhere'}}>{scene.title}</div></>}
   </div>
   {masked&&mask.placement==='behind'&&<AbsoluteFill style={transformed}><AbsoluteFill style={{height:split?'64%':'100%',overflow:'hidden'}}>{visual(scene,{},true)}</AbsoluteFill></AbsoluteFill>}
   {fx.includes('photo')&&<AbsoluteFill style={{inset:32,border:'18px solid '+plan.foreground,pointerEvents:'none'}}/>}
   {fx.includes('flash')&&t<.1&&<AbsoluteFill style={{background:'#fff',opacity:.28*(1-t/.1)}}/>}
-  {layers('front')}
+  {layers('front')}{mediaLayers('front')}
   {text&&<div style={{position:'absolute',bottom:Math.min(195,height*.2),left:60,right:60,background:plan.captionStyle==='pop'?plan.accent:plan.captionStyle==='minimal'?'transparent':'rgba(0,0,0,.7)',textShadow:plan.captionStyle==='minimal'?'0 2px 8px #000':undefined,padding:18,color:plan.captionStyle==='pop'?'#191919':caption.word>=0?plan.accent:'#fff',fontSize:Math.min(39,height*.06)}}>{text}</div>}
  </AbsoluteFill>
 };

@@ -1,3 +1,20 @@
+// Preserve array order and ignore JSONB object-key reordering.
+const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+const equal=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+const recordsOnly=p=>p&&Object.keys(p).length===1&&p.records&&typeof p.records==='object'&&!Array.isArray(p.records)&&Object.values(p.records).every(Array.isArray);
+export function workspaceRecordPatch(previous,next){
+ if(!recordsOnly(previous)||!recordsOnly(next))return null;
+ const patch=Object.create(null);
+ for(const k of new Set([...Object.keys(previous.records),...Object.keys(next.records)])){
+  if(!Object.hasOwn(next.records,k)){patch[k]=null;continue}
+  const before=Object.hasOwn(previous.records,k)?previous.records[k]:[],after=next.records[k];
+  let start=0,end=0;
+  while(start<before.length&&start<after.length&&equal(before[start],after[start]))start++;
+  while(end<before.length-start&&end<after.length-start&&equal(before[before.length-1-end],after[after.length-1-end]))end++;
+  if(!Object.hasOwn(previous.records,k)||start!==before.length||start!==after.length)patch[k]={start,remove:before.length-start-end,items:after.slice(start,after.length-end)};
+ }
+ return patch;
+}
 // No tokens or OTP codes are persisted in browser storage.
 export function createStudioSession({apiOrigin,request=fetch}){
  const base=new URL(apiOrigin);
@@ -31,13 +48,17 @@ export function createStudioSession({apiOrigin,request=fetch}){
  }
  const validPayload=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
  const validRevision=value=>Number.isSafeInteger(value)&&value>=0;
+ let baseline=null,baselineRevision=null,patchSupported=false;
  async function workspace(change){
   const options={credentials:'include',cache:'no-store',redirect:'error',method:'GET'};
   if(change){
    if(!validPayload(change.payload)||!validRevision(change.revision))throw Error('Invalid workspace');
    options.method='PUT';
    options.headers={'Content-Type':'application/json'};
-   options.body=JSON.stringify(change);
+   const patch=patchSupported&&baselineRevision===change.revision&&change.revision>0?workspaceRecordPatch(baseline,change.payload):null;
+   const candidate=patch&&Object.keys(patch).length?JSON.stringify({patch,revision:change.revision}):null;
+   const full=JSON.stringify(change);
+   options.body=candidate&&candidate.length<full.length?candidate:full;
   }
   const res=await request(new URL('/v1/workspace',base),options);
   if(res.status===409)throw Object.assign(Error('Workspace changed on another device'),{code:'CONFLICT'});
@@ -46,6 +67,8 @@ export function createStudioSession({apiOrigin,request=fetch}){
   const data=await res.json();
   if(!validRevision(data?.revision)||(change?data.revision!==change.revision+1:!validPayload(data.payload)))
    throw Error('Invalid workspace response');
+  if(!change)patchSupported=data.recordPatch===1;
+  baseline=JSON.parse(JSON.stringify(change?change.payload:data.payload));baselineRevision=data.revision;
   return data;
  }
  return Object.freeze({

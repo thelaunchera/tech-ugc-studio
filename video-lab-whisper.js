@@ -40,7 +40,7 @@ export function assertTranscriptionQuality(result,seconds){
  return result
 }
 export function whisperOptions(language,seconds,retry=false){
- const options={language:language==='es'?'spanish':'english',task:'transcribe',return_timestamps:true,do_sample:false,num_beams:retry?3:1,max_new_tokens:Math.min(220,Math.max(24,Math.ceil(Math.min(seconds,30)*8+12))),repetition_penalty:1.12,no_repeat_ngram_size:4};
+ const options={language:language==='es'?'spanish':'english',task:'transcribe',return_timestamps:true,do_sample:false,num_beams:language==='es'?(retry?5:3):(retry?3:1),max_new_tokens:Math.min(220,Math.max(24,Math.ceil(Math.min(seconds,30)*8+12))),repetition_penalty:1.12,no_repeat_ngram_size:4};
  if(seconds>28){options.chunk_length_s=25;options.stride_length_s=4}
  return options
 }
@@ -49,7 +49,7 @@ export function runWhisper(audio,language,{signal,onProgress=()=>{}}={}){
  return new Promise((resolve,reject)=>{
   if(signal?.aborted){reject(Error('Transcripción cancelada.'));return}
   if(typeof Worker!=='function'){reject(Error('Este navegador no admite Whisper local.'));return}
-  let worker;try{worker=new Worker(new URL('./video-lab-whisper-worker.js?v=2',import.meta.url),{type:'module'})}catch(e){reject(e);return}
+  let worker;try{worker=new Worker(new URL('./video-lab-whisper-worker.js?v=3',import.meta.url),{type:'module'})}catch(e){reject(e);return}
   let settled=false;const finish=(err,result)=>{if(settled)return;settled=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);worker.terminate();err?reject(err):resolve(result)};
   const abort=()=>finish(Error('Transcripción cancelada.')),timer=setTimeout(()=>finish(Error('Whisper excedió el tiempo de procesamiento. Usa un clip más corto o el SRT manual.')),180000);
   worker.onmessage=({data})=>{if(data?.type==='progress')onProgress(data.message);else if(data?.type==='result')finish(null,data.result);else if(data?.type==='error')finish(Error(data.message))};

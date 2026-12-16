@@ -14,12 +14,12 @@ export function applyConfidence(rgba,w,h,confidence,mw,mh,threshold=.5,feather=.
  return {rgba:out,coverage:kept/(w*h)};
 }
 export async function openSmartCutout({signal}={}){
- const base=new URL('./local-ai-kit/',import.meta.url);
+ const base=new URL('/local-ai-kit/',globalThis.location.origin);
  const manifest=await fetch(new URL('manifest.json',base),{signal,cache:'no-store',credentials:'same-origin',redirect:'error'});
  if(!manifest.ok||!(manifest.headers.get('content-type')||'').includes('json'))throw Error('Smart Cutout no está instalado en este sitio. Usa las máscaras de color por ahora.');
  const meta=await manifest.json();if(meta.version!==KIT_VERSION||meta.segmenter!==true)throw Error('Kit local incompatible o incompleto.');
  if(signal?.aborted)throw Error('Cancelado');
- const {FilesetResolver,InteractiveSegmenter}=await import(new URL('vision_bundle.mjs',base).href);
+ const {FilesetResolver,InteractiveSegmenter}=await import(/* webpackIgnore: true */ new URL('vision_bundle.mjs',base).href);
  const files=await FilesetResolver.forVisionTasks(new URL('wasm',base).href);
  const segmenter=await InteractiveSegmenter.createFromOptions(files,{baseOptions:{modelAssetPath:new URL('interactive_segmentation.tflite',base).href,delegate:'CPU'},outputCategoryMask:false,outputConfidenceMasks:true});
  if(signal?.aborted){segmenter.close();throw Error('Cancelado')}

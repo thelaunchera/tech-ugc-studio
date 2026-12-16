@@ -50,7 +50,7 @@ test('owner can upload privately and explicitly publish to the main portfolio',(
  assert.match(panel,/client\.upload/);
  assert.match(panel,/client\.list/);
  assert.match(panel,/Retirar del portafolio/);
- assert.match(js,/fetch\('\/v1\/public-portfolio'/);
+ assert.match(js,/return read\('\/v1\/public-portfolio',\{credentials:'omit',cache:'no-store'\}\)/);
  assert.match(migration,/ENABLE ROW LEVEL SECURITY/);
  assert.match(migration,/REVOKE ALL ON ugc\.portfolio_publications FROM PUBLIC,ugc_worker/);
 });
@@ -99,7 +99,7 @@ test('editorial cover keeps the landscape portrait and overlays its headline on 
 
 test('polished mobile cover has a quiet masthead, static specialty strip and uncluttered portrait',()=>{assert.match(html,/UGC &amp; creative direction/);assert.match(css,/\.hero\.has-creator-portrait \.folio\{display:none\}/);assert.match(css,/\.ticker \.track\{[^}]*animation:none/);assert.match(css,/#films\{background:var\(--paper\);color:var\(--ink\)\}/);});
 
-test('initial cover geometry matches loaded state and About portrait is restrained',()=>{assert.match(html,/class="wrap hero has-creator-portrait cover-pending"/);assert.match(html,/width="1024" height="1536"/);assert.doesNotMatch(js,/classList\.remove\('has-creator-portrait'\)/);assert.match(js,/Promise\.all\(\[fetch\('\.\/media\.json'/);assert.match(css,/#about \.about-art,#about \.about-art\.has-creator-portrait\{width:min\(52%,220px\)/);assert.match(css,/aspect-ratio:16\/9;min-height:0;max-height:780px/);});
+test('initial cover geometry matches loaded state and About portrait is restrained',()=>{assert.match(html,/class="wrap hero has-creator-portrait cover-pending"/);assert.match(html,/width="1024" height="1536"/);assert.doesNotMatch(js,/classList\.remove\('has-creator-portrait'\)/);assert.match(js,/Promise\.allSettled\(\[read\('\.\/media\.json'/);assert.match(css,/#about \.about-art,#about \.about-art\.has-creator-portrait\{width:min\(52%,220px\)/);assert.match(css,/aspect-ratio:16\/9;min-height:0;max-height:780px/);});
 
 test('soft editorial finishes use rounded rectangular portraits and compact honest empty states',()=>{assert.match(css,/border-radius:28px!important/);assert.match(css,/border-radius:24px!important/);assert.match(css,/width:min\(48%,190px\);justify-self:center/);assert.match(css,/#films \.library-empty\[hidden\],#photos \.library-empty\[hidden\],#lab \.library-empty\[hidden\]\{display:none!important\}/);assert.match(css,/#why \.format-cloud\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);assert.match(html,/Original photography in production/);});
 
@@ -202,7 +202,7 @@ test('public settings are replayed after the gallery subscribes, with a retry af
  const settings=readFileSync('creator/settings.js','utf8');
  assert.ok(js.indexOf("window.addEventListener('creator-media-settings'")<js.lastIndexOf('replayCreatorMediaSettings();'));
  assert.match(settings,/if\(!data\) data=await fetch\('\/v1\/public-portfolio\/settings'/);
- assert.match(js,/return initial\|\|fetch\('\/v1\/public-portfolio'/);
+ assert.match(js,/if\(Array\.isArray\(initial\?\.items\)\)return initial\.items;return read\('\/v1\/public-portfolio'/);
 });
 test('public cover verification checks actual delivery and rejects missing or mismatched covers',async()=>{
  const {verifyPublishedShowcase}=await import('../creator-cover-verification.js');

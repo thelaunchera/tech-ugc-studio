@@ -1,5 +1,5 @@
-import {replayCreatorMediaSettings} from './settings.js?v=28';
-import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=10';
+import {replayCreatorMediaSettings} from './settings.js?v=29';
+import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=11';
 initLanguage();
 const $=id=>document.getElementById(id);
 const dialogs=[...document.querySelectorAll('dialog')];

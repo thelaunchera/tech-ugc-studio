@@ -1,4 +1,4 @@
-import {loadCreatorSettings} from './settings.js?v=25';
+import {replayCreatorMediaSettings} from './settings.js?v=26';
 import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=8';
 initLanguage();
 const $=id=>document.getElementById(id);
@@ -41,7 +41,7 @@ function render(){grid.replaceChildren();const selected=group.filter(r=>active==
 if(filters&&group.length){filters.hidden=false;for(const label of ['All',...new Set([...customCategories.map(c=>c.id).filter(id=>group.some(r=>effectiveCategory(r)===id)),...group.map(effectiveCategory)])]){const b=document.createElement('button');b.textContent=displayCategory(label);b.dataset.category=label;b.addEventListener('click',()=>{active=label;showcaseFilters[kind]=label;render()});filters.append(b)}}render();translatePage()}
 async function load(){
  let data={items:[]},remote=[];
- await Promise.all([fetch('./media.json',{cache:'no-cache'}).then(async res=>{if(res.ok)data=await res.json()}).catch(()=>{}),(window.creatorInitialPortfolio||fetch('/v1/public-portfolio',{credentials:'omit',cache:'no-store'}).then(r=>r.ok?r.json():null)).then(result=>{if(Array.isArray(result?.items))remote=result.items}).catch(()=>{})]);
+ await Promise.all([fetch('./media.json',{cache:'no-cache'}).then(async res=>{if(res.ok)data=await res.json()}).catch(()=>{}),(async()=>{const initial=window.creatorInitialPortfolio?await window.creatorInitialPortfolio:null;return initial||fetch('/v1/public-portfolio',{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)}).then(r=>r.ok?r.json():null)})().then(result=>{if(Array.isArray(result?.items))remote=result.items}).catch(()=>{})]);
  const rows=normalize([...(Array.isArray(data.items)?data.items:[]),...remote]);publicRows=rows;rendered=true;renderMediaGroups();
 
 }
@@ -55,6 +55,8 @@ window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==
  const incoming=Array.isArray(e.data.items)?e.data.items:[];draftRows=incoming.flatMap(x=>{if(!x||!['video','photo','ai'].includes(x.kind)||!categories.includes(x.category)||!/^[0-9a-f-]{36}$/i.test(x.id)||typeof x.title!=='string'||typeof x.src!=='string')return [];const valid=x.src.startsWith('blob:'+location.origin+'/')||x.src==='/v1/media/'+encodeURIComponent(x.id)+'/content';return valid?[{kind:x.kind,title:x.title.slice(0,120),category:x.category,src:x.src,privateId:x.id,collection:typeof x.collection==='string'?x.collection.slice(0,100):'',collectionEs:typeof x.collectionEs==='string'?x.collectionEs.slice(0,100):''}]:[]});renderMediaGroups()});
 window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==window.parent||window.parent===window||e.data?.type!=='creator-private-cover-preview')return;const next={};for(const slot of ['beauty','tech','lifestyle']){const v=e.data.covers?.[slot];if(v&&/^[0-9a-f-]{36}$/i.test(v.id)&&typeof v.src==='string'&&v.src.startsWith('blob:'+location.origin+'/'))next[slot]={id:v.id,src:v.src}}privateCoverPreviews=next;const posters={};for(const [key,v] of Object.entries(e.data.posters||{})){if(/^[0-9a-f-]{36}$/i.test(key)&&v&&/^[0-9a-f-]{36}$/i.test(v.id)&&typeof v.src==='string'&&v.src.startsWith('blob:'+location.origin+'/'))posters[key]={id:v.id,src:v.src}}const changed=JSON.stringify(posters)!==JSON.stringify(privatePosterPreviews);privatePosterPreviews=posters;if(privatePreview){if(changed)renderMediaGroups();else renderShowcase()}});
 window.addEventListener('creator-media-settings',e=>{const next=e.detail||{};if(privatePreview===(next.privatePreview===true)&&JSON.stringify(next.covers||{})===JSON.stringify(showcaseCovers)&&JSON.stringify(next.media||{})===JSON.stringify(mediaPresentation)&&JSON.stringify(next.labels||{})===JSON.stringify(categoryLabels)&&JSON.stringify(next.custom||[])===JSON.stringify(customCategories))return;privatePreview=next.privatePreview===true&&window.parent!==window;showcaseCovers=next.covers||{};mediaPresentation=next.media||{};categoryLabels=next.labels||{};customCategories=next.custom||[];renderMediaGroups()});window.addEventListener('creator-language-change',renderMediaGroups);window.addEventListener('creator-portraits-ready',translatePage);
+// Settings can finish before this module subscribes to their event.
+replayCreatorMediaSettings();
 load();
 
 

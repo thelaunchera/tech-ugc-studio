@@ -257,3 +257,26 @@ test('editorial polish keeps campaign covers aligned, services compact, and moti
  assert.match(readFileSync('creator/language.js','utf8'),/Toca una portada para explorar la colección/);
  assert.match(html,/style\.css\?v=editorial30/);
 });
+
+test('Flow MP4 imported from Safari Files preserves bytes and confirms exact saved metadata',async()=>{
+ const {portfolioVideoMime,preparePortfolioVideo,createDriveMediaClient}=await import('../drive-media-client.js');
+ const bytes=new Uint8Array(5041619);bytes.set([0,0,0,28,102,116,121,112,109,112,52,50]);
+ for(const type of ['', 'application/octet-stream','video/mp4']){
+  const file=new File([bytes],'Woman_showcasing_skincare_serum (1).mp4',{type});
+  assert.equal(portfolioVideoMime(file),'video/mp4');
+  const prepared=await preparePortfolioVideo(file);assert.equal(prepared.type,'video/mp4');assert.equal(prepared.size,bytes.length);
+  assert.deepEqual(new Uint8Array(await prepared.arrayBuffer()),bytes);
+  let calls=0;
+  const client=createDriveMediaClient({apiOrigin:'https://ugc.example/',sessionMode:true,request:async(url,options)=>{
+   calls++;assert.equal(new URL(url).pathname,'/v1/media/native');assert.equal(options.headers['Content-Type'],'video/mp4');
+   assert.equal(options.body.size,bytes.length);assert.deepEqual(new Uint8Array(await options.body.arrayBuffer()),bytes);
+   return new Response(JSON.stringify({mediaId:'test-id',sizeBytes:bytes.length,mimeType:'video/mp4'}),{status:201});
+  }});
+  const receipt=await client.upload(file);assert.equal(receipt.sizeBytes,bytes.length);assert.equal(calls,1);
+ }
+ const fake=new File(['not a video'],'fake.mp4',{type:'application/octet-stream'});
+ await assert.rejects(preparePortfolioVideo(fake),/contenido/);
+ assert.equal(portfolioVideoMime(new File([bytes],'fake.mp4',{type:'image/jpeg'})),'');
+ const wrong=createDriveMediaClient({apiOrigin:'https://ugc.example/',sessionMode:true,request:async()=>new Response(JSON.stringify({mediaId:'test-id',sizeBytes:1,mimeType:'video/mp4'}))});
+ await assert.rejects(wrong.upload(new File([bytes],'clip.mp4',{type:'video/mp4'})),/no coinciden/);
+});

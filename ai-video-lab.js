@@ -8,7 +8,7 @@ import {openSmartCutout} from './video-lab-smart-cutout.js?v=2';
 import {probeKit} from './video-lab-kit.js?v=1';
 import {audioForWhisper,transcriptionCues,runWhisper,validateManifest as validateWhisperManifest} from './video-lab-whisper.js?v=1';
 import {FORMATS,exportSize,normalizeEdit,transformAt,normalizeAudio,editTimeline,drawLayers,mixTracks} from './video-lab-editor.js?v=3';
-import {normalizeAudioTrack,wavePeaks,trimmedVoice,normalizeCaptionLook,drawStyledCaption} from './video-lab-audio.js?v=1';
+import {normalizeAudioTrack,wavePeaks,trimmedVoice,normalizeCaptionLook,drawStyledCaption} from './video-lab-audio.js?v=2';
 import {normalizeOverlays,overlayFrame,overlayReferences,drawOverlays,moveScene} from './video-lab-overlays.js?v=1';
 import {TRANSITIONS,ANIMATIONS,LIGHTS,TITLES,CAMERAS,PRESETS as CREATIVE_PRESETS,normalizeCreative,creativeFrame,drawCreativeLight,drawBoundary,titleReveal} from './video-lab-creative.js?v=1';
 
@@ -56,8 +56,14 @@ function lines(ctx,text,maxWidth,maxLines=3){
  const out=[];let line='';for(const word of text.split(/\s+/)){let part=word;while(part&&ctx.measureText(part).width>maxWidth){let n=part.length;while(n>1&&ctx.measureText(part.slice(0,n)).width>maxWidth)n--;if(line){out.push(line);line=''}out.push(part.slice(0,n));part=part.slice(n)}if(!part)continue;const next=line?line+' '+part:part;if(ctx.measureText(next).width>maxWidth&&line){out.push(line);line=part}else line=next}
  if(line)out.push(line);if(out.length>maxLines){out.length=maxLines;out[maxLines-1]=out[maxLines-1].slice(0,-1)+'…'}return out;
 }
-function words(ctx,text,x,y,w,size,weight,fill,maxLines=3){
- ctx.font=weight+' '+size+'px system-ui, sans-serif';ctx.fillStyle=fill;ctx.textBaseline='top';for(const [i,line] of lines(ctx,text,w,maxLines).entries())ctx.fillText(line,x,y+i*size*1.13,w);
+function words(ctx,text,x,y,w,size,weight,fill,maxLines=3,font='system-ui, sans-serif'){
+ ctx.font=weight+' '+size+'px '+font;ctx.fillStyle=fill;ctx.textBaseline='top';for(const [i,line] of lines(ctx,text,w,maxLines).entries())ctx.fillText(line,x,y+i*size*1.13,w);
+}
+export function drawVideoCaption(ctx,cap,plan,w,h,font='system-ui, sans-serif'){
+ ctx.save();
+ if(cap.text&&plan.captionLook?.custom)drawStyledCaption(ctx,cap,plan.captionLook,w,h,font);
+ else if(cap.text){const tokens=cap.text.split(/\s+/);const visible=cap.word>=0?tokens.slice(Math.max(0,cap.word-2),cap.word+1).join(' '):cap.text;ctx.fillStyle='rgba(0,0,0,.72)';const band=Math.min(82,h*.16),bottom=Math.min(218,h*.25);if(plan.captionStyle==='pop'){ctx.fillStyle=plan.accent;ctx.fillRect(40,h-bottom,w-80,band);words(ctx,visible,52,h-bottom+band*.12,w-104,Math.min(29,band*.36),'750','#191919',2,font)}else{if(plan.captionStyle!=='minimal')ctx.fillRect(40,h-bottom,w-80,band);else{ctx.shadowColor='#000';ctx.shadowBlur=8}words(ctx,visible,52,h-bottom+band*.12,w-104,Math.min(25,band*.32),'600',cap.word>=0?plan.accent:'#ffffff',2,font);ctx.shadowBlur=0}}
+ ctx.restore();
 }
 export function drawFrame(canvas,plan,t,media,overlayNodes={}){
  const ctx=canvas.getContext('2d'),u=canvas.width/720;
@@ -99,8 +105,7 @@ export function drawFrame(canvas,plan,t,media,overlayNodes={}){
  drawFinish(ctx,{w,h,scene:foreground?{...scene,effects:fx.filter(v=>v!=='mask')}:scene,plan,progress,local,focus:motion.focus,asset,paintAsset:()=>transformMedia(paintAsset)});
  drawLayers(ctx,scene.edit,progress,w,h,'front');drawOverlays(ctx,scene,local,w,h,overlayNodes,'front');drawBoundary(ctx,creative,w,h,plan.background);
  const cap=captionAt(plan,scene,t,local);
- if(cap.text&&plan.captionLook?.custom)drawStyledCaption(ctx,cap,plan.captionLook,w,h);
- else if(cap.text){const tokens=cap.text.split(/\s+/);const visible=cap.word>=0?tokens.slice(Math.max(0,cap.word-2),cap.word+1).join(' '):cap.text;ctx.fillStyle='rgba(0,0,0,.72)';const band=Math.min(82,h*.16),bottom=Math.min(218,h*.25);if(plan.captionStyle==='pop'){ctx.fillStyle=plan.accent;ctx.fillRect(40,h-bottom,w-80,band);words(ctx,visible,52,h-bottom+band*.12,w-104,Math.min(29,band*.36),'750','#191919',2)}else{if(plan.captionStyle!=='minimal')ctx.fillRect(40,h-bottom,w-80,band);else{ctx.shadowColor='#000';ctx.shadowBlur=8}words(ctx,visible,52,h-bottom+band*.12,w-104,Math.min(25,band*.32),'600',cap.word>=0?plan.accent:'#ffffff',2);ctx.shadowBlur=0}}
+ drawVideoCaption(ctx,cap,plan,w,h);
  ctx.restore();
 }
 function waitMedia(node,event,signal){
@@ -318,7 +323,7 @@ export function mountVideoLab(root,{data,save,onDispose,onDirty=()=>{},setBusy=(
   try{let buffer=null;if(sound||music||snapshot.soundFX){const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)throw Error('Audio no compatible.');context=new AC();await context.resume();const voice=sound?await context.decodeAudioData(await sound.arrayBuffer()):null,bed=music?await context.decodeAudioData(await music.arrayBuffer()):null,fx=snapshot.soundFX?mixSoundEffects(context,null,snapshot.scenes):null;buffer=mixTracks(context,voice,bed,fx,snapshot.duration,snapshot.audioMix)}
    sizeCanvas(Number(res.value));
    const blob=await renderVideo({canvas,plan:snapshot,files:snapshot.scenes.map((_,i)=>files[i]||null),overlayFiles,audioBuffer:buffer,audioContext:context,signal:controller.signal,onProgress:v=>{progress.value=v}});
-   if(disposed)return;exportUrl=URL.createObjectURL(blob);const video=el('video');video.controls=true;video.playsInline=true;video.src=exportUrl;video.style.cssText='width:100%;max-width:300px;display:block;margin:auto';const ext=extensionFor(blob.type),a=el('a','Descargar '+ext.toUpperCase());a.href=exportUrl;a.download=snapshot.title.replace(/[^\p{L}\p{N}_-]+/gu,'-').slice(0,80)+'.'+ext;result.append(video,a);const shareFile=new File([blob],a.download,{type:blob.type.split(';')[0]});if(onCreateCover)result.append(btn('Create Cover',()=>onCreateCover(shareFile,snapshot.title)));if(navigator.canShare?.({files:[shareFile]})){result.append(btn('Compartir / guardar en iPhone',async()=>{try{await navigator.share({files:[shareFile],title:snapshot.title})}catch(e){if(e.name!=='AbortError')say('No se pudo compartir. Usa Descargar.')}}))}say('Video generado: '+ext.toUpperCase()+' · '+(blob.size/1048576).toFixed(1)+' MiB. Revisa la reproducción antes de compartir.');
+   if(disposed)return;exportUrl=URL.createObjectURL(blob);const video=el('video');video.controls=true;video.playsInline=true;video.src=exportUrl;video.style.cssText='width:100%;max-width:300px;display:block;margin:auto';const ext=extensionFor(blob.type),a=el('a','Descargar '+ext.toUpperCase());a.href=exportUrl;a.download=snapshot.title.replace(/[^\p{L}\p{N}_-]+/gu,'-').slice(0,80)+'.'+ext;result.append(video,a);const shareFile=new File([blob],a.download,{type:blob.type.split(';')[0]});if(onCreateCover)result.append(btn('Create Cover',()=>onCreateCover(shareFile,snapshot.title,{captionStyle:snapshot.captionStyle,captionLook:snapshot.captionLook,accent:snapshot.accent,captions:snapshot.captions,scenes:snapshot.scenes})));if(navigator.canShare?.({files:[shareFile]})){result.append(btn('Compartir / guardar en iPhone',async()=>{try{await navigator.share({files:[shareFile],title:snapshot.title})}catch(e){if(e.name!=='AbortError')say('No se pudo compartir. Usa Descargar.')}}))}say('Video generado: '+ext.toUpperCase()+' · '+(blob.size/1048576).toFixed(1)+' MiB. Revisa la reproducción antes de compartir.');
   }catch(e){say(e.message)}finally{try{await context?.close()}catch{}controller=null;setRunning(false);progress.hidden=true;void preview()}
  });
  const stop=btn('Cancelar proceso',()=>controller?.abort());stop.disabled=true;

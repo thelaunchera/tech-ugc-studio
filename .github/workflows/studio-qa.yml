@@ -131,10 +131,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Ensure video inspection tools are installed
+        run: |
+          if ! command -v ffprobe >/dev/null || ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffprobe -version | head -n 1
       - name: Install pinned local renderer and render synthetic test only
         working-directory: renderers/remotion
         run: |
           npm install --no-audit --no-fund
           npm run smoke
           test -s out/smoke.mp4
-          ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 out/smoke.mp4 | grep '^1080,1920$'
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 out/smoke.mp4 | grep '^1080,1920
+
+          ffmpeg -v error -xerror -i out/smoke.mp4 -map 0:v:0 -f null -

@@ -123,3 +123,15 @@ test('Negotiated client sends a single changed record and preserves legacy fallb
   assert.deepEqual(sent[0],capability?{patch:{Prompts:{start:1,remove:1,items:[{Prompt:'new'}]}},revision:8}:{payload:changed,revision:8});
  }
 });
+
+
+test('Unchanged large workspace uses a small revision-checked no-op patch',async()=>{
+ const payload={records:{Prompts:[{Prompt:'x'.repeat(1100000)}]}};
+ const client=createStudioSession({apiOrigin:origin,request:async(url,opts)=>{
+  if(opts.method==='GET')return Response.json({payload,revision:8,recordPatch:1});
+  assert.deepEqual(JSON.parse(opts.body),{patch:{Prompts:{start:0,remove:0,items:[]}},revision:8});
+  return Response.json({revision:9});
+ }});
+ await client.readWorkspace();
+ assert.equal((await client.saveWorkspace(payload,8)).revision,9);
+});

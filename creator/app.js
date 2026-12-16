@@ -1,4 +1,4 @@
-import {replayCreatorMediaSettings} from './settings.js?v=26';
+import {replayCreatorMediaSettings} from './settings.js?v=27';
 import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=8';
 initLanguage();
 const $=id=>document.getElementById(id);

@@ -108,11 +108,21 @@ jobs:
             sudo apt-get install -y --no-install-recommends espeak ffmpeg
           fi
           espeak -v en-us -s 130 -w /tmp/whisper-qa.wav "Hello world. This is a test."
-          espeak -v es -s 130 -w /tmp/whisper-qa-es.wav "Hola mundo. Esto es una prueba."
           ffmpeg -v error -y -i /tmp/whisper-qa.wav -ar 16000 -ac 1 -f f32le local-whisper-kit/qa-audio.f32
+      - name: Certify final exports and MediaPipe independently of bilingual ASR
+        if: github.event_name == 'pull_request' && github.head_ref == 'ai-video-lab-v13-release-certification'
+        run: UGC_SMART_CUTOUT=1 UGC_EXPORT_QA=1 node tests/video-lab-browser-smoke.mjs
+      - name: Verify English and Spanish against speech fixtures
+        if: github.event_name == 'pull_request' && github.head_ref == 'ai-video-lab-v13-release-certification'
+        run: |
+          # FLEURS es_419 utterance 10931675615482490825, native human speech, CC BY 4.0.
+          # Fixture conversion and source attribution: podscripter-project/test-fixtures README.
+          curl --fail --location --retry 2 --max-time 90 -o /tmp/whisper-qa-es.wav https://huggingface.co/datasets/podscripter-project/test-fixtures/resolve/d007be782d831a1471dc51ef67e4c681dabe1a94/es/fleurs_es_419_test_10931675615482490825.wav
           ffmpeg -v error -y -i /tmp/whisper-qa-es.wav -ar 16000 -ac 1 -f f32le local-whisper-kit/qa-audio-es.f32
-          UGC_SMART_CUTOUT=1 UGC_WHISPER=1 UGC_BILINGUAL=1 UGC_EXPORT_QA=1 node tests/video-lab-browser-smoke.mjs
-          rm -f local-whisper-kit/qa-audio.f32 local-whisper-kit/qa-audio-es.f32
+          UGC_SMART_CUTOUT=1 UGC_WHISPER=1 UGC_BILINGUAL=1 node tests/video-lab-browser-smoke.mjs
+      - name: Remove QA speech files
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'ai-video-lab-v13-release-certification'
+        run: rm -f local-whisper-kit/qa-audio.f32 local-whisper-kit/qa-audio-es.f32 /tmp/whisper-qa.wav /tmp/whisper-qa-es.wav
       - name: Validate independent public creator portfolio
         run: |
           node --check creator/app.js

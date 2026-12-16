@@ -27,7 +27,9 @@ export async function openSmartCutout({signal}={}){
  return {close(){if(!closed){closed=true;segmenter.close()}},select(canvas,x,y,threshold=.5){
  if(closed)throw Error('Smart Cutout cerrado');
  let mask=null;segmenter.segment(canvas,{keypoint:{x:clamp(x,0,1),y:clamp(y,0,1)}},result=>{
- const foreground=result.confidenceMasks?.[1];if(!foreground)throw Error('El modelo no devolvió la máscara de primer plano.');
+ const masks=result.confidenceMasks||[];
+ // MagicTouch may expose a single foreground confidence channel; legacy two-channel models expose foreground at index 1.
+ const foreground=masks.length===1?masks[0]:masks.length===2?masks[1]:null;if(!foreground)throw Error('El modelo no devolvió la máscara de primer plano (canales: '+masks.length+').');
  mask={data:new Float32Array(foreground.getAsFloat32Array()),width:foreground.width,height:foreground.height};
  });
  if(!mask)throw Error('No se pudo calcular la máscara.');

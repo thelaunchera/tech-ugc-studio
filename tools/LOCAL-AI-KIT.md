@@ -1,4 +1,4 @@
-# Local AI release — V11
+# Local AI release — V13
 
 ## MediaPipe Smart Cutout
 
@@ -43,3 +43,24 @@ The private Studio selects English or Spanish, decodes the selected narration, r
 QA must pass real recognition of locally generated synthetic speech in Chrome, not just mocked inference, before enabling the beta in a deployed kit. Test both languages and memory/timeout on physical iPhone/iPad before declaring device support. The existing Pages build may append both MediaPipe and Whisper preparation/verification commands only after authorized configuration inspection; no new project, routes, paid service or storage. Verify the published manifest and actual inference. Generated model and runtime assets are public, while the Studio and owner media remain private. A successful repository test is not a production deployment.
 
 Smart Cutout is still-image or selected-frame segmentation, not continuous video segmentation.
+
+
+## V13 combined static release and acceptance
+
+After confirming the actual existing Pages build output, append one command to the existing build (do not replace its existing steps). For a root output, the exact command is:
+
+```sh
+node tools/build-local-ai-release.mjs .
+```
+
+For another existing output directory, pass that directory instead of ".". It must already contain the public site's index.html. The builder prepares both kits in an isolated temporary directory, verifies their contents, and only replaces the two generated model directories once both have passed. It does not deploy or alter Cloudflare configuration. The existing build must use Node 22 or compatible. No credentials or additional infrastructure are needed for the build itself.
+
+After the existing production deployment, verify from the repository root:
+
+```sh
+node tools/check-live-local-ai-release.mjs
+```
+
+This checks the real domain's manifests and public asset HEAD responses. It never authenticates or uploads data. It is a hosting availability check, not an inference certification. If an HTML fallback is returned, do not mark the model installed. Actual tests of both models on physical iPhone and iPad are a separate release gate. The V13 CI branch generates both kits, tests English and Spanish recognition, checks SRT output, and decodes four aspect-ratio exports and one exported audio stream. No QA speech fixture is intended for production.
+
+V13 releases decoded preview resources and the audio context before local Whisper inference, then restores preview after completion. This reduces simultaneous resource usage but does not establish a measured memory reduction or mobile compatibility.

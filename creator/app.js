@@ -1,5 +1,5 @@
-import {replayCreatorMediaSettings} from './settings.js?v=27';
-import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=8';
+import {replayCreatorMediaSettings} from './settings.js?v=28';
+import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=10';
 initLanguage();
 const $=id=>document.getElementById(id);
 const dialogs=[...document.querySelectorAll('dialog')];
@@ -7,20 +7,29 @@ function show(id){const d=$(id);if(!d)return;for(const other of dialogs)if(other
 document.querySelectorAll('[data-dialog]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.dialog)));
 for(const d of dialogs){d.querySelector('.close')?.addEventListener('click',()=>d.close());d.addEventListener('click',e=>{if(e.target===d)d.close()})}
 $('viewer').addEventListener('close',()=>{$('viewerMedia').replaceChildren()});
-let inquiryRequestId=null,inquiryPayload=null;
-$('brief').addEventListener('submit',async e=>{
- e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type="submit"]'),status=$('briefStatus');if(button.disabled)return;
+let inquiryRequestId=null,inquiryPayload=null,inquiryToastTimer=null;
+const inquiryForm=$('brief'),inquiryStatus=$('briefStatus'),inquiryToast=$('inquiryToast');
+function setInquiryStatus(message='',state=''){inquiryStatus.textContent=message;inquiryStatus.dataset.state=state;inquiryStatus.hidden=!message;}
+function hideInquiryToast(){clearTimeout(inquiryToastTimer);inquiryToast.hidden=true;$('inquiryToastTitle').textContent='';$('inquiryToastText').textContent='';}
+function showInquiryToast(es){hideInquiryToast();inquiryToast.hidden=false;$('inquiryToastTitle').textContent=es?'¡Solicitud recibida!':'Inquiry received!';$('inquiryToastText').textContent=es?'Gracias por pensar en mí. Me pondré en contacto contigo.':'Thank you for thinking of me. I’ll be in touch.';inquiryToastTimer=setTimeout(hideInquiryToast,3000);}
+$('contact').addEventListener('close',()=>{if(!inquiryForm.querySelector('button[type="submit"]').disabled)setInquiryStatus()});
+document.querySelectorAll('[data-dialog="contact"]').forEach(b=>b.addEventListener('click',()=>{hideInquiryToast();if(!inquiryForm.querySelector('button[type="submit"]').disabled)setInquiryStatus();$('contactTitle').focus({preventScroll:true})}));
+function localizeInquiryHints(){const es=getLanguage()==='es';inquiryForm.elements.brand.placeholder=es?'Nombre de tu marca':'Your brand name';inquiryForm.elements.details.placeholder=es?'Tipo de contenido, entregables, fechas o tu idea.':'Content type, deliverables, timeline, or your idea.';}
+localizeInquiryHints();window.addEventListener('creator-language-change',localizeInquiryHints);
+inquiryForm.addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type="submit"]');if(button.disabled)return;
  const f=new FormData(form),lang=getLanguage()==='es'?'es':'en',es=lang==='es';
  const payload={brand:String(f.get('brand')||'').trim(),email:String(f.get('email')||'').trim(),details:String(f.get('details')||'').trim(),website:String(f.get('website')||''),lang};
+ if(!payload.brand||!payload.email||!payload.details){setInquiryStatus(es?'Completa los tres campos.':'Please complete all three fields.','error');return}
  const signature=JSON.stringify(payload);if(signature!==inquiryPayload||!inquiryRequestId){inquiryPayload=signature;inquiryRequestId=crypto.randomUUID()}
- button.disabled=true;status.textContent=es?'Enviando solicitud…':'Sending inquiry…';
+ hideInquiryToast();button.disabled=true;form.setAttribute('aria-busy','true');setInquiryStatus(es?'Enviando solicitud…':'Sending inquiry…','pending');
  try{
  const response=await fetch('/v1/public-portfolio/inquiry',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,requestId:inquiryRequestId}),redirect:'error',signal:AbortSignal.timeout(20000)});
  const data=await response.json();
- if(response.status===429){status.textContent=es?'Inténtalo más tarde.':'Please try again later.';return}
+ if(response.status===429){setInquiryStatus(es?'Inténtalo más tarde.':'Please try again later.','error');return}
  if(response.status!==202||data.accepted!==true)throw Error('not accepted');
- form.reset();inquiryRequestId=null;inquiryPayload=null;status.textContent=es?'¡Gracias! Tu solicitud fue recibida.':'Thank you! Your inquiry has been received.';
- }catch{status.textContent=es?'No pudimos confirmar la recepción. Inténtalo de nuevo.':'We could not confirm receipt. Please try again.'}finally{button.disabled=false}
+ form.reset();inquiryRequestId=null;inquiryPayload=null;setInquiryStatus();if($('contact').open)$('contact').close();showInquiryToast(getLanguage()==='es');
+ }catch{setInquiryStatus(es?'No pudimos confirmar la recepción. Tus datos siguen aquí; inténtalo de nuevo.':'We could not confirm receipt. Your details are still here; please try again.','error')}finally{button.disabled=false;form.removeAttribute('aria-busy')}
 });
 document.addEventListener('play',event=>{if(event.target.tagName==='VIDEO')for(const v of document.querySelectorAll('video'))if(v!==event.target)v.pause()},true);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');let paused=reduce.matches;

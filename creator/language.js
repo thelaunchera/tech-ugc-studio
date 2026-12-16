@@ -4,6 +4,7 @@ for(const [en,es] of [["Meet Dailin","Conoce a Dailin"],["Hey, I’m","Hola, soy
 words.set('Social profiles','Redes sociales');
 for(const [en,es] of [['The Creative Edit','Selección creativa'],['Made to','Hecho para'],['connect.','conectar.'],['Different products. Endless creative possibilities.','Productos distintos. Infinitas posibilidades creativas.']])words.set(en,es);
 for(const [en,es] of [["Let's create something.","Creemos algo juntos."],["Have something in mind? Tell me a little about your project.","¿Tienes algo en mente? Cuéntame un poco sobre tu proyecto."],["Brand or company","Marca o empresa"],["Tell me about your project","Cuéntame sobre tu proyecto"],["Project inquiry","Solicitud de colaboración"],["Business email","Correo profesional"],["Close contact","Cerrar formulario"]])words.set(en,es);
+words.set('Selected AI-assisted campaigns and visual concepts. Tap a cover to see the full story.','Campañas y conceptos visuales creados con IA. Toca una portada para explorar la colección.');
 let language='en';try{const saved=localStorage.getItem('creator-language');if(saved==='es'||saved==='en')language=saved}catch{}
 export const getLanguage=()=>language;
 export const tr=(value)=>language==='es'?(words.get(value)||value):value;

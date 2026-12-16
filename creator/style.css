@@ -342,3 +342,22 @@ html[data-hero-drag] .hero-element:active{cursor:grabbing}
 }
 
 @media(min-width:1025px){main #about h2,main #why h2,main #meet h2{font-size:clamp(42px,calc(6vw * var(--desktop-heading,1.1)),calc(82px * var(--desktop-heading,1.1)))}main .concept-card h3{font-size:clamp(32px,calc(5vw * var(--desktop-subheading,1.05)),calc(68px * var(--desktop-subheading,1.05)))}main .editorial-stripes .specialty-grid article h3{font-size:clamp(23px,calc(3vw * var(--desktop-stripe,1.1)),calc(38px * var(--desktop-stripe,1.1)))}}
+
+/* Selected work: no infinite campaign strips on the main page. */
+html[data-gallery-layout] #aiGrid,html[data-gallery-layout] #photoGrid,html[data-gallery-layout] #videoGrid{display:grid;grid-template-columns:repeat(4,minmax(0,220px));overflow:visible;scroll-snap-type:none;align-items:start}
+.campaign-cover{position:relative;display:grid!important;align-content:start;gap:7px;text-align:left;border:0;background:transparent;padding:0!important;border-radius:0!important;color:inherit;max-width:220px}
+.campaign-cover img,.campaign-cover video{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;max-height:270px}
+.campaign-cover strong{font-family:Georgia,serif;font-weight:400;font-size:18px;line-height:1.15}
+.campaign-cover .media-category{font-size:11px;color:var(--muted);letter-spacing:0;text-transform:none}
+.gallery-more{grid-column:1/-1;justify-self:start;margin-top:6px}
+#viewer:has(.campaign-viewer){width:min(720px,94vw);max-height:92dvh;overflow:auto}
+.campaign-viewer{display:grid;gap:12px;padding:6px 0 0;min-width:0}
+.campaign-viewer-stage{display:grid;place-items:center;min-height:180px}
+.campaign-viewer-stage img,.campaign-viewer-stage video{width:auto;max-width:100%;max-height:52dvh;object-fit:contain;margin:auto;background:transparent}
+.campaign-viewer-nav{display:flex;align-items:center;justify-content:space-between;gap:8px}.campaign-viewer-nav button:disabled{opacity:.4;cursor:default}
+.campaign-viewer-thumbs{display:flex;gap:8px;overflow-x:auto;padding:5px 2px;scroll-snap-type:x proximity}.campaign-viewer-thumbs button{padding:2px;border-radius:6px;min-width:54px;width:54px;height:66px;flex:none;scroll-snap-align:start}.campaign-viewer-thumbs img{width:100%;height:100%;object-fit:cover;border-radius:4px}.campaign-viewer-thumbs [aria-pressed=true]{outline:2px solid var(--forest);outline-offset:1px}
+main>.section:not(.hero):not(.creative-edit){padding-block:clamp(30px,5vw,64px)}
+#films .heading,#photos .heading,#lab .heading,#work .heading{margin-bottom:clamp(16px,3vw,30px)}
+#films h2,#photos h2,#lab h2,#work h2,#services h2,#about h2{font-size:clamp(34px,5.5vw,70px);line-height:1.03}
+@media(max-width:850px){html[data-gallery-layout] #aiGrid,html[data-gallery-layout] #photoGrid,html[data-gallery-layout] #videoGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){html[data-gallery-layout] #aiGrid,html[data-gallery-layout] #photoGrid,html[data-gallery-layout] #videoGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.campaign-cover img,.campaign-cover video{max-height:220px}.campaign-cover strong{font-size:16px}.campaign-viewer-nav button{padding:8px 12px}.campaign-viewer-stage img,.campaign-viewer-stage video{max-height:48dvh}}

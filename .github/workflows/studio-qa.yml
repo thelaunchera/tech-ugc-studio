@@ -91,11 +91,13 @@ jobs:
         run: |
           node tools/prepare-local-whisper-kit.mjs
           node tools/verify-local-whisper-kit.mjs
-          if ! command -v espeak >/dev/null || ! command -v ffmpeg >/dev/null; then
+          if ! command -v ffmpeg >/dev/null; then
             sudo apt-get update
-            sudo apt-get install -y --no-install-recommends espeak ffmpeg
+            sudo apt-get install -y --no-install-recommends ffmpeg
           fi
-          espeak -v en-us -s 130 -w /tmp/whisper-qa.wav "Hello world. This is a test."
+          # Official Transformers.js documentation uses this public historical speech fixture.
+          # Fetch only in CI; never publish it or send private user audio to a server.
+          curl --fail --location --retry 2 --max-time 60 -o /tmp/whisper-qa.wav https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/v3.0.0/jfk.wav
           ffmpeg -v error -y -i /tmp/whisper-qa.wav -ar 16000 -ac 1 -f f32le local-whisper-kit/qa-audio.f32
           UGC_WHISPER=1 node tests/video-lab-browser-smoke.mjs
       - name: Validate independent public creator portfolio

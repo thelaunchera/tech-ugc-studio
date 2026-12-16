@@ -144,6 +144,7 @@ jobs:
           npm install --no-audit --no-fund
           npm run smoke
           test -s out/smoke.mp4
-          ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 out/smoke.mp4 | grep '^1080,1920
-
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,nb_frames -of json out/smoke.mp4 > out/smoke-probe.json
+          node -e "const s=require('./out/smoke-probe.json').streams[0]; require('node:assert/strict').deepEqual([s.codec_name,s.width,s.height,Number(s.nb_frames)],['h264',1080,1920,30]); console.log('Verified H.264 1080x1920, 30 frames')"
           ffmpeg -v error -xerror -i out/smoke.mp4 -map 0:v:0 -f null -
+          echo "Remotion MP4 decoded successfully"

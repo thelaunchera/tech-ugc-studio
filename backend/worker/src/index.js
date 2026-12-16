@@ -462,13 +462,20 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
       if(request.method==='GET'){
         const rows=await sql`SELECT * FROM ugc.read_workspace(${env.AUTH_ISSUER},${subject})`;
         if(!rows.length) return json({error:'Forbidden'},403,cors);
-        return json({payload:rows[0].payload,revision:Number(rows[0].revision)},200,cors);
+        return json({payload:rows[0].payload,revision:Number(rows[0].revision),recordPatch:1},200,cors);
       }
       let body;try{body=await boundedJson(request, WORKSPACE_WIRE_LIMIT+5000);}catch{return json({error:'Invalid workspace'},400,cors);}
-      if(!body || !body.payload || typeof body.payload!=='object' || Array.isArray(body.payload) ||
-        !Number.isSafeInteger(body.revision) || body.revision<0 || new TextEncoder().encode(JSON.stringify(body.payload)).length>WORKSPACE_WIRE_LIMIT)
+      const isPatch=body&&Object.hasOwn(body,'patch');
+      const value=isPatch?body.patch:body?.payload;
+      const validOp=v=>v===null||(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===3&&Number.isSafeInteger(v.start)&&v.start>=0&&v.start<=99999999&&Number.isSafeInteger(v.remove)&&v.remove>=0&&v.remove<=99999999&&Array.isArray(v.items));
+      if(!body||!value||typeof value!=='object'||Array.isArray(value)||
+        !Number.isSafeInteger(body.revision)||body.revision<(isPatch?1:0)||
+        new TextEncoder().encode(JSON.stringify(value)).length>WORKSPACE_WIRE_LIMIT||
+        (isPatch&&(Object.hasOwn(body,'payload')||!Object.keys(value).length||Object.entries(value).some(([k,v])=>!k||k.length>128||['__proto__','constructor','prototype'].includes(k)||!validOp(v)))))
         return json({error:'Invalid workspace'},400,cors);
-      const rows=await sql`SELECT * FROM ugc.save_workspace(${env.AUTH_ISSUER},${subject},${JSON.stringify(body.payload)}::jsonb,${body.revision}::bigint)`;
+      const rows=isPatch
+        ?await sql`SELECT * FROM ugc.patch_workspace(${env.AUTH_ISSUER},${subject},${JSON.stringify(value)}::jsonb,${body.revision}::bigint)`
+        :await sql`SELECT * FROM ugc.save_workspace(${env.AUTH_ISSUER},${subject},${JSON.stringify(value)}::jsonb,${body.revision}::bigint)`;
       if(!rows.length) return json({error:'Forbidden'},403,cors);
       if(!rows[0].saved) return json({error:'Revision conflict',revision:Number(rows[0].revision)},409,cors);
       return json({revision:Number(rows[0].revision)},200,cors);

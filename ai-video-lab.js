@@ -1,6 +1,8 @@
 import {listSkills} from './video-skills.js?v=4';
 import {MODES,EFFECTS,sceneFX,planFX,parseSRT,captionAt,scorePixels,classifyName,detectBPM,directorPlan,snapDurations,frameMotion,drawFinish,mixSoundEffects,trackPatch} from './video-lab-effects.js?v=1';
 
+import {normalizeMask,colorAt,foregroundFor,lastCoverage} from './video-lab-masks.js?v=1';
+
 export const STYLES=['editorial','glass','split','journal','ugc','illustrated','motion'];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const clean=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
@@ -13,7 +15,7 @@ export function normalizePlan(raw){
  if(!raw||typeof raw!=='object'||!Array.isArray(raw.scenes)||raw.scenes.length<1||raw.scenes.length>24)throw Error('El plan necesita entre 1 y 24 escenas.');
  const scenes=raw.scenes.map((s,i)=>{
   if(!s||typeof s!=='object'||!Number.isFinite(Number(s.seconds))||Number(s.seconds)<.5||Number(s.seconds)>15)throw Error('Duración por escena: 0.5–15 segundos.');
-  return {id:'scene-'+(i+1),seconds:Number(s.seconds),title:clean(s.title,95),caption:clean(s.caption,145),direction:clean(s.direction,250),motion:['zoom','pan','still'].includes(s.motion)?s.motion:'zoom',mediaName:clean(s.mediaName,160),...sceneFX(s)};
+  return {id:'scene-'+(i+1),seconds:Number(s.seconds),title:clean(s.title,95),caption:clean(s.caption,145),direction:clean(s.direction,250),motion:['zoom','pan','still'].includes(s.motion)?s.motion:'zoom',mediaName:clean(s.mediaName,160),...sceneFX(s),mask:normalizeMask(s.mask)};
  });
  const duration=+(scenes.reduce((a,s)=>a+s.seconds,0)).toFixed(5);
  if(duration>60.00001)throw Error('Duración máxima: 60 segundos.');
@@ -52,10 +54,14 @@ export function drawFrame(canvas,plan,t,media){
  const {scene,index,progress,local}=frameAt(plan,t),asset=media[index],fx=scene.effects||[],motion=frameMotion(scene,progress,local),eased=1-Math.pow(1-clamp(local/.38,0,1),3),pan=scene.motion==='pan'?(progress-.5)*.45:0;
  ctx.save();ctx.scale(u,u);const w=720,h=canvas.height/u,style=scene.styleOverride||plan.style,split=style==='split'||style==='journal'||fx.includes('split'),glass=style==='glass'||fx.includes('glass');
  ctx.fillStyle=plan.background;ctx.fillRect(0,0,w,h);
- const inset=style==='journal'?26:0;
+ const mask=normalizeMask(scene.mask),foreground=asset&&mask.mode!=='none'?foregroundFor(asset,mask):null;
+ const inset=style==='journal'&&!foreground?26:0;
  const paintAsset=()=>{if(asset)cover(ctx,asset,inset,inset,w-inset*2,split?h*.64:h-inset*2,motion.zoom,pan,motion.focus)};
  if(asset){
-  if(fx.includes('cutout')&&scene.cutout&&asset.tagName!=='VIDEO'){
+  if(foreground&&mask.placement==='cutout'){
+   const sw=foreground.width,sh=foreground.height,scale=Math.min(w*.88/sw,h*.68/sh)*(1+progress*.04);ctx.drawImage(foreground,(w-sw*scale)/2,h*.06,sw*scale,sh*scale);
+  }else if(foreground&&mask.placement==='behind'){paintAsset()}
+  else if(fx.includes('cutout')&&scene.cutout&&asset.tagName!=='VIDEO'){
    // Owner-supplied transparent PNG; no background-removal inference.
    const sw=asset.naturalWidth||asset.width,sh=asset.naturalHeight||asset.height,scale=Math.min(w*.8/sw,h*.58/sh)*(1+progress*.04);ctx.drawImage(asset,(w-sw*scale)/2,h*.12,sw*scale,sh*scale);
   }else if(fx.includes('split')&&media[index>0?index-1:index+1]){
@@ -63,7 +69,7 @@ export function drawFrame(canvas,plan,t,media){
   }else paintAsset();
  }else{const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,plan.background);g.addColorStop(1,plan.accent);ctx.globalAlpha=.25;ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1}
  if(!split){const g=ctx.createLinearGradient(0,h*.43,0,h);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.80)');ctx.fillStyle=g;ctx.fillRect(0,h*.43,w,h*.57)}
- const x=48,y=(split?h*.69:h*.64)+(1-eased)*24;
+ const x=48,y=(foreground&&mask.placement==='behind'?h*.35:split?h*.69:h*.64)+(1-eased)*24;
  ctx.globalAlpha=eased;
  if(glass&&scene.title){ctx.fillStyle='rgba(20,20,20,.70)';ctx.fillRect(26,y-22,w-52,200);ctx.strokeStyle='rgba(255,255,255,.50)';ctx.strokeRect(26,y-22,w-52,200)}
  if(scene.title){
@@ -72,7 +78,8 @@ export function drawFrame(canvas,plan,t,media){
   ctx.save();if(fx.includes('kinetic')){ctx.beginPath();ctx.rect(x,y,(w-96)*eased,190);ctx.clip()}words(ctx,scene.title,x,y,w-96,style==='journal'?49:54,'750',plan.foreground,3);ctx.restore();
  }
  ctx.globalAlpha=1;
- drawFinish(ctx,{w,h,scene,plan,progress,local,focus:motion.focus,asset,paintAsset});
+ if(foreground&&mask.placement==='behind')cover(ctx,foreground,inset,inset,w-inset*2,split?h*.64:h-inset*2,motion.zoom,pan,motion.focus);
+ drawFinish(ctx,{w,h,scene:foreground?{...scene,effects:fx.filter(v=>v!=='mask')}:scene,plan,progress,local,focus:motion.focus,asset,paintAsset});
  const cap=captionAt(plan,scene,t,local);
  if(cap.text){const tokens=cap.text.split(/\s+/);const visible=cap.word>=0?tokens.slice(Math.max(0,cap.word-2),cap.word+1).join(' '):cap.text;ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect(40,h-218,w-80,82);words(ctx,visible,52,h-203,w-104,25,'600',cap.word>=0?plan.accent:'#ffffff',2)}
  ctx.restore();
@@ -147,7 +154,7 @@ export function mountVideoLab(root,{data,save,onDispose,onDirty=()=>{},setBusy=(
  const clearPreview=()=>{previewSeq++;for(const v of previewItems)v?.dispose();previewItems=[]};
  const clearResult=()=>{if(exportUrl)URL.revokeObjectURL(exportUrl);exportUrl='';result.replaceChildren()};
  const preview=async()=>{const seq=++previewSeq;const next=[];try{for(const f of files)next.push(await loadVisual(f));if(disposed||seq!==previewSeq||busy){for(const v of next)v?.dispose();return}for(const v of previewItems)v?.dispose();previewItems=next;paint()}catch(e){for(const v of next)v?.dispose();if(seq===previewSeq)say(e.message)}};
- function paint(){if(busy||disposed)return;drawFrame(canvas,plan,Number(seek.value),previewItems.map(v=>v?.node||null))}
+ function paint(){if(busy||disposed)return;try{drawFrame(canvas,plan,Number(seek.value),previewItems.map(v=>v?.node||null))}catch(e){say('Vista previa: '+e.message)}}
  function update(){plan=normalizePlan({...plan,title:brief.value,skillId:skill.value,style:preset.value,background:bg.value,foreground:fg.value,accent:accent.value,audioName:sound?.name||plan.audioName,mode:mode.value,skillIds:[...combos].filter(([,cb])=>cb.checked).map(([id])=>id),bpm:Number(bpm.value),soundFX:sfx.checked,captionMode:capMode.value});seek.max=String(plan.duration);if(Number(seek.value)>plan.duration)seek.value='0';clearResult();dirty();paint()}
  function refreshProjects(){projects.replaceChildren();const blank=el('option','Nuevo proyecto');blank.value='';projects.append(blank);for(const p of data.VideoLabProjects||[]){const o=el('option',p.plan?.title||'Reel');o.value=p.id;projects.append(o)}projects.value=id}
  function setForm(){brief.value=plan.title;skill.value=plan.skillId||skills[0]?.id||'';mode.value=plan.mode;bpm.value=String(plan.bpm);sfx.checked=plan.soundFX;capMode.value=plan.captionMode;for(const [id,cb] of combos)cb.checked=plan.skillIds.includes(id);preset.value=plan.style;bg.value=plan.background;fg.value=plan.foreground;accent.value=plan.accent;seek.max=String(plan.duration);seek.value='0';audio.value='';audioInfo.textContent=sound?.name|| (plan.audioName?'Vuelve a seleccionar: '+plan.audioName:'Sin pista de audio');drawScenes();clearResult();paint();void preview()}
@@ -160,11 +167,15 @@ export function mountVideoLab(root,{data,save,onDispose,onDirty=()=>{},setBusy=(
  const numeric=(v,min,max,step)=>{const n=el('input');n.type='number';n.min=String(min);n.max=String(max);n.step=String(step);n.value=String(v);return n};
  const startTime=numeric(s.start,0,300,.1),focusX=numeric(s.focusX,0,1,.05),focusY=numeric(s.focusY,0,1,.05),endX=numeric(s.endX,0,1,.05),endY=numeric(s.endY,0,1,.05);
  const alpha=el('input');alpha.type='checkbox';alpha.style.width='auto';alpha.checked=s.cutout;
+ const mask=normalizeMask(s.mask),maskMode=el('select'),placement=el('select'),keyColor=el('input');keyColor.type='color';keyColor.value=mask.color;
+ for(const [v,t] of [['none','Sin recorte'],['border','Fondo conectado a los bordes'],['chroma','Chroma key / fondo de un color']]){const o=el('option',t);o.value=v;maskMode.append(o)}maskMode.value=mask.mode;
+ for(const [v,t] of [['cutout','Producto aislado'],['behind','Texto detrás del sujeto']]){const o=el('option',t);o.value=v;placement.append(o)}placement.value=mask.placement;
+ const tolerance=numeric(mask.tolerance,5,220,1),feather=numeric(mask.feather,0,80,1),maskHost=el('details');maskHost.append(el('summary','Recorte y capas de profundidad'),el('p','Funciona mejor en fondos uniformes. No reconoce personas ni productos automáticamente. El original se conserva.'),label('Método',maskMode),label('Color del fondo',keyColor),label('Tolerancia',tolerance),label('Suavizado',feather),label('Composición',placement));
  fxPanel.append(label('Estilo de esta escena',override),label('Inicio del clip (s)',startTime),el('p','Encuadre manual de 0 a 1. Ajusta el punto inicial y final para seguir el producto; no es seguimiento automático.'),label('X inicial',focusX),label('Y inicial',focusY),label('X final',endX),label('Y final',endY),label('El archivo es un PNG recortado y transparente',alpha));
  const file=el('input');file.type='file';file.accept='image/*,video/*';const info=el('p',files[i]?.name||(s.mediaName?'Vuelve a seleccionar: '+s.mediaName:'Sin archivo · fondo gráfico'));
-  const change=()=>{try{const next=plan.scenes.map((v,j)=>j===i?{...v,title:title.value,caption:caption.value,seconds:Number(seconds.value),motion:motion.value,effects:[...fxInputs].filter(([,cb])=>cb.checked).map(([k])=>k),styleOverride:override.value,start:Number(startTime.value),focusX:Number(focusX.value),focusY:Number(focusY.value),endX:Number(endX.value),endY:Number(endY.value),cutout:alpha.checked}:v);plan=normalizePlan({...plan,scenes:next});update()}catch(e){seconds.value=String(plan.scenes[i].seconds);say(e.message)}};
-  for(const n of [title,caption,seconds,motion,override,startTime,focusX,focusY,endX,endY,alpha,...fxInputs.values()])n.onchange=change;
-  file.onchange=()=>{const f=file.files[0];if(!f)return;if(f.size>80*1024*1024){say('Máximo 80 MiB por archivo local.');file.value='';return}files[i]=f;plan.scenes[i].mediaName=f.name;info.textContent=f.name;update();void preview()};
+  const change=()=>{try{const next=plan.scenes.map((v,j)=>j===i?{...v,title:title.value,caption:caption.value,seconds:Number(seconds.value),motion:motion.value,effects:[...fxInputs].filter(([,cb])=>cb.checked).map(([k])=>k),styleOverride:override.value,start:Number(startTime.value),focusX:Number(focusX.value),focusY:Number(focusY.value),endX:Number(endX.value),endY:Number(endY.value),cutout:alpha.checked,mask:{mode:maskMode.value,color:keyColor.value,tolerance:Number(tolerance.value),feather:Number(feather.value),placement:placement.value}}:v);plan=normalizePlan({...plan,scenes:next});update()}catch(e){seconds.value=String(plan.scenes[i].seconds);say(e.message)}};
+  for(const n of [title,caption,seconds,motion,override,startTime,focusX,focusY,endX,endY,alpha,maskMode,keyColor,tolerance,feather,placement,...fxInputs.values()])n.onchange=change;
+  file.onchange=()=>{const f=file.files[0];if(!f)return;if(f.size>80*1024*1024){say('Máximo 80 MiB por archivo local.');file.value='';return}files[i]=f;maskSample.hidden=true;maskSample.style.display='none';plan.scenes[i].mediaName=f.name;info.textContent=f.name;update();void preview()};
   const track=btn('Estimar seguimiento de producto',async()=>{const f=files[i];if(busy||!f||!(/^video\//.test(f.type)||/\.(mp4|mov|webm|m4v)$/i.test(f.name)))return say('Asigna un video a la escena y ajusta X/Y iniciales.');setRunning(true);controller=new AbortController();stop.disabled=false;let item;
  try{item=await loadVisual(f,controller.signal);const node=item.node,sample=el('canvas');sample.width=96;sample.height=96;const ctx=sample.getContext('2d',{willReadFrequently:true});
  await seekVisual(node,Number(startTime.value),controller.signal);ctx.drawImage(node,0,0,96,96);const before=ctx.getImageData(0,0,96,96).data;
@@ -173,6 +184,12 @@ export function mountVideoLab(root,{data,save,onDispose,onDirty=()=>{},setBusy=(
  if(disposed)return;endX.value=pos.x.toFixed(3);endY.value=pos.y.toFixed(3);change();say('Posición final estimada. Comprueba el encuadre; no es detección semántica.');
  }catch(e){say(e.message)}finally{item?.dispose();controller=null;setRunning(false);void preview()}});
  fxPanel.append(track);
+ const maskSample=el('canvas');maskSample.width=1;maskSample.height=1;maskSample.hidden=true;maskSample.style.cssText='display:block;max-width:100%;width:220px;height:auto;touch-action:manipulation;cursor:crosshair';maskSample.style.display='none';
+ const sampleButton=btn('Elegir color tocando el fondo',async()=>{if(busy||!files[i])return say('Asigna una foto o clip primero.');setRunning(true);controller=new AbortController();stop.disabled=false;let item;
+ try{item=await loadVisual(files[i],controller.signal);await seekVisual(item.node,Number(startTime.value),controller.signal);if(disposed)return;const w=item.node.videoWidth||item.node.naturalWidth,h=item.node.videoHeight||item.node.naturalHeight;if(!w||!h)throw Error('No hay fotograma disponible.');const scale=Math.min(1,420/Math.max(w,h));maskSample.width=Math.max(1,Math.round(w*scale));maskSample.height=Math.max(1,Math.round(h*scale));maskSample.getContext('2d').drawImage(item.node,0,0,maskSample.width,maskSample.height);maskSample.hidden=false;maskSample.style.display='block';say('Toca una zona del fondo, no el producto.')}catch(e){say(e.message)}finally{item?.dispose();controller=null;setRunning(false)}});
+ maskSample.onclick=e=>{if(busy)return;const rect=maskSample.getBoundingClientRect(),w=maskSample.width,h=maskSample.height;keyColor.value=colorAt(maskSample.getContext('2d').getImageData(0,0,w,h).data,w,h,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height);if(maskMode.value==='none')maskMode.value='border';change();say('Color seleccionado. Revisa el recorte y ajusta la tolerancia.')};
+ const png=btn('Exportar recorte PNG',async()=>{if(busy||!files[i]||maskMode.value==='none')return say('Selecciona archivo y método de recorte.');setRunning(true);controller=new AbortController();stop.disabled=false;let item;try{item=await loadVisual(files[i],controller.signal);await seekVisual(item.node,Number(startTime.value),controller.signal);const out=foregroundFor(item.node,plan.scenes[i].mask),coverage=lastCoverage(item.node);if(!out||coverage===null||coverage<.005||coverage>.995)throw Error('El recorte está vacío o no elimina el fondo. Ajusta el color y la tolerancia.');const blob=await new Promise(resolve=>out.toBlob(resolve,'image/png'));if(!blob||disposed)throw Error('No se pudo crear el PNG.');const u=URL.createObjectURL(blob),a=el('a');a.href=u;a.download='product-cutout.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),15000);say('PNG transparente preparado. El original sigue intacto.')}catch(e){say(e.message)}finally{item?.dispose();controller=null;setRunning(false)}});
+ maskHost.append(sampleButton,maskSample,png);fxPanel.append(maskHost);
  const remove=btn('Quitar archivo',()=>{files[i]=null;plan.scenes[i].mediaName='';file.value='';info.textContent='Sin archivo';update();void preview()});
   box.append(el('p',s.direction||'Toma personalizada'),label('Texto principal',title),label('Subtítulo',caption),label('Segundos',seconds),label('Movimiento',motion),fxPanel,label('Foto o clip',file),info,remove,btn('Eliminar escena',()=>{if(plan.scenes.length===1)return say('Conserva una escena como mínimo.');plan.scenes.splice(i,1);files.splice(i,1);clearPreview();update();drawScenes();void preview()}));sceneHost.append(box)
  })}
@@ -199,7 +216,7 @@ export function mountVideoLab(root,{data,save,onDispose,onDirty=()=>{},setBusy=(
   try{let buffer=null;if(sound||snapshot.soundFX){const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)throw Error('Audio no compatible.');context=new AC();await context.resume();if(sound)buffer=await context.decodeAudioData(await sound.arrayBuffer());if(snapshot.soundFX)buffer=mixSoundEffects(context,buffer,snapshot.scenes)}
    canvas.width=Number(res.value);canvas.height=canvas.width*16/9;
    const blob=await renderVideo({canvas,plan:snapshot,files:snapshot.scenes.map((_,i)=>files[i]||null),audioBuffer:buffer,audioContext:context,signal:controller.signal,onProgress:v=>{progress.value=v}});
-   if(disposed)return;exportUrl=URL.createObjectURL(blob);const video=el('video');video.controls=true;video.playsInline=true;video.src=exportUrl;video.style.cssText='width:100%;max-width:300px;display:block;margin:auto';const ext=extensionFor(blob.type),a=el('a','Descargar '+ext.toUpperCase());a.href=exportUrl;a.download=snapshot.title.replace(/[^\p{L}\p{N}_-]+/gu,'-').slice(0,80)+'.'+ext;result.append(video,a);say('Video generado: '+ext.toUpperCase()+' · '+(blob.size/1048576).toFixed(1)+' MiB. Revisa la reproducción antes de compartir.');
+   if(disposed)return;exportUrl=URL.createObjectURL(blob);const video=el('video');video.controls=true;video.playsInline=true;video.src=exportUrl;video.style.cssText='width:100%;max-width:300px;display:block;margin:auto';const ext=extensionFor(blob.type),a=el('a','Descargar '+ext.toUpperCase());a.href=exportUrl;a.download=snapshot.title.replace(/[^\p{L}\p{N}_-]+/gu,'-').slice(0,80)+'.'+ext;result.append(video,a);const shareFile=new File([blob],a.download,{type:blob.type.split(';')[0]});if(navigator.canShare?.({files:[shareFile]})){result.append(btn('Compartir / guardar en iPhone',async()=>{try{await navigator.share({files:[shareFile],title:snapshot.title})}catch(e){if(e.name!=='AbortError')say('No se pudo compartir. Usa Descargar.')}}))}say('Video generado: '+ext.toUpperCase()+' · '+(blob.size/1048576).toFixed(1)+' MiB. Revisa la reproducción antes de compartir.');
   }catch(e){say(e.message)}finally{try{await context?.close()}catch{}controller=null;setRunning(false);progress.hidden=true;void preview()}
  });
  const stop=btn('Cancelar render',()=>controller?.abort());stop.disabled=true;

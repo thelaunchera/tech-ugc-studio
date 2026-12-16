@@ -56,6 +56,11 @@ export function createStudioSession({apiOrigin,request=fetch}){
    options.method='PUT';
    options.headers={'Content-Type':'application/json'};
    const patch=patchSupported&&baselineRevision===change.revision&&change.revision>0?workspaceRecordPatch(baseline,change.payload):null;
+   // Even an unchanged large workspace must avoid a full snapshot upload.
+   if(patch&&!Object.keys(patch).length){
+    const first=Object.keys(change.payload.records)[0];
+    if(first!==undefined)patch[first]={start:0,remove:0,items:[]};
+   }
    const candidate=patch&&Object.keys(patch).length?JSON.stringify({patch,revision:change.revision}):null;
    const full=JSON.stringify(change);
    options.body=candidate&&candidate.length<full.length?candidate:full;

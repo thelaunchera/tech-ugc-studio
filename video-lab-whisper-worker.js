@@ -1,5 +1,5 @@
 // Dedicated local worker. No remote model fallback, no user-audio upload.
-import {MODEL,REVISION,validateManifest,verifiedFile} from './video-lab-whisper.js?v=1';
+import {MODEL,REVISION,validateManifest,verifiedFile,assertTranscriptionQuality,whisperOptions} from './video-lab-whisper.js?v=2';
 const base=new URL('/local-whisper-kit/',self.location.origin),originalFetch=self.fetch.bind(self);
 let active=false;
 self.onmessage=async({data})=>{
@@ -29,7 +29,7 @@ self.onmessage=async({data})=>{
   env.backends.onnx.wasm.wasmPaths=base.href;env.backends.onnx.wasm.numThreads=1;env.backends.onnx.wasm.proxy=false;
   self.postMessage({type:'progress',message:'Cargando modelo local…'});
   const transcribe=await pipeline('automatic-speech-recognition',MODEL,{device:'wasm',dtype:'q8',revision:REVISION});
-  try{self.postMessage({type:'progress',message:'Transcribiendo en este dispositivo…'});const result=await transcribe(data.audio,{language:data.language,task:'transcribe',return_timestamps:true,chunk_length_s:25,stride_length_s:4});self.postMessage({type:'result',result})}
+  try{self.postMessage({type:'progress',message:'Transcribiendo en este dispositivo…'});const seconds=data.audio.length/16000;let result=await transcribe(data.audio,whisperOptions(data.language,seconds));try{assertTranscriptionQuality(result,seconds)}catch(e){self.postMessage({type:'progress',message:'Revisando una transcripción poco fiable…'});result=await transcribe(data.audio,whisperOptions(data.language,seconds,true));assertTranscriptionQuality(result,seconds)}self.postMessage({type:'result',result})}
   finally{await transcribe.dispose?.()}
  }catch(e){self.postMessage({type:'error',message:String(e?.message||e).slice(0,240)})}
 };

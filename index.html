@@ -519,7 +519,7 @@ if(active==='Email Studio'){optionalMount(view,()=>import('./email-studio.js?v=5
 if(active==='Brand Kit'){mountBrandKit(view);return}
 if(active==='Contracts'){mountContracts(view,{data,save,canLeave:confirmLeave,onDirty:value=>{unsavedRecord=value}});return}
 if(active==='Video Skills'){mountVideoSkills(view,{data,save,navigate:navigateTo});const lab=el('button','Abrir AI Video Production Lab');lab.onclick=()=>navigateTo('AI Video Lab');view.prepend(lab);return}
-if(active==='AI Video Lab'){optionalMount(view,()=>import('./ai-video-lab.js?v=1'),'mountVideoLab',[{data,save,onDispose:fn=>mediaDisposers.add(fn),onDirty:value=>{unsavedRecord=value},setBusy:value=>{recordSaving=value}}]);return}
+if(active==='AI Video Lab'){optionalMount(view,()=>import('./ai-video-lab.js?v=2'),'mountVideoLab',[{data,save,onDispose:fn=>mediaDisposers.add(fn),onDirty:value=>{unsavedRecord=value},setBusy:value=>{recordSaving=value}}]);return}
 if(active==='Creator Academy'){
  const tabs=mountAcademyTabs(view,{initial:academyTab,onChange:id=>{academyTab=id;try{sessionStorage.setItem('ugc-academy-tab',id)}catch{}},onLeave:id=>{if(id==='teleprompter')stop();if(id==='english')try{globalThis.speechSynthesis?.cancel()}catch{}}});
  mountAcademyPractice(tabs.panels.learning,{data,save,navigate:navigateTo,canLeave:confirmLeave,onDirty:value=>{unsavedRecord=value}});

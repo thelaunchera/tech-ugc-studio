@@ -244,3 +244,16 @@ test('inquiry confirmation is single, server-accepted only, and expires after th
  lang='es';contact.open=true;await submit();assert.equal(nodes.inquiryToastTitle.textContent,'¡Solicitud recibida!');assert.equal(button.disabled,false);
  assert.match(html,/id="inquiryToast"[^>]*hidden/);assert.match(html,/autocomplete="organization"/);assert.match(html,/autocomplete="email"/);assert.match(css,/\.inquiry-toast\[hidden\]/);
 });
+
+
+test('editorial polish keeps campaign covers aligned, services compact, and motion optional',()=>{
+ assert.match(css,/\.campaign-cover img\{width:100%;height:auto;aspect-ratio:4\/5;max-height:none;object-fit:cover/);
+ assert.match(css,/#services \.service-grid article>\.eyebrow\{display:none\}/);
+ assert.match(css,/#services \.service-grid article\{padding:15px 16px;gap:6px\}/);
+ assert.match(css,/\.closing \.contact-actions button:nth-child\(2\)/);
+ assert.match(css,/body:not\(\.paused\)[^\n]+:active\{transform:scale\(\.985\)\}/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(css,/@media\(hover:hover\) and \(pointer:fine\)/);
+ assert.match(readFileSync('creator/language.js','utf8'),/Toca una portada para explorar la colección/);
+ assert.match(html,/style\.css\?v=editorial30/);
+});

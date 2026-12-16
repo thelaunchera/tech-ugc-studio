@@ -6,7 +6,7 @@ import {normalizeMask,colorAt,foregroundFor,lastCoverage} from './video-lab-mask
 import {speechRegions,alignScript,toSRT,alignCuts} from './video-lab-voiceover.js?v=1';
 import {openSmartCutout} from './video-lab-smart-cutout.js?v=2';
 import {probeKit} from './video-lab-kit.js?v=1';
-import {audioForWhisper,transcriptionCues,runWhisper,validateManifest as validateWhisperManifest} from './video-lab-whisper.js?v=3';
+import {audioForWhisper,transcriptionCues,runWhisper,validateManifest as validateWhisperManifest} from './video-lab-whisper.js?v=4';
 import {FORMATS,exportSize,normalizeEdit,transformAt,normalizeAudio,editTimeline,drawLayers,mixTracks} from './video-lab-editor.js?v=3';
 import {normalizeAudioTrack,wavePeaks,trimmedVoice,normalizeCaptionLook,drawStyledCaption} from './video-lab-audio.js?v=1';
 import {normalizeOverlays,overlayFrame,overlayReferences,drawOverlays,moveScene} from './video-lab-overlays.js?v=1';
@@ -295,7 +295,7 @@ export function mountVideoLab(root,{data,save,onDispose,onDirty=()=>{},setBusy=(
  const transcribeVoice=btn('Transcribir voz con Whisper (beta)',async()=>{
   if(busy||!sound)return say('Selecciona tu archivo de narración primero.');
   if(plan.captions.length&&!confirm('Reemplazar los subtítulos actuales únicamente si Whisper devuelve una transcripción válida?'))return;
-  if(!confirm('Whisper descarga un modelo local de decenas de MiB y procesa la voz en este dispositivo. No envía el audio. ¿Continuar?'))return;
+  if(!confirm('Whisper Base descarga un kit local de aproximadamente 100 MiB y procesa la voz en este dispositivo. No envía el audio. ¿Continuar?'))return;
   let ac;controller=new AbortController();const signal=controller.signal;setRunning(true);clearPreview();
   try{const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)throw Error('Audio local no compatible.');ac=new AC();const track=plan.audioMix.voiceTrack;const pcm=await (async()=>audioForWhisper(await ac.decodeAudioData(await sound.arrayBuffer()),track,plan.duration))();await ac.close();ac=null;if(disposed||signal.aborted)return;
    const result=await runWhisper(pcm,whisperLang.value,{signal,onProgress:say});if(disposed||signal.aborted)return;

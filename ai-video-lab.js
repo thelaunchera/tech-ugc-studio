@@ -7,6 +7,7 @@ import {speechRegions,alignScript,toSRT,alignCuts} from './video-lab-voiceover.j
 import {openSmartCutout} from './video-lab-smart-cutout.js?v=1';
 import {FORMATS,exportSize,normalizeEdit,transformAt,normalizeAudio,editTimeline,drawLayers,mixTracks} from './video-lab-editor.js?v=2';
 import {normalizeOverlays,overlayFrame,overlayReferences,drawOverlays,moveScene} from './video-lab-overlays.js?v=1';
+import {TRANSITIONS,ANIMATIONS,LIGHTS,TITLES,CAMERAS,PRESETS as CREATIVE_PRESETS,normalizeCreative,creativeFrame,drawCreativeLight,drawBoundary,titleReveal} from './video-lab-creative.js?v=1';
 
 export const STYLES=['editorial','glass','split','journal','ugc','illustrated','motion'];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -20,7 +21,7 @@ export function normalizePlan(raw){
  if(!raw||typeof raw!=='object'||!Array.isArray(raw.scenes)||raw.scenes.length<1||raw.scenes.length>24)throw Error('El plan necesita entre 1 y 24 escenas.');
  const scenes=raw.scenes.map((s,i)=>{
   if(!s||typeof s!=='object'||!Number.isFinite(Number(s.seconds))||Number(s.seconds)<.5||Number(s.seconds)>15)throw Error('Duración por escena: 0.5–15 segundos.');
-  return {id:'scene-'+(i+1),seconds:Number(s.seconds),title:clean(s.title,95),caption:clean(s.caption,145),direction:clean(s.direction,250),motion:['zoom','pan','still'].includes(s.motion)?s.motion:'zoom',mediaName:clean(s.mediaName,160),...sceneFX(s),mask:normalizeMask(s.mask),edit:normalizeEdit(s.edit),overlays:normalizeOverlays(s.overlays)};
+  return {id:'scene-'+(i+1),seconds:Number(s.seconds),title:clean(s.title,95),caption:clean(s.caption,145),direction:clean(s.direction,250),motion:['zoom','pan','still'].includes(s.motion)?s.motion:'zoom',mediaName:clean(s.mediaName,160),...sceneFX(s),mask:normalizeMask(s.mask),edit:normalizeEdit(s.edit),overlays:normalizeOverlays(s.overlays),creative:normalizeCreative(s.creative)};
  });
  if(overlayReferences(scenes).length>12)throw Error('Máximo 12 archivos de capa por proyecto.');
  const duration=+(scenes.reduce((a,s)=>a+s.seconds,0)).toFixed(5);
@@ -62,7 +63,7 @@ export function drawFrame(canvas,plan,t,media,overlayNodes={}){
  ctx.fillStyle=plan.background;ctx.fillRect(0,0,w,h);
  const mask=normalizeMask(scene.mask),foreground=asset&&mask.mode!=='none'?foregroundFor(asset,mask):null;
  const inset=style==='journal'&&!foreground?26:0;
- const transform=transformAt(scene.edit,progress);
+ const base=transformAt(scene.edit,progress),creative=creativeFrame(scene,local),pose=creative.pose,transform={x:base.x+pose.x,y:base.y+pose.y,scale:base.scale*pose.scale,rotation:base.rotation+pose.rotation,opacity:base.opacity*pose.opacity};
  const transformMedia=fn=>{ctx.save();ctx.globalAlpha=transform.opacity;ctx.translate(w/2+transform.x*w,h/2+transform.y*h);ctx.rotate(transform.rotation*Math.PI/180);ctx.scale(transform.scale,transform.scale);ctx.translate(-w/2,-h/2);fn();ctx.restore()};
  const paintAsset=()=>{if(asset)cover(ctx,asset,inset,inset,w-inset*2,split?h*.64:h-inset*2,motion.zoom,pan,motion.focus)};
  transformMedia(()=>{
@@ -80,6 +81,7 @@ export function drawFrame(canvas,plan,t,media,overlayNodes={}){
  });
  if(!asset){const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,plan.background);g.addColorStop(1,plan.accent);ctx.globalAlpha=.25;ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1}
  if(!split){const g=ctx.createLinearGradient(0,h*.43,0,h);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.80)');ctx.fillStyle=g;ctx.fillRect(0,h*.43,w,h*.57)}
+ drawCreativeLight(ctx,creative,w,h);
  drawLayers(ctx,scene.edit,progress,w,h,'behind');drawOverlays(ctx,scene,local,w,h,overlayNodes,'behind');
  const x=48,y=(foreground&&mask.placement==='behind'?h*.35:split?h*.69:h*.64)+(1-eased)*Math.min(24,h*.018);
  ctx.globalAlpha=eased;
@@ -87,12 +89,12 @@ export function drawFrame(canvas,plan,t,media,overlayNodes={}){
  if(scene.title){
   if(style==='journal'||style==='illustrated'){ctx.strokeStyle=plan.accent;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y-17);ctx.quadraticCurveTo(135,y-24,240,y-15);ctx.stroke()}
   else {ctx.fillStyle=plan.accent;ctx.fillRect(x,y-24,90*eased,4)}
-  ctx.save();if(fx.includes('kinetic')){ctx.beginPath();ctx.rect(x,y,(w-96)*eased,190);ctx.clip()}words(ctx,scene.title,x,y,w-96,Math.min(style==='journal'?49:54,h*.065),'750',plan.foreground,h<600?2:3);ctx.restore();
+  ctx.save();if(fx.includes('kinetic')){ctx.beginPath();ctx.rect(x,y,(w-96)*eased,190);ctx.clip()}const fontSize=Math.min(style==='journal'?49:54,h*.065),title=titleReveal(scene.title,creative);if(creative.title==='slide')ctx.translate(-w*.16*(1-creative.titleProgress),0);if(creative.title==='stamp'){ctx.translate(x,y);ctx.scale(.75+.25*creative.titleProgress,.75+.25*creative.titleProgress);ctx.translate(-x,-y)}if(creative.title==='outline'){ctx.font='750 '+fontSize+'px system-ui, sans-serif';ctx.textBaseline='top';ctx.lineWidth=2;ctx.strokeStyle=plan.foreground;for(const [i,line] of lines(ctx,title,w-96,h<600?2:3).entries())ctx.strokeText(line,x,y+i*fontSize*1.13,w-96)}else words(ctx,title,x,y,w-96,fontSize,'750',plan.foreground,h<600?2:3);ctx.restore();
  }
  ctx.globalAlpha=1;
  if(foreground&&mask.placement==='behind')transformMedia(()=>cover(ctx,foreground,inset,inset,w-inset*2,split?h*.64:h-inset*2,motion.zoom,pan,motion.focus));
  drawFinish(ctx,{w,h,scene:foreground?{...scene,effects:fx.filter(v=>v!=='mask')}:scene,plan,progress,local,focus:motion.focus,asset,paintAsset:()=>transformMedia(paintAsset)});
- drawLayers(ctx,scene.edit,progress,w,h,'front');drawOverlays(ctx,scene,local,w,h,overlayNodes,'front');
+ drawLayers(ctx,scene.edit,progress,w,h,'front');drawOverlays(ctx,scene,local,w,h,overlayNodes,'front');drawBoundary(ctx,creative,w,h,plan.background);
  const cap=captionAt(plan,scene,t,local);
  if(cap.text){const tokens=cap.text.split(/\s+/);const visible=cap.word>=0?tokens.slice(Math.max(0,cap.word-2),cap.word+1).join(' '):cap.text;ctx.fillStyle='rgba(0,0,0,.72)';const band=Math.min(82,h*.16),bottom=Math.min(218,h*.25);if(plan.captionStyle==='pop'){ctx.fillStyle=plan.accent;ctx.fillRect(40,h-bottom,w-80,band);words(ctx,visible,52,h-bottom+band*.12,w-104,Math.min(29,band*.36),'750','#191919',2)}else{if(plan.captionStyle!=='minimal')ctx.fillRect(40,h-bottom,w-80,band);else{ctx.shadowColor='#000';ctx.shadowBlur=8}words(ctx,visible,52,h-bottom+band*.12,w-104,Math.min(25,band*.32),'600',cap.word>=0?plan.accent:'#ffffff',2);ctx.shadowBlur=0}}
  ctx.restore();
@@ -200,9 +202,9 @@ export function mountVideoLab(root,{data,save,onDispose,onDirty=()=>{},setBusy=(
  const tolerance=numeric(mask.tolerance,5,220,1),feather=numeric(mask.feather,0,80,1),maskHost=el('details');maskHost.append(el('summary','Recorte y capas de profundidad'),el('p','Funciona mejor en fondos uniformes. No reconoce personas ni productos automáticamente. El original se conserva.'),label('Método',maskMode),label('Color del fondo',keyColor),label('Tolerancia',tolerance),label('Suavizado',feather),label('Composición',placement));
  fxPanel.append(label('Estilo de esta escena',override),label('Inicio del clip (s)',startTime),el('p','Encuadre manual de 0 a 1. Ajusta el punto inicial y final para seguir el producto; no es seguimiento automático.'),label('X inicial',focusX),label('Y inicial',focusY),label('X final',endX),label('Y final',endY),label('El archivo es un PNG recortado y transparente',alpha));
  const file=el('input');file.type='file';file.accept='image/*,video/*';const info=el('p',files[i]?.name||(s.mediaName?'Vuelve a seleccionar: '+s.mediaName:'Sin archivo · fondo gráfico'));
-  let edit=normalizeEdit(s.edit),overlays=normalizeOverlays(s.overlays);
+  let edit=normalizeEdit(s.edit),overlays=normalizeOverlays(s.overlays),creative=normalizeCreative(s.creative);
  let trackPoints=s.track||[];const trackInfo=el('p',trackPoints.length?trackPoints.length+' puntos de seguimiento':'Sin trayectoria asistida');
-  const change=()=>{try{const next=plan.scenes.map((v,j)=>j===i?{...v,title:title.value,caption:caption.value,seconds:Number(seconds.value),motion:motion.value,effects:[...fxInputs].filter(([,cb])=>cb.checked).map(([k])=>k),styleOverride:override.value,start:Number(startTime.value),focusX:Number(focusX.value),focusY:Number(focusY.value),endX:Number(endX.value),endY:Number(endY.value),cutout:alpha.checked,track:trackPoints,edit,overlays,mask:{mode:maskMode.value,color:keyColor.value,tolerance:Number(tolerance.value),feather:Number(feather.value),placement:placement.value}}:v);plan=normalizePlan({...plan,scenes:next});update()}catch(e){seconds.value=String(plan.scenes[i].seconds);say(e.message)}};
+  const change=()=>{try{const next=plan.scenes.map((v,j)=>j===i?{...v,title:title.value,caption:caption.value,seconds:Number(seconds.value),motion:motion.value,effects:[...fxInputs].filter(([,cb])=>cb.checked).map(([k])=>k),styleOverride:override.value,start:Number(startTime.value),focusX:Number(focusX.value),focusY:Number(focusY.value),endX:Number(endX.value),endY:Number(endY.value),cutout:alpha.checked,track:trackPoints,edit,overlays,creative,mask:{mode:maskMode.value,color:keyColor.value,tolerance:Number(tolerance.value),feather:Number(feather.value),placement:placement.value}}:v);plan=normalizePlan({...plan,scenes:next});update()}catch(e){seconds.value=String(plan.scenes[i].seconds);say(e.message)}};
   for(const n of [title,caption,motion,override,alpha,maskMode,keyColor,tolerance,feather,placement,...fxInputs.values()])n.onchange=change;
   for(const key of ['ramp','freeze'])fxInputs.get(key).onchange=()=>{if(fxInputs.get(key).checked&&trackPoints.length){trackPoints=[];trackInfo.textContent='Trayectoria reiniciada por cambio de velocidad'}change()};
   for(const n of [seconds,startTime,focusX,focusY,endX,endY])n.onchange=()=>{if(n===startTime)clearSmart();trackPoints=[];trackInfo.textContent='Trayectoria reiniciada por cambio de encuadre o tiempo';change()};
@@ -244,6 +246,15 @@ export function mountVideoLab(root,{data,save,onDispose,onDirty=()=>{},setBusy=(
  row.append(btn('Quitar capa multimedia',()=>{overlays=overlays.filter((_,idx)=>idx!==j);change();refreshOverlays();void preview()}));overlayRows.append(row)})};
  const addOverlay=el('input');addOverlay.type='file';addOverlay.accept='image/*,video/*';addOverlay.onchange=()=>{const f=addOverlay.files[0];if(!f)return;addOverlay.value='';if(overlays.length>=2||overlayReferences(plan.scenes).length>=12)return say('Límite de capas multimedia alcanzado.');if(f.size>40*1024*1024||! /^(image|video)\//.test(f.type))return say('Usa una foto o clip de máximo 40 MiB.');const id=crypto.randomUUID();overlayFiles[id]=f;overlays=normalizeOverlays([...overlays,{id,name:f.name,kind:f.type.startsWith('video/')?'video':'image'}]);change();refreshOverlays();void preview()};
  overlayHost.append(label('Añadir foto o video',addOverlay),overlayRows);refreshOverlays();fxPanel.append(overlayHost);
+ const creativeHost=el('details');creativeHost.append(el('summary','Creative Effects · animaciones y luz'),el('p','Transiciones de entrada y salida de cada escena, sin solapar clips. Combina los efectos con las capas y keyframes existentes.'));
+ const presetSelect=el('select'),blank=el('option','Selecciona un preset');blank.value='';presetSelect.append(blank);
+ for(const [id,p] of Object.entries(CREATIVE_PRESETS)){const o=el('option',p.label);o.value=id;presetSelect.append(o)}
+ const fields={};const syncCreative=()=>{for(const [k,n] of Object.entries(fields))n.value=String(creative[k])};
+ for(const [key,name,values] of [['transition','Transición',TRANSITIONS],['entrance','Entrada del sujeto',ANIMATIONS],['exit','Salida del sujeto',ANIMATIONS],['light','Iluminación',LIGHTS],['title','Tipografía',TITLES],['camera','Movimiento de cámara',CAMERAS]]){const n=el('select');for(const v of values){const o=el('option',v);o.value=v;n.append(o)}fields[key]=n;n.onchange=()=>{creative=normalizeCreative({...creative,[key]:n.value});change()};creativeHost.append(label(name,n))}
+ for(const [key,name,min,max,step] of [['intensity','Intensidad',0,1,.05],['duration','Duración (s)',.1,2,.05],['speed','Velocidad',.5,2,.1]]){const n=numeric(creative[key],min,max,step);fields[key]=n;n.onchange=()=>{creative=normalizeCreative({...creative,[key]:Number(n.value)});syncCreative();change()};creativeHost.append(label(name,n))}
+ const applyPreset=btn('Aplicar a esta escena',()=>{if(!Object.hasOwn(CREATIVE_PRESETS,presetSelect.value))return say('Selecciona un preset.');creative=normalizeCreative(CREATIVE_PRESETS[presetSelect.value]);syncCreative();change();say('Preset aplicado a esta escena.')});
+ const applyAll=btn('Aplicar a toda la campaña',()=>{if(!Object.hasOwn(CREATIVE_PRESETS,presetSelect.value)||!confirm('Reemplazar los ajustes Creative Effects de todas las escenas?'))return;const value=normalizeCreative(CREATIVE_PRESETS[presetSelect.value]);plan=normalizePlan({...plan,scenes:plan.scenes.map(s=>({...s,creative:value}))});update();drawScenes();say('Preset aplicado a todas las escenas. Los archivos y capas se conservaron.')});
+ creativeHost.append(label('Preset reutilizable',presetSelect),applyPreset,applyAll,btn('Restaurar efectos nuevos',()=>{creative=normalizeCreative();syncCreative();change()}));syncCreative();fxPanel.append(creativeHost);
 
 
  const smartHost=el('details');smartHost.append(el('summary','Smart Cutout · modelo local'),el('p','Beta: selecciona una persona o producto tocando una foto o un fotograma. Descarga un PNG independiente; no reemplaza tu original. Requiere el kit local instalado. No recorta video continuo.'));

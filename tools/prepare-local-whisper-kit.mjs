@@ -16,6 +16,6 @@ try{
  for(const name of ['LICENSE','LICENSE.txt','NOTICE','README.md'])try{await cp(join(pkg,name),join(kit,'SDK-'+name))}catch(e){if(e.code!=='ENOENT')throw e}
  const license=await download('https://www.apache.org/licenses/LICENSE-2.0.txt',30000);await writeFile(join(kit,'MODEL-APACHE-LICENSE.txt'),license);
  const upstream=await download('https://raw.githubusercontent.com/openai/whisper/main/LICENSE',30000);await writeFile(join(kit,'WHISPER-UPSTREAM-LICENSE.txt'),upstream);
- await writeFile(join(kit,'MODEL-NOTICE.txt'),'Xenova/whisper-tiny ONNX conversion (Apache-2.0), pinned revision '+REVISION+'. Original OpenAI Whisper model MIT license. Transformers.js 3.8.1 and bundled ONNX Runtime: retain upstream notices. Model: https://huggingface.co/'+MODEL+'/tree/'+REVISION+'\n');
+ await writeFile(join(kit,'MODEL-NOTICE.txt'),MODEL+' ONNX conversion (Apache-2.0), pinned revision '+REVISION+'. Original OpenAI Whisper model MIT license. Transformers.js 3.8.1 and bundled ONNX Runtime: retain upstream notices. Model: https://huggingface.co/'+MODEL+'/tree/'+REVISION+'\n');
  await writeFile(join(kit,'manifest.json'),JSON.stringify(meta,null,2));await mkdir(out,{recursive:true});await cp(kit,out,{recursive:true});console.log('Whisper kit prepared:',total,'bytes; decoder split into',meta.files['onnx/decoder_model_merged_quantized.onnx'].parts.length,'parts');
 }finally{await rm(temp,{recursive:true,force:true})}

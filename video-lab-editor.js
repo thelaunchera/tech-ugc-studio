@@ -1,4 +1,5 @@
 import {splitOverlays} from './video-lab-overlays.js';
+import {normalizeAudioTrack,trackSampler} from './video-lab-audio.js';
 // Local editing primitives. No external assets or inference.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const number=(v,d,a,b)=>typeof v==='number'&&Number.isFinite(v)?clamp(v,a,b):d;
@@ -21,7 +22,7 @@ export function transformAt(edit,t){
  return Object.fromEntries(Object.keys(identity).map(key=>[key,a[key]+(b[key]-a[key])*f]));
 }
 export function normalizeAudio(raw={}){
- return {voice:number(raw?.voice,1,0,2),music:number(raw?.music,.22,0,1),fx:number(raw?.fx,1,0,2),gate:raw?.gate===true,duck:raw?.duck!==false,fade:number(raw?.fade,.15,0,2)};
+ return {voice:number(raw?.voice,1,0,2),music:number(raw?.music,.22,0,1),fx:number(raw?.fx,1,0,2),gate:raw?.gate===true,duck:raw?.duck!==false,fade:number(raw?.fade,.15,0,2),voiceTrack:normalizeAudioTrack(raw?.voiceTrack),musicTrack:normalizeAudioTrack(raw?.musicTrack)};
 }
 export function editTimeline(scenes,files,index,action,at){
  if(!Number.isInteger(index)||index<0||index>=scenes.length)throw Error('Selecciona una escena.');
@@ -47,8 +48,8 @@ export function drawLayers(ctx,edit,t,w,h,position='front'){
 export function mixTracks(ctx,voice,music,fx,duration,settings){
  const cfg=normalizeAudio(settings),rate=ctx.sampleRate||44100,n=Math.ceil(duration*rate),channels=Math.min(2,Math.max(voice?.numberOfChannels||1,music?.numberOfChannels||1)),out=ctx.createBuffer(channels,n,rate);
  const sampler=(buffer,c)=>{if(!buffer)return ()=>0;const data=buffer.getChannelData(Math.min(c,buffer.numberOfChannels-1)),ratio=buffer.sampleRate/rate;return i=>{const p=i*ratio,j=Math.floor(p);return j<data.length?data[j]+((data[j+1]||0)-data[j])*(p-j):0}};
- const samples=[];for(let c=0;c<channels;c++)samples.push([sampler(voice,c),sampler(music,c),sampler(fx,c)]);
- const outputs=Array.from({length:channels},(_,c)=>out.getChannelData(c));let envelope=0;for(let i=0;i<n;i++){const v=Math.max(Math.abs(samples[0][0](i)),channels===2?Math.abs(samples[1][0](i)):0);envelope+=(v-envelope)*(v>envelope?.02:.001);const gate=cfg.gate?clamp((envelope-.004)/.015,0,1):1,duck=cfg.duck?1-.72*clamp(envelope/.055,0,1):1,fade=cfg.fade?clamp(Math.min(i/rate,(n-1-i)/rate)/cfg.fade,0,1):1;
- for(let c=0;c<channels;c++){const [a,b,f]=samples[c];outputs[c][i]=clamp((a(i)*cfg.voice*gate+b(i)*cfg.music*duck+f(i)*cfg.fx)*fade,-1,1)}}
+ const samples=[];for(let c=0;c<channels;c++)samples.push([trackSampler(voice,c,rate,cfg.voiceTrack),trackSampler(music,c,rate,cfg.musicTrack),sampler(fx,c)]);
+ const outputs=Array.from({length:channels},(_,c)=>out.getChannelData(c));let envelope=0;for(let i=0;i<n;i++){const voiceL=samples[0][0](i),voiceR=channels===2?samples[1][0](i):voiceL,v=Math.max(Math.abs(voiceL),Math.abs(voiceR));envelope+=(v-envelope)*(v>envelope?.02:.001);const gate=cfg.gate?clamp((envelope-.004)/.015,0,1):1,duck=cfg.duck?1-.72*clamp(envelope/.055,0,1):1,fade=cfg.fade?clamp(Math.min(i/rate,(n-1-i)/rate)/cfg.fade,0,1):1;
+ for(let c=0;c<channels;c++){const [a,b,f]=samples[c];outputs[c][i]=clamp(((c===0?voiceL:voiceR)*cfg.voice*gate+b(i)*cfg.music*duck+f(i)*cfg.fx)*fade,-1,1)}}
  return out;
 }

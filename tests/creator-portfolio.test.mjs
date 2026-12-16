@@ -255,7 +255,7 @@ test('editorial polish keeps campaign covers aligned, services compact, and moti
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(css,/@media\(hover:hover\) and \(pointer:fine\)/);
  assert.match(readFileSync('creator/language.js','utf8'),/Toca una portada para explorar la colección/);
- assert.match(html,/style\.css\?v=editorial31/);
+ assert.match(html,/style\.css\?v=editorial32/);
 });
 
 test('Flow MP4 imported from Safari Files preserves bytes and confirms exact saved metadata',async()=>{
@@ -293,4 +293,15 @@ test('mobile media viewer reserves space for controls and preserves full media',
  assert.ok(js.includes("stage.addEventListener('touchend'"));
  assert.ok(js.includes("e.key==='ArrowLeft'||e.key==='ArrowRight'"));
  assert.ok(js.includes("viewerCampaignStep=null;$('viewerMedia').replaceChildren()"));
+});
+
+test('media experience preserves collection metadata, deduplicates exact URLs and clamps zoom',async()=>{
+ const {collectionLabel,uniqueMedia,boundedZoom}=await import('../creator/media-experience.js');
+ assert.equal(collectionLabel('  Holiday  '),'Holiday');assert.equal(collectionLabel(null),'');assert.equal(collectionLabel('x'.repeat(200)).length,100);
+ const rows=uniqueMedia([{src:'https://example.com/a.jpg',collection:'Holiday',collectionEs:'Navidad',poster:'poster'},{src:'https://example.com/a.jpg',title:'New title',collection:''},{src:'https://example.com/b.jpg'}]);
+ assert.equal(rows.length,2);assert.equal(rows[0].collection,'Holiday');assert.equal(rows[0].collectionEs,'Navidad');assert.equal(rows[0].title,'New title');assert.equal(rows[0].poster,'poster');
+ assert.deepEqual(boundedZoom(10,1000,-1000,200,100),{scale:3,x:200,y:-100});assert.deepEqual(boundedZoom(0,50,50,200,100),{scale:1,x:0,y:0});
+});
+test('viewer adds loading and retry, bounded gestures and preserves public gallery on failed refresh',()=>{
+ assert.ok(js.includes('attachPhotoZoom(media)'));assert.ok(js.includes('viewerTrigger.focus({preventScroll:true})'));assert.ok(js.includes('warmNext(items,selected)'));assert.ok(js.includes("media.addEventListener('waiting'"));assert.ok(js.includes('Promise.allSettled'));assert.ok(js.includes('publicRows=uniqueMedia([...retained,...rows])'));assert.ok(js.includes('collection:collectionLabel(r.collection)'));assert.ok(js.includes('galleryFailure'));assert.match(css,/\.viewer-media-status\[hidden\]/);assert.match(css,/\.viewer-zoomable\{touch-action:none/);
 });

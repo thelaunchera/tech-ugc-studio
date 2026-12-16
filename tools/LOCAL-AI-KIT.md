@@ -27,14 +27,14 @@ Upstream model card: https://storage.googleapis.com/mediapipe-assets/Model%20Car
 
 ## Whisper — V12 browser beta
 
-An independent same-origin kit uses Transformers.js 3.8.1, CPU/WASM (one thread) and Xenova/whisper-tiny multilingual q8 at revision 5332fcc35e32a33b86612b9a57a89be7906102b1. The build-only commands are:
+An independent same-origin kit uses Transformers.js 3.8.1, CPU/WASM (one thread) and Xenova/whisper-base multilingual q8 at revision fe2c6a2f96fa5e8e931a3fdd87914c3e2a7945ae. The build-only commands are:
 
 ```sh
 node tools/prepare-local-whisper-kit.mjs && node tools/verify-local-whisper-kit.mjs
 ```
 
-The decoder is approximately 30.7 MB, above the Pages 25 MiB asset limit. Model files are split into 16 MiB fragments; each fragment and the reconstructed file are verified by SHA-256. Runtime files must independently satisfy the hosting limit. Only public runtime/model files are generated. Never commit them, use owner media in CI, or publish QA audio. The model card identifies Apache-2.0 for the ONNX conversion; retain original Whisper MIT and SDK/runtime notices. Review redistribution notices before publishing. Sources:
-- https://huggingface.co/Xenova/whisper-tiny/tree/5332fcc35e32a33b86612b9a57a89be7906102b1/onnx
+The decoder is approximately 53.7 MB, above the Pages 25 MiB asset limit. Model files are split into 16 MiB fragments; each fragment and the reconstructed file are verified by SHA-256. Runtime files must independently satisfy the hosting limit. Only public runtime/model files are generated. Never commit them, use owner media in CI, or publish QA audio. The model card identifies Apache-2.0 for the ONNX conversion; retain original Whisper MIT and SDK/runtime notices. Review redistribution notices before publishing. Sources:
+- https://huggingface.co/Xenova/whisper-base/tree/fe2c6a2f96fa5e8e931a3fdd87914c3e2a7945ae/onnx
 - https://huggingface.co/docs/transformers.js/v3.8.1/api/env
 - https://developers.cloudflare.com/pages/platform/limits/
 
@@ -66,4 +66,6 @@ This checks the real domain's manifests and public asset HEAD responses. It neve
 V13 releases decoded preview resources and the audio context before local Whisper inference, then restores preview after completion. This reduces simultaneous resource usage but does not establish a measured memory reduction or mobile compatibility.
 
 ### Spanish beta recognition acceptance
-The pinned FLEURS es_419 recording 10931675615482490825 is evaluated against its independently published reference transcript, not the previous synthetic greeting. Reference: https://huggingface.co/buckets/hf-audio/asr_leaderboard_multilingual/tree/facebook-omniASR-CTC-1B-v2/MODEL_facebook-omniASR-CTC-1B-v2_DATASET_hf-audio-open-asr-leaderboard-multilingual-datasets_fleurs_es_test.jsonl . Report word error rate and require at most 50% for this single beta smoke fixture, a valid timed SRT and a recognized anchor word. This is a minimum functionality gate, not an accuracy benchmark or certification of production transcription quality. Spanish captions require manual review; the compact model is imperfect. Keep the English regression and export gates independent.
+The pinned FLEURS es_419 recording 10931675615482490825 is evaluated against its independently published reference transcript, not the previous synthetic greeting. Reference: https://huggingface.co/buckets/hf-audio/asr_leaderboard_multilingual/tree/facebook-omniASR-CTC-1B-v2/MODEL_facebook-omniASR-CTC-1B-v2_DATASET_hf-audio-open-asr-leaderboard-multilingual-datasets_fleurs_es_test.jsonl . Report word error rate and require at most 50% for this single beta smoke fixture, a valid timed SRT and a recognized anchor word. This is a minimum functionality gate, not an accuracy benchmark or certification of production transcription quality. Spanish captions require manual review; the model is imperfect. Keep the English regression and export gates independent.
+
+The Tiny model failed the unchanged Spanish WER gate at 53.3%. V13 now evaluates the larger multilingual Base q8 model in both languages with the same test fixtures and threshold. This is a candidate, not a verified improvement. The larger kit may increase download time and peak memory, especially on Safari; the 120 MiB total release bound and per-file chunk limits remain in force.

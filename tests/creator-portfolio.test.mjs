@@ -280,3 +280,17 @@ test('Flow MP4 imported from Safari Files preserves bytes and confirms exact sav
  const wrong=createDriveMediaClient({apiOrigin:'https://ugc.example/',sessionMode:true,request:async()=>new Response(JSON.stringify({mediaId:'test-id',sizeBytes:1,mimeType:'video/mp4'}))});
  await assert.rejects(wrong.upload(new File([bytes],'clip.mp4',{type:'video/mp4'})),/no coinciden/);
 });
+
+
+test('mobile media viewer reserves space for controls and preserves full media',()=>{
+ assert.match(html,/<dialog id="viewer" aria-labelledby="viewerTitle"><header class="viewer-header">/);
+ assert.match(html,/id="viewerTitle" tabindex="-1" autofocus/);
+ assert.match(css,/#viewer\[open\]\{[^}]*grid-template-rows:auto minmax\(0,1fr\)[^}]*100dvh[^}]*overflow:hidden/);
+ assert.match(css,/#viewer \.campaign-viewer\{[^}]*grid-template-rows:minmax\(0,1fr\) 44px auto/);
+ assert.match(css,/#viewerMedia>img,#viewerMedia>video,[^{]+\{[^}]*object-fit:contain/);
+ assert.match(css,/#viewer \.close\{[^}]*border:0;[^}]*border-radius:50%/);
+ assert.match(js,/viewerTitle'\)\.focus\(\{preventScroll:true\}\)/);
+ assert.ok(js.includes("stage.addEventListener('touchend'"));
+ assert.ok(js.includes("e.key==='ArrowLeft'||e.key==='ArrowRight'"));
+ assert.ok(js.includes("viewerCampaignStep=null;$('viewerMedia').replaceChildren()"));
+});

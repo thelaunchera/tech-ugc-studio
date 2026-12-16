@@ -1,5 +1,6 @@
 // Optional same-origin model kit. No remote code fallback or private-media upload.
-export const KIT_VERSION='mp-0.10.21-magic-touch-v1';
+import {fetchKitManifest} from './video-lab-kit.js?v=1';
+export {KIT_VERSION} from './video-lab-kit.js?v=1';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function applyConfidence(rgba,w,h,confidence,mw,mh,threshold=.5,feather=.14){
  if(!Number.isInteger(w)||!Number.isInteger(h)||!Number.isInteger(mw)||!Number.isInteger(mh)||Math.min(w,h,mw,mh)<1||w*h>1024*1024||mw*mh>1024*1024||rgba.length!==w*h*4||confidence.length!==mw*mh)throw Error('Invalid confidence mask dimensions');
@@ -14,10 +15,7 @@ export function applyConfidence(rgba,w,h,confidence,mw,mh,threshold=.5,feather=.
  return {rgba:out,coverage:kept/(w*h)};
 }
 export async function openSmartCutout({signal}={}){
- const base=new URL('/local-ai-kit/',globalThis.location.origin);
- const manifest=await fetch(new URL('manifest.json',base),{signal,cache:'no-store',credentials:'same-origin',redirect:'error'});
- if(!manifest.ok||!(manifest.headers.get('content-type')||'').includes('json'))throw Error('Smart Cutout no está instalado en este sitio. Usa las máscaras de color por ahora.');
- const meta=await manifest.json();if(meta.version!==KIT_VERSION||meta.segmenter!==true)throw Error('Kit local incompatible o incompleto.');
+ const {base}=await fetchKitManifest({signal});
  if(signal?.aborted)throw Error('Cancelado');
  const {FilesetResolver,InteractiveSegmenter}=await import(/* webpackIgnore: true */ new URL('vision_bundle.mjs',base).href);
  const files=await FilesetResolver.forVisionTasks(new URL('wasm',base).href);

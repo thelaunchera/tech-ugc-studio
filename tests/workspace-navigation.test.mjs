@@ -7,3 +7,19 @@ test('sixteen workspaces retain a records view and unique tabs',()=>{assert.equa
 test('switching preserves existing nodes and rejects user changes during save',()=>{const root=new Node('main');let allowed=true;const tabs=mountWorkspaceTabs(root,'Producción',{initial:'board',canLeave:()=>allowed});const existing=new Node('article');tabs.panels.board.append(existing);assert.equal(tabs.active(),'board');allowed=false;assert.equal(tabs.show('records',true),false);assert.equal(tabs.active(),'board');allowed=true;assert.equal(tabs.show('records',true),true);assert.equal(tabs.panels.board.hidden,true);assert.equal(tabs.panels.records.hidden,false);assert.equal(tabs.panels.board.children[0],existing)});
 test('accent-insensitive record search and exact category filters',()=>{const row={Título:'Grabación',Categoría:'Tech'};assert.equal(recordMatches(row,'grabacion','Categoría','Tech'),true);assert.equal(recordMatches(row,'grabacion','Categoría','Beauty'),false);assert.equal(recordMatches(row,'missing','Categoría',''),false)});
 test('invalid remembered tab falls back and single view has accessible label',()=>{const root=new Node('main');const tabs=mountWorkspaceTabs(root,'Ideas',{initial:'missing'});assert.equal(tabs.active(),'records');assert.equal(tabs.panels.records.attrs['aria-label'],'Ideas');assert.equal(root.children.length,1)});
+
+import {animationEpisodes} from '../animation-series.js';
+test('AI series tab and independent episode sorting',()=>{
+ assert.equal(workspaceLayouts['Producción'][0][0],'series');
+ const records=[{AnimationSeries:'Series',AnimationEpisode:3,AnimationScenes:[]},{Título:'Normal video'},{AnimationSeries:'Series',AnimationEpisode:1,AnimationScenes:[{}]}];
+ assert.deepEqual(animationEpisodes(records).map(x=>x.AnimationEpisode),[1,3]);
+});
+
+import {validAnimationMedia} from '../animation-series.js';
+test('AI scene upload receipts must be private UUID media with supported MIME and bounded size',()=>{
+ const image={mediaId:'12345678-1234-4234-8234-123456789012',mimeType:'image/png',sizeBytes:512000};
+ assert.equal(validAnimationMedia(image,'image'),true);
+ assert.equal(validAnimationMedia(image,'video'),false);
+ for(const patch of [{mediaId:'https://evil.test/file'},{sizeBytes:0},{sizeBytes:16777217},{mimeType:'image/svg+xml'}])assert.equal(validAnimationMedia({...image,...patch},'image'),false);
+ assert.equal(validAnimationMedia({...image,mimeType:'video/mp4'},'video'),true);
+});

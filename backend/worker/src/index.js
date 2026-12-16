@@ -54,14 +54,15 @@ async function ownerOtp(env,path,body,request){
  const url=base.href.replace(/\/$/,'')+path;
  return request(url,{method:'POST',headers:{'Content-Type':'application/json',Origin:env.STUDIO_ORIGIN},body:JSON.stringify(body),redirect:'manual'}); // Any non-2xx is rejected by both OTP routes; never follow a redirect.
 }
-async function boundedJson(request) {
+const WORKSPACE_WIRE_LIMIT = 1000000;
+async function boundedJson(request, limit=205000) {
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||'')) throw Error('invalid');
   const reader=request.body?.getReader();
   if(!reader) throw Error('invalid');
   const chunks=[]; let size=0;
   try {
     while(true){const {value,done}=await reader.read(); if(done)break; size+=value.byteLength;
-      if(size>205000){await reader.cancel();throw Error('large');} chunks.push(value);}
+      if(size>limit){await reader.cancel();throw Error('large');} chunks.push(value);}
     const bytes=new Uint8Array(size);let offset=0;
     for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
     return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
@@ -463,9 +464,9 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
         if(!rows.length) return json({error:'Forbidden'},403,cors);
         return json({payload:rows[0].payload,revision:Number(rows[0].revision)},200,cors);
       }
-      let body;try{body=await boundedJson(request);}catch{return json({error:'Invalid workspace'},400,cors);}
+      let body;try{body=await boundedJson(request, WORKSPACE_WIRE_LIMIT+5000);}catch{return json({error:'Invalid workspace'},400,cors);}
       if(!body || !body.payload || typeof body.payload!=='object' || Array.isArray(body.payload) ||
-        !Number.isSafeInteger(body.revision) || body.revision<0 || new TextEncoder().encode(JSON.stringify(body.payload)).length>200000)
+        !Number.isSafeInteger(body.revision) || body.revision<0 || new TextEncoder().encode(JSON.stringify(body.payload)).length>WORKSPACE_WIRE_LIMIT)
         return json({error:'Invalid workspace'},400,cors);
       const rows=await sql`SELECT * FROM ugc.save_workspace(${env.AUTH_ISSUER},${subject},${JSON.stringify(body.payload)}::jsonb,${body.revision}::bigint)`;
       if(!rows.length) return json({error:'Forbidden'},403,cors);

@@ -112,7 +112,7 @@ async function loadVisual(file,signal){
  const node=isVideo?document.createElement('video'):new Image();
  if(isVideo){node.muted=true;node.playsInline=true;node.preload='auto'}
  try{const ready=waitMedia(node,isVideo?'loadeddata':'load',signal);node.src=url;await ready;return {node,dispose:()=>{if(isVideo){node.pause();node.removeAttribute('src');node.load()}URL.revokeObjectURL(url)}}}
- catch(e){URL.revokeObjectURL(url);throw e}
+ catch(e){if(isVideo){node.pause();node.removeAttribute('src');node.load()}else node.removeAttribute('src');URL.revokeObjectURL(url);throw e}
 }
 export async function renderVideo({canvas,plan,files,overlayFiles={},audioBuffer=null,audioContext=null,signal,onProgress=()=>{}}){
  const mime=chooseMime();if(!mime||typeof canvas.captureStream!=='function')throw Error('Este navegador no admite exportación de video. Conserva el plan JSON.');
@@ -125,7 +125,7 @@ export async function renderVideo({canvas,plan,files,overlayFiles={},audioBuffer
   drawFrame(canvas,plan,0,media,overlayNodes);stream=canvas.captureStream(30);
   if(!stream.getVideoTracks().length)throw Error('No hay pista de video disponible.');
   if(audioBuffer){if(!audioContext||audioContext.state!=='running')throw Error('No se pudo activar la pista de audio.');destination=audioContext.createMediaStreamDestination();source=audioContext.createBufferSource();source.buffer=audioBuffer;source.connect(destination);for(const track of destination.stream.getAudioTracks())stream.addTrack(track)}
-  recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:canvas.width>=1080?4500000:1800000});
+  recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.min(canvas.width,canvas.height)>=1080?4500000:1800000});
   const chunks=[];outputPromise=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};recorder.onerror=()=>reject(Error('El navegador no pudo codificar el video.'));recorder.onstop=()=>{const type=recorder.mimeType||chunks[0]?.type||mime;const blob=new Blob(chunks,{type});if(!blob.size||!extensionFor(type))reject(Error('El archivo exportado está vacío o tiene un formato desconocido.'));else resolve(blob)}});
   // Attach rejection handler immediately, even if a frame error occurs before awaiting.
   outputPromise.catch(()=>{});
@@ -296,12 +296,12 @@ export function mountVideoLab(root,{data,save,onDispose,onDirty=()=>{},setBusy=(
   if(busy||!sound)return say('Selecciona tu archivo de narración primero.');
   if(plan.captions.length&&!confirm('Reemplazar los subtítulos actuales únicamente si Whisper devuelve una transcripción válida?'))return;
   if(!confirm('Whisper descarga un modelo local de decenas de MiB y procesa la voz en este dispositivo. No envía el audio. ¿Continuar?'))return;
-  let ac;controller=new AbortController();const signal=controller.signal;setRunning(true);
-  try{const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)throw Error('Audio local no compatible.');ac=new AC();const decoded=await ac.decodeAudioData(await sound.arrayBuffer());if(disposed||signal.aborted)return;
-   const track=plan.audioMix.voiceTrack,pcm=audioForWhisper(decoded,track,plan.duration);const result=await runWhisper(pcm,whisperLang.value,{signal,onProgress:say});if(disposed||signal.aborted)return;
+  let ac;controller=new AbortController();const signal=controller.signal;setRunning(true);clearPreview();
+  try{const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)throw Error('Audio local no compatible.');ac=new AC();const track=plan.audioMix.voiceTrack;const pcm=await (async()=>audioForWhisper(await ac.decodeAudioData(await sound.arrayBuffer()),track,plan.duration))();await ac.close();ac=null;if(disposed||signal.aborted)return;
+   const result=await runWhisper(pcm,whisperLang.value,{signal,onProgress:say});if(disposed||signal.aborted)return;
    const cues=transcriptionCues(result,track.delay,plan.duration);if(!cues.length)throw Error('No se obtuvo texto con marcas de tiempo; los subtítulos existentes se conservaron.');
    plan=normalizePlan({...plan,captions:cues});srt.value=toSRT(plan.captions);voiceScript.value=plan.captions.map(c=>c.text).join(' ');update();say('Transcripción local: '+cues.length+' segmentos. Revisa palabras y tiempos; el resaltado por palabra sigue siendo estimado.');
-  }catch(e){say(e.message)}finally{try{await ac?.close()}catch{}controller=null;setRunning(false)}
+  }catch(e){say(e.message)}finally{try{await ac?.close()}catch{}controller=null;setRunning(false);if(!disposed)void preview()}
  });
  voiceHost.append(label('Idioma de la narración',whisperLang),transcribeVoice,el('p','Whisper beta requiere la instalación del modelo y un dispositivo compatible. Los subtítulos generados necesitan revisión.'),btn('Sincronizar guion con voz',()=>voiceAnalyze(false)),btn('Ajustar cortes a las pausas',()=>voiceAnalyze(true)),exportSrt);
  const applySrt=btn('Importar subtítulos SRT',()=>{try{const cues=parseSRT(srt.value);if(!cues.length)throw Error('No hay subtítulos válidos.');plan=normalizePlan({...plan,captions:cues});voiceScript.value=plan.captions.map(c=>c.text).join(' ');update();say(cues.length+' subtítulos importados.')}catch(e){say(e.message)}});

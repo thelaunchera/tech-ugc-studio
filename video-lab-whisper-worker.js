@@ -1,5 +1,5 @@
 // Dedicated local worker. No remote model fallback, no user-audio upload.
-import {MODEL,REVISION,validateManifest,verifiedFile,assertTranscriptionQuality,whisperOptions} from './video-lab-whisper.js?v=2';
+import {MODEL,REVISION,validateManifest,verifiedFile,assertTranscriptionQuality,whisperOptions} from './video-lab-whisper.js?v=3';
 const base=new URL('/local-whisper-kit/',self.location.origin),originalFetch=self.fetch.bind(self);
 let active=false;
 self.onmessage=async({data})=>{

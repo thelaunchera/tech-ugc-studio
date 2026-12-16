@@ -126,7 +126,7 @@ jobs:
   remotion-evaluation:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: github.event_name == 'pull_request' && github.head_ref == 'ai-video-lab-v2-effects-director'
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'ai-video-lab-v')
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -149,3 +149,9 @@ jobs:
           node -e "const s=require('./out/smoke-probe.json').streams[0]; require('node:assert/strict').deepEqual([s.codec_name,s.width,s.height,Number(s.nb_frames)],['h264',1080,1920,30]); console.log('Verified H.264 1080x1920, 30 frames')"
           ffmpeg -v error -xerror -i out/smoke.mp4 -map 0:v:0 -f null -
           echo "Remotion MP4 decoded successfully"
+          mkdir -p public
+          ffmpeg -v error -f lavfi -i color=c=0x00ff00:s=200x300:r=30:d=1 -vf drawbox=x=60:y=75:w=80:h=150:color=red:t=fill -frames:v 1 -threads 1 public/qa-mask.png
+          ffmpeg -v error -f lavfi -i color=c=0x00ff00:s=200x300:r=30:d=1 -vf drawbox=x=60:y=75:w=80:h=150:color=red:t=fill -c:v libx264 -pix_fmt yuv420p public/qa-mask.mp4
+          npm run render -- out/mask-smoke.mp4 --props=mask-smoke.json --license-key=free-license --concurrency=1
+          ffmpeg -v error -xerror -i out/mask-smoke.mp4 -map 0:v:0 -f null -
+          node verify-mask-smoke.mjs

@@ -25,8 +25,21 @@ Upstream model card: https://storage.googleapis.com/mediapipe-assets/Model%20Car
 4. On iPhone/iPad, choose a non-sensitive test photo, tap its foreground, export PNG, confirm transparency and original file preservation. If fails, retain existing color masks; no automatic CDN fallback.
 5. Confirm no unexpected changes to public portfolio, auth or Worker. Roll back the existing Pages deployment if needed.
 
-## Whisper
+## Whisper — V12 browser beta
 
-Multilingual Whisper tiny is the candidate, not installed. The quantized merged ONNX decoder is about 30.7 MB and exceeds the Pages 25 MiB single-file limit. Browser-only evaluation must first verify chunked local loading, pinned licenses/hashes, runtime and memory on Safari; do not provision new storage or silently use a remote transcription service. Existing approximate script alignment and SRT import/export remain available. Source: https://huggingface.co/onnx-community/whisper-tiny/tree/main/onnx
+An independent same-origin kit uses Transformers.js 3.8.1, CPU/WASM (one thread) and Xenova/whisper-tiny multilingual q8 at revision 5332fcc35e32a33b86612b9a57a89be7906102b1. The build-only commands are:
+
+```sh
+node tools/prepare-local-whisper-kit.mjs && node tools/verify-local-whisper-kit.mjs
+```
+
+The decoder is approximately 30.7 MB, above the Pages 25 MiB asset limit. Model files are split into 16 MiB fragments; each fragment and the reconstructed file are verified by SHA-256. Runtime files must independently satisfy the hosting limit. Only public runtime/model files are generated. Never commit them, use owner media in CI, or publish QA audio. The model card identifies Apache-2.0 for the ONNX conversion; retain original Whisper MIT and SDK/runtime notices. Review redistribution notices before publishing. Sources:
+- https://huggingface.co/Xenova/whisper-tiny/tree/5332fcc35e32a33b86612b9a57a89be7906102b1/onnx
+- https://huggingface.co/docs/transformers.js/v3.8.1/api/env
+- https://developers.cloudflare.com/pages/platform/limits/
+
+The private Studio selects English or Spanish, decodes the selected narration, resamples to mono 16 kHz, respects the source trim and timeline delay, and sends PCM only to a dedicated local worker. The worker permits same-origin model requests only and reconstructs virtual files from verified chunks. It has no remote inference fallback. Output segment timestamps become editable SRT. Word highlighting remains estimated within segments. Cancel or failure leaves existing captions intact. No model is loaded until requested. First-use network and device memory requirements are substantial; the model is not guaranteed to work on iPhone/Safari. Model download caching is left to normal browser HTTP caching; do not promise offline use.
+
+QA must pass real synthetic speech recognition in Chrome, not just mocked inference, before enabling the beta in a deployed kit. Test both languages and memory/timeout on physical iPhone/iPad before declaring device support. The existing Pages build may append both MediaPipe and Whisper preparation/verification commands only after authorized configuration inspection; no new project, routes, paid service or storage. Verify the published manifest and actual inference. Generated model and runtime assets are public, while the Studio and owner media remain private. A successful repository test is not a production deployment.
 
 Smart Cutout is still-image or selected-frame segmentation, not continuous video segmentation.

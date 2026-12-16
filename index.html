@@ -272,7 +272,7 @@ function optionalMount(root,loader,name,args){
  void loader().then(m=>{if(!host.isConnected)return;host.replaceChildren();m[name](host,...args);}).catch(()=>{if(host.isConnected)host.textContent='Esta herramienta no pudo cargar. El resto del Studio sigue disponible. Actualiza para reintentar.';});
 }
 const mountAcademyPractice=(root,...args)=>optionalMount(root,()=>import('./academy-practice.js?v=3'),'mountAcademyPractice',args);
-const mountVideoSkills=(root,...args)=>optionalMount(root,()=>import('./video-skills.js?v=3'),'mountVideoSkills',args);
+const mountVideoSkills=(root,...args)=>optionalMount(root,()=>import('./video-skills.js?v=4'),'mountVideoSkills',args);
 const mountBrandKit=(root,...args)=>optionalMount(root,()=>import('./brand-kit.js?v=1'),'mountBrandKit',args);
 const mountContracts=(root,...args)=>optionalMount(root,()=>import('./contracts-studio.js?v=2'),'mountContracts',args);
 const mountDeliveryTools=(root,...args)=>optionalMount(root,()=>import('./delivery-tools.js?v=4'),'mountDeliveryTools',args);

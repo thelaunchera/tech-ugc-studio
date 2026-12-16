@@ -86,3 +86,15 @@ export function mixSoundEffects(ctx,buffer,scenes){
  for(let c=0;c<channels;c++){const y=output.getChannelData(c);if(buffer){const src=buffer.getChannelData(c);for(let i=0;i<Math.min(y.length,src.length);i++)y[i]=src[i]*.8}let time=0;for(const [i,s] of scenes.entries()){if(i&&s.effects?.some(x=>['flash','photo','punch','match'].includes(x))){const offset=Math.round(time*rate),len=Math.round(rate*.09);for(let n=0;n<len&&offset+n<y.length;n++){const k=n/len;const v=.045*Math.sin(2*Math.PI*(500*n/rate+700*k*k))*Math.sin(Math.PI*k);y[offset+n]=clamp(y[offset+n]+v,-1,1)}}time+=s.seconds}}
  return output;
 }
+
+// Estimate a new focal position from a user-selected texture patch; no object recognition.
+export function trackPatch(before,after,w,h,x,y){
+ if(before.length!==w*h*4||after.length!==before.length||w<24||h<24)return null;
+ const radius=5,px=clamp(Math.round(x*(w-1)),radius,w-1-radius),py=clamp(Math.round(y*(h-1)),radius,h-1-radius);
+ const gray=(a,i)=>.2126*a[i]+.7152*a[i+1]+.0722*a[i+2],patch=[];let mean=0;
+ for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){const v=gray(before,((py+dy)*w+px+dx)*4);patch.push(v);mean+=v}
+ mean/=patch.length;let variance=0;for(const v of patch)variance+=(v-mean)**2;if(variance/patch.length<18)return null;
+ let best=-1,second=-1,bx=px,by=py;
+ for(let yy=radius;yy<h-radius;yy+=2)for(let xx=radius;xx<w-radius;xx+=2){let k=0,m=0;const p=[];for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){const v=gray(after,((yy+dy)*w+xx+dx)*4);p.push(v);m+=v}m/=p.length;let cov=0,var2=0;for(const v of p){cov+=(v-m)*(patch[k++]-mean);var2+=(v-m)**2}const score=cov/Math.sqrt(variance*var2||1);if(score>best){second=best;best=score;bx=xx;by=yy}else if(score>second)second=score}
+ return best>=.7&&best-second>.006?{x:bx/(w-1),y:by/(h-1),confidence:best}:null;
+}

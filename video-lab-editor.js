@@ -5,7 +5,7 @@ const text=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
 const hex=(v,d)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:d;
 export const FORMATS={'9:16':[9,16],'4:5':[4,5],'1:1':[1,1],'16:9':[16,9]};
 export function exportSize(format,quality=720){
- const [a,b]=FORMATS[format]||FORMATS['9:16'],short=quality===1080?1080:720;
+ const [a,b]=Object.hasOwn(FORMATS,format)?FORMATS[format]:FORMATS['9:16'],short=quality===1080?1080:720;
  return {width:Math.round(short*a/Math.min(a,b)/2)*2,height:Math.round(short*b/Math.min(a,b)/2)*2};
 }
 export function normalizeEdit(raw={}){
@@ -47,7 +47,7 @@ export function mixTracks(ctx,voice,music,fx,duration,settings){
  const cfg=normalizeAudio(settings),rate=ctx.sampleRate||44100,n=Math.ceil(duration*rate),channels=Math.min(2,Math.max(voice?.numberOfChannels||1,music?.numberOfChannels||1)),out=ctx.createBuffer(channels,n,rate);
  const sampler=(buffer,c)=>{if(!buffer)return ()=>0;const data=buffer.getChannelData(Math.min(c,buffer.numberOfChannels-1)),ratio=buffer.sampleRate/rate;return i=>{const p=i*ratio,j=Math.floor(p);return j<data.length?data[j]+((data[j+1]||0)-data[j])*(p-j):0}};
  const samples=[];for(let c=0;c<channels;c++)samples.push([sampler(voice,c),sampler(music,c),sampler(fx,c)]);
- let envelope=0;for(let i=0;i<n;i++){const v=Math.max(...samples.map(a=>Math.abs(a[0](i))));envelope+=(v-envelope)*(v>envelope?.02:.001);const gate=cfg.gate?clamp((envelope-.004)/.015,0,1):1,duck=cfg.duck?1-.72*clamp(envelope/.055,0,1):1,fade=cfg.fade?clamp(Math.min(i/rate,(n-1-i)/rate)/cfg.fade,0,1):1;
- for(let c=0;c<channels;c++){const [a,b,f]=samples[c];out.getChannelData(c)[i]=clamp((a(i)*cfg.voice*gate+b(i)*cfg.music*duck+f(i)*cfg.fx)*fade,-1,1)}}
+ const outputs=Array.from({length:channels},(_,c)=>out.getChannelData(c));let envelope=0;for(let i=0;i<n;i++){const v=Math.max(Math.abs(samples[0][0](i)),channels===2?Math.abs(samples[1][0](i)):0);envelope+=(v-envelope)*(v>envelope?.02:.001);const gate=cfg.gate?clamp((envelope-.004)/.015,0,1):1,duck=cfg.duck?1-.72*clamp(envelope/.055,0,1):1,fade=cfg.fade?clamp(Math.min(i/rate,(n-1-i)/rate)/cfg.fade,0,1):1;
+ for(let c=0;c<channels;c++){const [a,b,f]=samples[c];outputs[c][i]=clamp((a(i)*cfg.voice*gate+b(i)*cfg.music*duck+f(i)*cfg.fx)*fade,-1,1)}}
  return out;
 }

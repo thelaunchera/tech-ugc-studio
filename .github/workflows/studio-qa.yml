@@ -99,6 +99,20 @@ jobs:
           espeak -v en-us -s 130 -w /tmp/whisper-qa.wav "Hello world. This is a test."
           ffmpeg -v error -y -i /tmp/whisper-qa.wav -ar 16000 -ac 1 -f f32le local-whisper-kit/qa-audio.f32
           UGC_WHISPER=1 node tests/video-lab-browser-smoke.mjs
+      - name: Certify both AI kits, bilingual recognition and final exports
+        if: github.event_name == 'pull_request' && github.head_ref == 'ai-video-lab-v13-release-certification'
+        run: |
+          node tools/build-local-ai-release.mjs .
+          if ! command -v espeak >/dev/null || ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends espeak ffmpeg
+          fi
+          espeak -v en-us -s 130 -w /tmp/whisper-qa.wav "Hello world. This is a test."
+          espeak -v es -s 130 -w /tmp/whisper-qa-es.wav "Hola mundo. Esto es una prueba."
+          ffmpeg -v error -y -i /tmp/whisper-qa.wav -ar 16000 -ac 1 -f f32le local-whisper-kit/qa-audio.f32
+          ffmpeg -v error -y -i /tmp/whisper-qa-es.wav -ar 16000 -ac 1 -f f32le local-whisper-kit/qa-audio-es.f32
+          UGC_SMART_CUTOUT=1 UGC_WHISPER=1 UGC_BILINGUAL=1 UGC_EXPORT_QA=1 node tests/video-lab-browser-smoke.mjs
+          rm -f local-whisper-kit/qa-audio.f32 local-whisper-kit/qa-audio-es.f32
       - name: Validate independent public creator portfolio
         run: |
           node --check creator/app.js

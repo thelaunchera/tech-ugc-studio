@@ -4,9 +4,14 @@ export const EFFECTS=['punch','flash','freeze','photo','split','glass','kinetic'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const num=(v,d,a,b)=>typeof v==='number'&&Number.isFinite(v)?clamp(v,a,b):d;
 const txt=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
+export function normalizeTrack(points){
+ if(!Array.isArray(points))return [];
+ const map=new Map();for(const p of points.slice(0,32)){if(!p||!Number.isFinite(p.t)||!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;const t=+clamp(p.t,0,1).toFixed(4);map.set(t,{t,x:clamp(p.x,0,1),y:clamp(p.y,0,1)})}
+ return [...map.values()].sort((a,b)=>a.t-b.t);
+}
 export function sceneFX(s){
  const fx=[...new Set(Array.isArray(s.effects)?s.effects.filter(x=>EFFECTS.includes(x)):[])].slice(0,8);
- return {effects:fx,styleOverride:['editorial','glass','split','journal','ugc','illustrated','motion'].includes(s.styleOverride)?s.styleOverride:'',start:num(s.start,0,0,300),focusX:num(s.focusX,.5,0,1),focusY:num(s.focusY,.5,0,1),endX:num(s.endX,.5,0,1),endY:num(s.endY,.5,0,1),role:['product','detail','application','result','lifestyle','other'].includes(s.role)?s.role:'other',cutout:!!s.cutout};
+ return {effects:fx,styleOverride:['editorial','glass','split','journal','ugc','illustrated','motion'].includes(s.styleOverride)?s.styleOverride:'',start:num(s.start,0,0,300),focusX:num(s.focusX,.5,0,1),focusY:num(s.focusY,.5,0,1),endX:num(s.endX,.5,0,1),endY:num(s.endY,.5,0,1),role:['product','detail','application','result','lifestyle','other'].includes(s.role)?s.role:'other',cutout:!!s.cutout,track:normalizeTrack(s.track)};
 }
 export function planFX(p){
  return {mode:MODES.includes(p.mode)?p.mode:'premium',skillIds:[...new Set((Array.isArray(p.skillIds)?p.skillIds:[]).filter(x=>typeof x==='string'&&x.length<=80))].slice(0,8),bpm:num(p.bpm,0,0,220),soundFX:p.soundFX===true,captionMode:p.captionMode==='word'?'word':'line',captions:normalizeCues(p.captions)};
@@ -65,7 +70,17 @@ export function directorPlan({title,mode='premium',skillIds=[],assets=[],bpm=0,d
  });
  return {plan:{title,skillId:skillIds[0]||'',skillIds,mode,bpm,soundFX:mode==='energy',captionMode:'word',style:'motion',background:'#191919',foreground:'#faf8f3',accent:'#adc4b6',scenes:snapDurations(scenes,bpm)},picks};
 }
-export function focusAt(scene,progress){return {x:scene.focusX+(scene.endX-scene.focusX)*progress,y:scene.focusY+(scene.endY-scene.focusY)*progress}}
+export function focusAt(scene,progress){
+ const t=clamp(progress,0,1),points=[{t:0,x:scene.focusX,y:scene.focusY},...normalizeTrack(scene.track).filter(p=>p.t>0&&p.t<1),{t:1,x:scene.endX,y:scene.endY}];
+ for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(t<=b.t){const p=(t-a.t)/(b.t-a.t);return {x:a.x+(b.x-a.x)*p,y:a.y+(b.y-a.y)*p}}}
+ return {x:scene.endX,y:scene.endY};
+}
+export function trackSequence(frames,w,h,x,y){
+ if(!Array.isArray(frames)||frames.length<2||frames.length>32)return null;
+ const path=[{t:0,x,y}];let prior=frames[0];
+ for(let i=1;i<frames.length;i++){const match=trackPatch(prior,frames[i],w,h,x,y);if(!match)return null;x=match.x;y=match.y;path.push({t:i/(frames.length-1),x,y});prior=frames[i]}
+ return path;
+}
 export function playbackRate(scene,progress){return scene.effects?.includes('ramp')?(.65+1.1*Math.sin(Math.PI*clamp(progress,0,1))):1}
 export function frameMotion(scene,progress,local){
  const fx=scene.effects||[],focus=focusAt(scene,progress),punch=fx.includes('punch')?.10*Math.exp(-local*6):0;

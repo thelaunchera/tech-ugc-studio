@@ -19,13 +19,14 @@ const server=createServer(async(req,res)=>{
  }catch{res.writeHead(404);res.end()}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;
-const chrome=spawn(bin,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--remote-debugging-port=0','--user-data-dir='+dir,'http://127.0.0.1:'+port+'/'],{stdio:'ignore'});
+const chrome=spawn(bin,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--remote-debugging-port=0','--user-data-dir='+dir,'http://127.0.0.1:'+port+'/'],{stdio:['ignore','ignore','pipe']});
+let startupLog='',spawnError;chrome.stderr.on('data',chunk=>{startupLog=(startupLog+chunk.toString()).slice(-6000)});chrome.on('error',error=>{spawnError=error});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));let ws;
 try{
- let debugPort;for(let i=0;i<100;i++){try{debugPort=(await readFile(join(dir,'DevToolsActivePort'),'utf8')).split('\n')[0];if(debugPort)break}catch{}await wait(100)}
- assert.ok(debugPort,'Chrome debugging endpoint');
- let page;for(let i=0;i<60;i++){const tabs=await (await fetch('http://127.0.0.1:'+debugPort+'/json/list')).json();page=tabs.find(t=>t.type==='page'&&t.url.includes('127.0.0.1:'+port));if(page)break;await wait(100)}
- assert.ok(page,'Synthetic test page');
+ let debugPort;for(let i=0;i<300;i++){if(spawnError||chrome.exitCode!==null)break;try{debugPort=(await readFile(join(dir,'DevToolsActivePort'),'utf8')).split('\n')[0];if(debugPort)break}catch{}await wait(100)}
+ assert.ok(debugPort,'Chrome debugging endpoint unavailable; exit='+chrome.exitCode+'; '+(spawnError?.message||'')+'\n'+startupLog);
+ let page;for(let i=0;i<150;i++){if(chrome.exitCode!==null)break;try{const tabs=await (await fetch('http://127.0.0.1:'+debugPort+'/json/list',{signal:AbortSignal.timeout(2000)})).json();page=tabs.find(t=>t.type==='page'&&t.url.includes('127.0.0.1:'+port));if(page)break}catch{}await wait(100)}
+ assert.ok(page,'Synthetic test page unavailable\n'+startupLog);
  ws=new WebSocket(page.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.addEventListener('open',r,{once:true});ws.addEventListener('error',j,{once:true})});
  const expression=String.raw`(async()=>{
  const {normalizePlan,renderVideo,extensionFor}=await import('/ai-video-lab.js');

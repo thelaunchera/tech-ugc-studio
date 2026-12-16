@@ -28,11 +28,17 @@ try{
  let page;for(let i=0;i<150;i++){if(chrome.exitCode!==null)break;try{const tabs=await (await fetch('http://127.0.0.1:'+debugPort+'/json/list',{signal:AbortSignal.timeout(2000)})).json();page=tabs.find(t=>t.type==='page'&&t.url.includes('127.0.0.1:'+port));if(page)break}catch{}await wait(100)}
  assert.ok(page,'Synthetic test page unavailable\n'+startupLog);
  ws=new WebSocket(page.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.addEventListener('open',r,{once:true});ws.addEventListener('error',j,{once:true})});
+ // A target URL in the DevTools listing does not mean navigation has committed.
+ let nextId=10;
+ const evaluate=expression=>new Promise((resolve,reject)=>{const id=nextId++;const finish=()=>{clearTimeout(timer);ws.removeEventListener('message',receive)};const receive=ev=>{const data=JSON.parse(ev.data);if(data.id!==id)return;finish();resolve(data)};const timer=setTimeout(()=>{finish();reject(Error('Page readiness evaluation timed out'))},2000);ws.addEventListener('message',receive);ws.send(JSON.stringify({id,method:'Runtime.evaluate',params:{expression,returnByValue:true}}))});
+ const origin='http://127.0.0.1:'+port;
+ let ready=false;for(let i=0;i<150;i++){try{const v=await evaluate('location.origin==='+JSON.stringify(origin)+' && document.readyState==="complete" && !!document.getElementById("c")');if(v.result?.result?.value===true){ready=true;break}}catch{}await wait(100)}
+ assert.ok(ready,'Chrome navigation did not complete for '+origin+'\n'+startupLog);
  const expression=String.raw`(async()=>{
- const {normalizePlan,renderVideo,extensionFor}=await import('/ai-video-lab.js');
+ const {normalizePlan,renderVideo,extensionFor}=await import(new URL('/ai-video-lab.js',location.origin).href);
  const canvas=document.querySelector('#c'),image=document.createElement('canvas');image.width=200;image.height=300;const g=image.getContext('2d');g.fillStyle='#9cbbb1';g.fillRect(0,0,200,300);g.fillStyle='#fff';g.fillRect(55,70,80,160);const png=await new Promise(r=>image.toBlob(r,'image/png'));const file=new File([png],'synthetic.png',{type:'image/png'});
- const {foregroundFor,lastCoverage}=await import('/video-lab-masks.js');const mask={mode:'border',color:'#9cbbb1',tolerance:15,feather:0,placement:'cutout'};const fg=foregroundFor(image,mask);if(!fg||lastCoverage(image)<.6||fg.getContext('2d').getImageData(0,0,1,1).data[3]!==0||fg.getContext('2d').getImageData(80,100,1,1).data[3]!==255)throw Error('Synthetic foreground mask failed');
- const {openSmartCutout}=await import('/video-lab-smart-cutout.js');let smartChecked=false;
+ const {foregroundFor,lastCoverage}=await import(new URL('/video-lab-masks.js',location.origin).href);const mask={mode:'border',color:'#9cbbb1',tolerance:15,feather:0,placement:'cutout'};const fg=foregroundFor(image,mask);if(!fg||lastCoverage(image)<.6||fg.getContext('2d').getImageData(0,0,1,1).data[3]!==0||fg.getContext('2d').getImageData(80,100,1,1).data[3]!==255)throw Error('Synthetic foreground mask failed');
+ const {openSmartCutout}=await import(new URL('/video-lab-smart-cutout.js',location.origin).href);let smartChecked=false;
  if(SMART_CUTOUT_FLAG){const session=await openSmartCutout();try{const cut=session.select(image,.47,.5,.5),p=cut.getContext('2d').getImageData(0,0,cut.width,cut.height).data;if(p[(150*cut.width+95)*4+3]<128)throw Error('Tapped product is missing from real ML mask');if(p[3]>128)throw Error('Expected transparent background corner');smartChecked=true}finally{session.close()}}
  else{try{const session=await openSmartCutout();session.close();throw Error('Unexpected enabled model kit')}catch(e){if(!e.message.includes('no está instalado'))throw e}}
  const plan=normalizePlan({title:'Synthetic',scenes:[{seconds:.7,title:'Product',mask,effects:['punch','photo','kinetic']},{seconds:.7,title:'Details',mask:{...mask,placement:'behind'},effects:['glass','spotlight','split']}],soundFX:true});

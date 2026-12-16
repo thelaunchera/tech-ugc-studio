@@ -364,3 +364,5 @@ main>.section:not(.hero):not(.creative-edit){padding-block:clamp(30px,5vw,64px)}
 
 /* Keep pending cover images in layout so Safari can fetch and decode them. */
 .creative-edit-art img{opacity:0}.creative-edit-art.has-art img{opacity:1}
+
+.hero-element[data-kind=sticker] img{display:block;width:100%;height:auto;object-fit:contain;background:transparent;pointer-events:none;-webkit-user-drag:none;user-select:none}

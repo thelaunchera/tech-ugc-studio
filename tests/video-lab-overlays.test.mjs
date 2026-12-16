@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeOverlays,overlayFrame,splitOverlays,moveScene,overlayReferences} from '../video-lab-overlays.js';
+import {normalizePlan} from '../ai-video-lab.js';
+import {editTimeline} from '../video-lab-editor.js';
+test('timed mask interpolation and trim preserve original source clock',()=>{const [o]=normalizeOverlays([{id:'one',name:'clip.mp4',kind:'video',start:.25,end:.75,offset:2,shape:'animated',maskStart:.2,maskEnd:1}]);assert.equal(overlayFrame(o,4,.5),null);assert.equal(overlayFrame(o,4,2).time,3);assert.ok(Math.abs(overlayFrame(o,4,2).mask-.6)<1e-9);const [second]=splitOverlays([o],4,.5,1);assert.equal(second.offset,3);assert.equal(second.start,0);assert.equal(second.end,.5);assert.ok(Math.abs(second.maskStart-.6)<1e-9)});
+test('scene rearrangement keeps base file and local overlay reference together',()=>{const p=normalizePlan({scenes:[{seconds:2,overlays:[{id:'a'}]},{seconds:2,overlays:[{id:'b'}]}]});const out=moveScene(p.scenes,['a.png','b.mp4'],0,1);assert.equal(out.files[0],'b.mp4');assert.equal(out.scenes[0].overlays[0].id,'b');const split=editTimeline(p.scenes,['a.png','b.mp4'],0,'split',1);assert.deepEqual(overlayReferences(split.scenes),['a','b']);assert.equal(split.scenes[1].overlays[0].offset,1)});
+test('bounds overlays, rejects invalid references and preserves legacy projects',()=>{assert.equal(normalizeOverlays([{id:'https://example.com'},{id:'ok',start:1,end:0}]).length,0);assert.equal(normalizeOverlays([{id:'x'},{id:'x'}]).length,1);assert.equal(normalizePlan({scenes:[{seconds:1}]}).scenes[0].overlays.length,0);assert.throws(()=>normalizePlan({scenes:Array.from({length:13},(_,i)=>({seconds:1,overlays:[{id:'file'+i}]}))}));});

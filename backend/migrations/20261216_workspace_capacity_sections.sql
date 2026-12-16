@@ -41,7 +41,7 @@ CREATE OR REPLACE FUNCTION ugc.read_workspace(p_issuer text,p_subject text)
 RETURNS TABLE(payload jsonb,revision bigint)
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
  SELECT CASE WHEN jsonb_typeof(w.payload->'records')='object'
-  AND NOT EXISTS (SELECT 1 FROM jsonb_each(w.payload->'records') e(k,v) WHERE jsonb_typeof(v)<>'array')
+  AND NOT EXISTS (SELECT 1 FROM jsonb_each(CASE WHEN jsonb_typeof(w.payload->'records')='object' THEN w.payload->'records' ELSE '{}'::jsonb END) e(k,v) WHERE jsonb_typeof(v)<>'array')
   THEN jsonb_set(w.payload,'{records}',coalesce((SELECT jsonb_object_agg(s.section,s.records) FROM ugc.workspace_sections s WHERE s.owner_id=w.owner_id),'{}'::jsonb))
   ELSE coalesce(w.payload,'{}'::jsonb) END,
  coalesce(w.revision,0::bigint)
@@ -71,7 +71,7 @@ END $$;
 DO $$
 BEGIN
  IF EXISTS(SELECT 1 FROM ugc.workspaces w WHERE jsonb_typeof(w.payload->'records')='object'
- AND NOT EXISTS(SELECT 1 FROM jsonb_each(w.payload->'records') e(k,v) WHERE jsonb_typeof(v)<>'array')
+ AND NOT EXISTS(SELECT 1 FROM jsonb_each(CASE WHEN jsonb_typeof(w.payload->'records')='object' THEN w.payload->'records' ELSE '{}'::jsonb END) e(k,v) WHERE jsonb_typeof(v)<>'array')
  AND w.payload->'records' IS DISTINCT FROM coalesce((SELECT jsonb_object_agg(s.section,s.records) FROM ugc.workspace_sections s WHERE s.owner_id=w.owner_id),'{}'::jsonb))
  THEN RAISE EXCEPTION 'Workspace migration mismatch'; END IF;
 END $$;

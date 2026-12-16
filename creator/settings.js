@@ -1,4 +1,4 @@
-import {getLanguage,tr} from './language.js?v=8';
+import {getLanguage,tr} from './language.js?v=10';
 import {validateCreatorSettings,spanishTextFields,galleryDefaults,resolveHeroDesign,resolveHeroElement} from '../creator-settings-schema.js?v=portfolio32';
 const original=new Map();let lastSettings={},heroDrag=false;const localized=(settings,key)=>getLanguage()==='es'?(settings[key+'Es']??spanishTextFields[key+'Es']):settings[key];
 export function applyCreatorSettings(input){

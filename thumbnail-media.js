@@ -9,6 +9,7 @@ export function findSavedCover(rows,checksum,project){return (rows||[]).find(c=>
 function validateBlob(blob){if(!(blob instanceof Blob)||blob.type!=='image/png'||!blob.size||blob.size>COVER_MAX_BYTES)throw Error('La portada PNG debe tener entre 1 byte y 16 MiB.')}
 const opts={credentials:'include',redirect:'error',cache:'no-store'};
 export async function downloadNativeCover(row,{request=fetch,signal}={}){
+ signal=signal||AbortSignal.timeout(30000);
  const id=nativeCoverId(row);if(!id)throw Error('No existe una copia privada confirmada.');
  const response=await request('/v1/media/'+encodeURIComponent(id)+'/content',{...opts,signal});
  if(response.status!==200||response.headers.get('Content-Type')?.split(';')[0]!=='image/png')throw Error(response.status===401?'La sesión necesita renovarse.':'No se pudo recuperar la portada privada.');
@@ -19,6 +20,7 @@ export async function downloadNativeCover(row,{request=fetch,signal}={}){
  return blob;
 }
 export async function uploadNativeCover(blob,name,{request=fetch,signal,digest}={}){
+ signal=signal||AbortSignal.timeout(90000);
  validateBlob(blob);const checksum=digest||await coverDigest(blob);
  const response=await request('/v1/media/native',{...opts,method:'POST',headers:{'Content-Type':'image/png','X-Media-Name':encodeURIComponent(String(name||'cover.png').slice(0,200))},body:blob,signal});
  if(!response.ok)throw Error(response.status===413?'La biblioteca privada alcanzó su límite de espacio. Tu copia local se conserva.':response.status===401?'La sesión necesita renovarse. Tu copia local se conserva.':'No se confirmó la copia privada. Puedes reintentar sin crear otra portada.');

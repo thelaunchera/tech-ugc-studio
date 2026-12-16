@@ -1,3 +1,4 @@
+import {splitOverlays} from './video-lab-overlays.js';
 // Local editing primitives. No external assets or inference.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const number=(v,d,a,b)=>typeof v==='number'&&Number.isFinite(v)?clamp(v,a,b):d;
@@ -34,7 +35,7 @@ export function editTimeline(scenes,files,index,action,at){
  // Preserve keyframe values and relative layer intervals on both trimmed pieces.
  const edit=normalizeEdit(s.edit),cut=at/s.seconds;
  const piece=(lo,hi)=>{const points=edit.keyframes.length?[{...transformAt(edit,lo),t:lo},...edit.keyframes.filter(p=>p.t>lo&&p.t<hi),{...transformAt(edit,hi),t:hi}].map(p=>({...p,t:(p.t-lo)/(hi-lo)})):[];return normalizeEdit({keyframes:points,layers:edit.layers.filter(l=>l.end>lo&&l.start<hi).map(l=>({...l,start:(Math.max(lo,l.start)-lo)/(hi-lo),end:(Math.min(hi,l.end)-lo)/(hi-lo)}))})};
- next.splice(index,1,{...s,seconds:at,track:[],edit:piece(0,cut)},{...s,seconds:s.seconds-at,start:(s.start||0)+at,track:[],edit:piece(cut,1)});media.splice(index+1,0,media[index]);return {scenes:next,files:media,index:index+1};
+ next.splice(index,1,{...s,seconds:at,track:[],edit:piece(0,cut),overlays:splitOverlays(s.overlays,s.seconds,0,cut)},{...s,seconds:s.seconds-at,start:(s.start||0)+at,track:[],edit:piece(cut,1),overlays:splitOverlays(s.overlays,s.seconds,cut,1)});media.splice(index+1,0,media[index]);return {scenes:next,files:media,index:index+1};
 }
 export function drawLayers(ctx,edit,t,w,h,position='front'){
  for(const l of edit?.layers||[]){if(l.position!==position||t<l.start||t>=l.end)continue;

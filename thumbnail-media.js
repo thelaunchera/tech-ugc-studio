@@ -2,7 +2,8 @@
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const COVER_MAX_BYTES=16*1024*1024;
 export function isCover(row){return !!row&&(row.VaultType==='Cover'||/cover|portada/i.test(row.Categoría||''))}
-export function nativeCoverId(row){return isCover(row)&&UUID.test(row.NativeMediaId||'')?row.NativeMediaId:null}
+export function isThumbnailCover(row){return isCover(row)&&(/^[0-9a-f]{64}$/i.test(row.CoverChecksum||'')||String(row.Notas||'').startsWith('Thumbnail Studio · '))}
+export function nativeCoverId(row){return isCover(row)&&/^[0-9a-f]{64}$/i.test(row.CoverChecksum||'')&&UUID.test(row.NativeMediaId||'')?row.NativeMediaId:null}
 export async function coverDigest(blob){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('')}
 export function findSavedCover(rows,checksum,project){return (rows||[]).find(c=>isCover(c)&&c.ClipId&&c.LocalMediaId&&c.CoverChecksum===checksum&&String(c.VaultProject||'')===String(project||''))}
 function validateBlob(blob){if(!(blob instanceof Blob)||blob.type!=='image/png'||!blob.size||blob.size>COVER_MAX_BYTES)throw Error('La portada PNG debe tener entre 1 byte y 16 MiB.')}

@@ -1,0 +1,15 @@
+{
+  "title": "Synthetic studio test",
+  "style": "motion",
+  "scenes": [
+    {
+      "seconds": 1,
+      "title": "Motion Studio",
+      "caption": "Local rendering",
+      "effects": [
+        "kinetic",
+        "photo"
+      ]
+    }
+  ]
+}

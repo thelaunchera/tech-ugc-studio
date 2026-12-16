@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeMask,maskRGBA,maskCoverage,colorAt} from '../video-lab-masks.js';
+import {normalizePlan} from '../ai-video-lab.js';
+const make=(w,h,fn)=>{const arr=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++)arr.set(fn(x,y),(y*w+x)*4);return arr};
+test('edge-connected background is removed without erasing enclosed matching label',()=>{const w=7,h=7,source=make(w,h,(x,y)=>x>=2&&x<=4&&y>=2&&y<=4&&!(x===3&&y===3)?[0,0,0,255]:[255,255,255,255]);const result=maskRGBA(source,w,h,{mode:'border',color:'#ffffff',tolerance:20,feather:0});assert.equal(result[3],0);assert.equal(result[(3*w+3)*4+3],255);assert.equal(result[(2*w+2)*4+3],255);assert.equal(source[3],255);assert.ok(maskCoverage(result)>.7)});
+test('chroma key removes background wherever present; feather and original alpha survive',()=>{const source=new Uint8ClampedArray([0,255,0,255,0,0,0,128,40,255,0,255]);const out=maskRGBA(source,3,1,{mode:'chroma',color:'#00ff00',tolerance:40,feather:20});assert.equal(out[3],0);assert.equal(out[7],128);assert.ok(out[11]>100&&out[11]<160);assert.equal(colorAt(source,3,1,.1,.5),'#00ff00')});
+test('legacy plans have no mask, imported settings are bounded and unknown modes ignored',()=>{const p=normalizePlan({scenes:[{seconds:1},{seconds:1,mask:{mode:'chroma',placement:'behind',color:'#123456',tolerance:500,feather:-1}}]});assert.equal(p.scenes[0].mask.mode,'none');assert.deepEqual(p.scenes[1].mask,{mode:'chroma',placement:'behind',color:'#123456',tolerance:220,feather:0});assert.equal(normalizeMask({mode:'remote'}).mode,'none');assert.throws(()=>maskRGBA(new Uint8ClampedArray(4),10000,10000,{}))});

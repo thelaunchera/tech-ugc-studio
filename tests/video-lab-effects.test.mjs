@@ -21,3 +21,11 @@ test('multi-point tracking follows a curved path, rejects loss of subject and no
  assert.equal(trackSequence([a,new Uint8ClampedArray(a.length)],w,h,17/47,17/47),null);
  assert.deepEqual(normalizeTrack([{t:.5,x:8,y:-1},{t:.5,x:.7,y:.8},{t:NaN,x:.2,y:.2}]),[{t:.5,x:.7,y:.8}]);
 });
+
+
+import {sampleTimes,rankFrames,cropGeometry,headlineIdeas,normalizeDesign,coverRecord,STYLES} from '../thumbnail-studio.js';
+test('thumbnail sampling is bounded and valid for short or long videos',()=>{assert.deepEqual(sampleTimes(NaN),[]);assert.deepEqual(sampleTimes(0),[]);assert.equal(sampleTimes(120).length,24);for(const t of sampleTimes(.03))assert.ok(t>=0&&t<.03);assert.ok(sampleTimes(14).every(t=>t>=0&&t<14))});
+test('thumbnail frame ranking returns highest scores with stable ties',()=>{assert.deepEqual(rankFrames([{time:3,score:.7},{time:2,score:.9},{time:1,score:.9},{time:0,score:NaN}],2).map(x=>x.time),[1,2])});
+test('thumbnail geometry fills portrait output and supports zoom',()=>{assert.deepEqual(cropGeometry(1080,1920,1080,1920),{x:0,y:0,w:1080,h:1920});const crop=cropGeometry(1920,1080,1080,1920,.5,.5,1);assert.equal(crop.h,1920);assert.ok(crop.w>=1080);assert.ok(crop.x<0);assert.equal(cropGeometry(1080,1920,1080,1920,.5,.5,2).w,2160)});
+test('thumbnail design defaults and bilingual headline proposals',()=>{const d=normalizeDesign({style:'unknown',color:'bad',size:999,zoom:-1});assert.equal(d.style,STYLES[0]);assert.equal(d.color,'#F7F3EA');assert.equal(d.size,180);assert.equal(d.zoom,1);assert.equal(headlineIdeas('UGC','en').length,6);assert.equal(headlineIdeas('UGC','es')[1],'Detrás de UGC');assert.deepEqual(headlineIdeas(''),[])});
+test('thumbnail creates compatible private Content Vault metadata',()=>{const r=coverRecord({id:'one',mediaId:'clip-one',name:'cover.png',project:'Demo',design:normalizeDesign({title:'Cover demo'})});assert.equal(r.VaultType,'Cover');assert.equal(r.LocalMediaId,'clip-one');assert.equal(r.ClipId,'one');assert.equal(r.VaultProject,'Demo');assert.equal(r.Título,'Cover demo');assert.equal(r['Archivo original'],'cover.png')});

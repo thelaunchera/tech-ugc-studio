@@ -9,7 +9,7 @@ permissions:
 jobs:
   static-checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,6 +60,7 @@ jobs:
           node --test tests/video-lab-creative.test.mjs
           node --test tests/video-lab-audio.test.mjs
           node --test tests/video-lab-kit.test.mjs
+          node --test tests/video-lab-whisper.test.mjs
           node --test tests/carousel-studio.test.mjs
           node --test tests/delivery-tools.test.mjs
           node --test tests/campaign-builder.test.mjs
@@ -85,6 +86,19 @@ jobs:
           node tools/prepare-local-ai-kit.mjs
           node tools/verify-local-ai-kit.mjs
           UGC_SMART_CUTOUT=1 node tests/video-lab-browser-smoke.mjs
+      - name: Verify local Whisper kit and real speech recognition
+        if: github.event_name == 'pull_request' && github.head_ref == 'ai-video-lab-v12-whisper'
+        run: |
+          node tools/prepare-local-whisper-kit.mjs
+          node tools/verify-local-whisper-kit.mjs
+          if ! command -v espeak >/dev/null || ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends espeak ffmpeg
+          fi
+          # Reproducible local speech; no external fixture URL or owner audio.
+          espeak -v en-us -s 130 -w /tmp/whisper-qa.wav "Hello world. This is a test."
+          ffmpeg -v error -y -i /tmp/whisper-qa.wav -ar 16000 -ac 1 -f f32le local-whisper-kit/qa-audio.f32
+          UGC_WHISPER=1 node tests/video-lab-browser-smoke.mjs
       - name: Validate independent public creator portfolio
         run: |
           node --check creator/app.js

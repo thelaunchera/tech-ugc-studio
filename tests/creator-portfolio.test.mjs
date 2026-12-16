@@ -217,3 +217,6 @@ test('public cover verification checks actual delivery and rejects missing or mi
 
 
 test('selected campaign galleries show one cover and open the full campaign on demand',()=>{assert.ok(js.includes("groups.get(key).items.push(r)"));assert.ok(js.includes("campaignCard(name,items):individualCard(items[0])"));assert.ok(js.includes("entries.slice(0,expanded?entries.length:4)"));assert.ok(js.includes("b.onclick=()=>openCampaign(name,items)"));assert.ok(js.includes("items.forEach((r,i)=>"));assert.ok(js.includes("counter.textContent=(selected+1)+' / '+items.length"));assert.ok(js.includes("if(host)host.hidden=true"));assert.ok(css.includes(".campaign-viewer-thumbs"));});
+
+
+test('hero-adjacent cover images load eagerly and remain in layout while decoding',()=>{const section=html.slice(html.indexOf('id="creativeEditTitle"'),html.indexOf('id="films"'));assert.equal((section.match(/loading="eager"/g)||[]).length,3);assert.doesNotMatch(section,/<img hidden[^>]*loading="lazy"/);const render=js.slice(js.indexOf('function renderShowcase'),js.indexOf('const campaignName'));assert.ok(render.includes("img.loading='eager';img.hidden=false"));assert.ok(render.includes("art.classList.remove('has-art');img.hidden=false;img.src=absolute"));assert.match(css,/\.creative-edit-art img\{opacity:0\}\.creative-edit-art\.has-art img\{opacity:1\}/);});

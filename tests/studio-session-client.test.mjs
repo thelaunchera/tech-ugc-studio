@@ -101,3 +101,25 @@ test('optional portfolio editor cannot block initial authentication',()=>{const 
 test('creative tools load independently of authentication',()=>{const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');for(const name of ['academy-practice','video-skills','delivery-tools','campaign-builder','resource-vault']){assert.ok(!html.split('\n').some(line=>line.startsWith('import ')&&line.includes('./'+name+'.js')));assert.ok(html.includes("import('./"+name+".js?v="+(["delivery-tools","video-skills"].includes(name)?"4":["campaign-builder","resource-vault","academy-practice"].includes(name)?"3":"2")+"')"))}assert.match(html,/optionalMount/)});
 
 test('dashboard exposes all five creative tools directly',()=>{const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');const hub=html.slice(html.indexOf("const creativeHub="),html.indexOf("const learning=academyProgress"));for(const title of ['Video Skills Studio','Campaign Builder','Creative Resource Vault','Client Delivery','Creator Academy Pro'])assert.ok(hub.includes(title));assert.ok(hub.includes('navigateTo(module)'));assert.ok(hub.includes("academyTab='learning'"));});
+
+
+import {workspaceRecordPatch} from '../studio-session-client.js';
+test('Record patch isolates middle edit and preserves order and other sections',()=>{
+ const a={records:{Prompts:[{a:1,b:2},{a:3},{a:4}],CRM:[{name:'lead'}]}};
+ const b={records:{Prompts:[{b:2,a:1},{a:30},{a:4}],CRM:[{name:'lead'}]}};
+ assert.deepEqual({...workspaceRecordPatch(a,b)},{Prompts:{start:1,remove:1,items:[{a:30}]}});
+ assert.deepEqual({...workspaceRecordPatch(a,{records:{Prompts:[],New:[]}})},{Prompts:{start:0,remove:3,items:[]},CRM:null,New:{start:0,remove:0,items:[]}});
+});
+test('Negotiated client sends a single changed record and preserves legacy fallback',async()=>{
+ const original={records:{Prompts:[{Prompt:'x'.repeat(10000)},{Prompt:'old'}],CRM:[{name:'lead'}]}};
+ const changed={records:{Prompts:[original.records.Prompts[0],{Prompt:'new'}],CRM:original.records.CRM}};
+ for(const capability of [true,false]){
+  const sent=[];
+  const client=createStudioSession({apiOrigin:origin,request:async(url,opts)=>{
+   if(opts.method==='GET')return Response.json({payload:original,revision:8,...(capability?{recordPatch:1}:{})});
+   sent.push(JSON.parse(opts.body));return Response.json({revision:9});
+  }});
+  await client.readWorkspace();await client.saveWorkspace(changed,8);
+  assert.deepEqual(sent[0],capability?{patch:{Prompts:{start:1,remove:1,items:[{Prompt:'new'}]}},revision:8}:{payload:changed,revision:8});
+ }
+});

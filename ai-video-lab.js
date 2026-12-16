@@ -6,7 +6,7 @@ import {normalizeMask,colorAt,foregroundFor,lastCoverage} from './video-lab-mask
 import {speechRegions,alignScript,toSRT,alignCuts} from './video-lab-voiceover.js?v=1';
 import {openSmartCutout} from './video-lab-smart-cutout.js?v=2';
 import {probeKit} from './video-lab-kit.js?v=1';
-import {audioForWhisper,transcriptionCues,runWhisper,validateManifest as validateWhisperManifest} from './video-lab-whisper.js?v=2';
+import {audioForWhisper,transcriptionCues,runWhisper,validateManifest as validateWhisperManifest} from './video-lab-whisper.js?v=3';
 import {FORMATS,exportSize,normalizeEdit,transformAt,normalizeAudio,editTimeline,drawLayers,mixTracks} from './video-lab-editor.js?v=3';
 import {normalizeAudioTrack,wavePeaks,trimmedVoice,normalizeCaptionLook,drawStyledCaption} from './video-lab-audio.js?v=1';
 import {normalizeOverlays,overlayFrame,overlayReferences,drawOverlays,moveScene} from './video-lab-overlays.js?v=1';

@@ -54,6 +54,7 @@ jobs:
           node --test tests/video-lab-effects.test.mjs
           node --test tests/video-lab-masks.test.mjs
           node --test tests/video-lab-voiceover.test.mjs
+          node --test tests/video-lab-smart-cutout.test.mjs
           node --test tests/carousel-studio.test.mjs
           node --test tests/delivery-tools.test.mjs
           node --test tests/campaign-builder.test.mjs
@@ -73,6 +74,11 @@ jobs:
           PY
       - name: Render and decode a synthetic Reel in Chrome
         run: node tests/video-lab-browser-smoke.mjs
+      - name: Verify local MediaPipe Smart Cutout with synthetic image
+        if: github.event_name == 'pull_request' && github.head_ref == 'ai-video-lab-v6-local-smart-cutout'
+        run: |
+          node tools/prepare-local-ai-kit.mjs
+          UGC_SMART_CUTOUT=1 node tests/video-lab-browser-smoke.mjs
       - name: Validate independent public creator portfolio
         run: |
           node --check creator/app.js

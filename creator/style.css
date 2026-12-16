@@ -361,3 +361,6 @@ main>.section:not(.hero):not(.creative-edit){padding-block:clamp(30px,5vw,64px)}
 #films h2,#photos h2,#lab h2,#work h2,#services h2,#about h2{font-size:clamp(34px,5.5vw,70px);line-height:1.03}
 @media(max-width:850px){html[data-gallery-layout] #aiGrid,html[data-gallery-layout] #photoGrid,html[data-gallery-layout] #videoGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){html[data-gallery-layout] #aiGrid,html[data-gallery-layout] #photoGrid,html[data-gallery-layout] #videoGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.campaign-cover img,.campaign-cover video{max-height:220px}.campaign-cover strong{font-size:16px}.campaign-viewer-nav button{padding:8px 12px}.campaign-viewer-stage img,.campaign-viewer-stage video{max-height:48dvh}}
+
+/* Keep pending cover images in layout so Safari can fetch and decode them. */
+.creative-edit-art img{opacity:0}.creative-edit-art.has-art img{opacity:1}

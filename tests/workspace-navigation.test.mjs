@@ -23,3 +23,18 @@ test('AI scene upload receipts must be private UUID media with supported MIME an
  for(const patch of [{mediaId:'https://evil.test/file'},{sizeBytes:0},{sizeBytes:16777217},{mimeType:'image/svg+xml'}])assert.equal(validAnimationMedia({...image,...patch},'image'),false);
  assert.equal(validAnimationMedia({...image,mimeType:'video/mp4'},'video'),true);
 });
+
+import {parseAnimationImageBundle} from '../animation-series.js';
+test('AI photo bundle maps by scene ID and rejects duplicate or wrong chapter',()=>{
+ const row={AnimationSeries:'Series',AnimationEpisode:1,AnimationScenes:[{id:'ep01-s01',imageAsset:{mediaId:'existing'}},{id:'ep01-s02'}]};
+ const bytes=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.from([0,0,0,13]),Buffer.from('IHDR'),Buffer.alloc(8)]);
+ const entry={sceneId:'ep01-s02',filename:'ep01-s02-planner.png',mimeType:'image/png',base64:bytes.toString('base64')};
+ const bundle={schema:'ugc-animation-image-bundle-v1',series:'Series',episode:1,images:[entry]};
+ assert.equal(parseAnimationImageBundle(bundle,row)[0].scene,row.AnimationScenes[1]);
+ assert.equal(parseAnimationImageBundle(bundle,row)[0].bytes.length,bytes.length);
+ assert.throws(()=>parseAnimationImageBundle({...bundle,episode:2},row));
+ assert.throws(()=>parseAnimationImageBundle({...bundle,images:[entry,entry]},row));
+ assert.throws(()=>parseAnimationImageBundle({...bundle,images:[{...entry,filename:'ep01-s01-wrong.png'}]},row));
+ assert.throws(()=>parseAnimationImageBundle({...bundle,images:[{...entry,base64:'invalid'}]},row));
+ assert.equal(row.AnimationScenes[0].imageAsset.mediaId,'existing');
+});

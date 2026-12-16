@@ -1,4 +1,5 @@
 import {listSkills} from './video-skills.js?v=4';
+import {MODES,EFFECTS,sceneFX,planFX,parseSRT,captionAt,scorePixels,classifyName,detectBPM,directorPlan,snapDurations,frameMotion,drawFinish,mixSoundEffects} from './video-lab-effects.js?v=1';
 
 export const STYLES=['editorial','glass','split','journal','ugc','illustrated','motion'];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -9,14 +10,14 @@ export function styleFor(id=''){
  return map[id]||'editorial';
 }
 export function normalizePlan(raw){
- if(!raw||typeof raw!=='object'||!Array.isArray(raw.scenes)||raw.scenes.length<1||raw.scenes.length>8)throw Error('El plan necesita entre 1 y 8 escenas.');
+ if(!raw||typeof raw!=='object'||!Array.isArray(raw.scenes)||raw.scenes.length<1||raw.scenes.length>24)throw Error('El plan necesita entre 1 y 24 escenas.');
  const scenes=raw.scenes.map((s,i)=>{
-  if(!s||typeof s!=='object'||!Number.isFinite(Number(s.seconds))||Number(s.seconds)<1||Number(s.seconds)>15)throw Error('Duración por escena: 1–15 segundos.');
-  return {id:'scene-'+(i+1),seconds:Number(s.seconds),title:clean(s.title,95),caption:clean(s.caption,145),direction:clean(s.direction,250),motion:['zoom','pan','still'].includes(s.motion)?s.motion:'zoom',mediaName:clean(s.mediaName,160)};
+  if(!s||typeof s!=='object'||!Number.isFinite(Number(s.seconds))||Number(s.seconds)<.5||Number(s.seconds)>15)throw Error('Duración por escena: 0.5–15 segundos.');
+  return {id:'scene-'+(i+1),seconds:Number(s.seconds),title:clean(s.title,95),caption:clean(s.caption,145),direction:clean(s.direction,250),motion:['zoom','pan','still'].includes(s.motion)?s.motion:'zoom',mediaName:clean(s.mediaName,160),...sceneFX(s)};
  });
  const duration=scenes.reduce((a,s)=>a+s.seconds,0);
  if(duration>60)throw Error('Duración máxima: 60 segundos.');
- return {version:1,title:clean(raw.title,120)||'Untitled Reel',skillId:clean(raw.skillId,80),style:STYLES.includes(raw.style)?raw.style:'editorial',background:color(raw.background,'#171717'),accent:color(raw.accent,'#f2d85b'),foreground:color(raw.foreground,'#ffffff'),audioName:clean(raw.audioName,160),scenes,duration};
+ return {version:2,...planFX(raw),title:clean(raw.title,120)||'Untitled Reel',skillId:clean(raw.skillId,80),style:STYLES.includes(raw.style)?raw.style:'editorial',background:color(raw.background,'#171717'),accent:color(raw.accent,'#f2d85b'),foreground:color(raw.foreground,'#ffffff'),audioName:clean(raw.audioName,160),scenes,duration};
 }
 export function makePlan(skill,brief){
  const title=clean(brief,120)||'New Reel';
@@ -34,10 +35,10 @@ export function chooseMime(Recorder=globalThis.MediaRecorder){
  return ['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>Recorder.isTypeSupported(x))||'';
 }
 export const extensionFor=mime=>/^video\/mp4(?:;|$)/i.test(mime||'')?'mp4':/^video\/webm(?:;|$)/i.test(mime||'')?'webm':'';
-function cover(ctx,media,x,y,w,h,zoom=1,pan=0){
+function cover(ctx,media,x,y,w,h,zoom=1,pan=0,focus={x:.5,y:.5}){
  const mw=media.videoWidth||media.naturalWidth||media.width,mh=media.videoHeight||media.naturalHeight||media.height;if(!mw||!mh)return;
  const scale=Math.max(w/mw,h/mh)*zoom,dw=mw*scale,dh=mh*scale;
- ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.drawImage(media,x+(w-dw)/2+(dw-w)*pan,y+(h-dh)/2,dw,dh);ctx.restore();
+ ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.drawImage(media,x+(w-dw)*clamp(focus.x-pan,0,1),y+(h-dh)*clamp(focus.y,0,1),dw,dh);ctx.restore();
 }
 function lines(ctx,text,maxWidth,maxLines=3){
  const out=[];let line='';for(const word of text.split(/\s+/)){let part=word;while(part&&ctx.measureText(part).width>maxWidth){let n=part.length;while(n>1&&ctx.measureText(part.slice(0,n)).width>maxWidth)n--;if(line){out.push(line);line=''}out.push(part.slice(0,n));part=part.slice(n)}if(!part)continue;const next=line?line+' '+part:part;if(ctx.measureText(next).width>maxWidth&&line){out.push(line);line=part}else line=next}
@@ -47,23 +48,34 @@ function words(ctx,text,x,y,w,size,weight,fill,maxLines=3){
  ctx.font=weight+' '+size+'px system-ui, sans-serif';ctx.fillStyle=fill;ctx.textBaseline='top';for(const [i,line] of lines(ctx,text,w,maxLines).entries())ctx.fillText(line,x,y+i*size*1.13,w);
 }
 export function drawFrame(canvas,plan,t,media){
- const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height,u=W/720;
- const {scene,index,progress,local}=frameAt(plan,t),asset=media[index],eased=1-Math.pow(1-clamp(local/.5,0,1),3),zoom=scene.motion==='zoom'?1.02+progress*.12:1,pan=scene.motion==='pan'?(progress-.5)*.75:0;
- ctx.save();ctx.scale(u,u);const w=720,h=H/u;
+ const ctx=canvas.getContext('2d'),u=canvas.width/720;
+ const {scene,index,progress,local}=frameAt(plan,t),asset=media[index],fx=scene.effects||[],motion=frameMotion(scene,progress,local),eased=1-Math.pow(1-clamp(local/.38,0,1),3),pan=scene.motion==='pan'?(progress-.5)*.45:0;
+ ctx.save();ctx.scale(u,u);const w=720,h=canvas.height/u,style=scene.styleOverride||plan.style,split=style==='split'||style==='journal'||fx.includes('split'),glass=style==='glass'||fx.includes('glass');
  ctx.fillStyle=plan.background;ctx.fillRect(0,0,w,h);
- const style=plan.style,split=style==='split'||style==='journal';
- if(asset){const inset=style==='journal'?26:0;cover(ctx,asset,inset,inset,w-inset*2,split?h*.65:h-inset*2,zoom,pan)}
- else {const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,plan.background);g.addColorStop(1,plan.accent);ctx.fillStyle=g;ctx.globalAlpha=.27;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;ctx.strokeStyle=plan.accent;ctx.lineWidth=2;ctx.beginPath();ctx.arc(w*.72,h*.31,140+progress*35,0,Math.PI*2);ctx.stroke()}
- if(!split){const g=ctx.createLinearGradient(0,h*.38,0,h);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.86)');ctx.fillStyle=g;ctx.fillRect(0,h*.38,w,h*.62)}
- const x=48,y=(split?h*.66:h*.63)+(1-eased)*22;
+ const inset=style==='journal'?26:0;
+ const paintAsset=()=>{if(asset)cover(ctx,asset,inset,inset,w-inset*2,split?h*.64:h-inset*2,motion.zoom,pan,motion.focus)};
+ if(asset){
+  if(fx.includes('cutout')&&scene.cutout&&asset.tagName!=='VIDEO'){
+   // Owner-supplied transparent PNG; no background-removal inference.
+   const sw=asset.naturalWidth||asset.width,sh=asset.naturalHeight||asset.height,scale=Math.min(w*.8/sw,h*.58/sh)*(1+progress*.04);ctx.drawImage(asset,(w-sw*scale)/2,h*.12,sw*scale,sh*scale);
+  }else if(fx.includes('split')&&media[index>0?index-1:index+1]){
+   cover(ctx,asset,24,24,w-48,h*.40,motion.zoom,pan,motion.focus);cover(ctx,media[index>0?index-1:index+1],24,h*.40+38,w-48,h*.23,1,0);
+  }else paintAsset();
+ }else{const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,plan.background);g.addColorStop(1,plan.accent);ctx.globalAlpha=.25;ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1}
+ if(!split){const g=ctx.createLinearGradient(0,h*.43,0,h);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.80)');ctx.fillStyle=g;ctx.fillRect(0,h*.43,w,h*.57)}
+ const x=48,y=(split?h*.69:h*.64)+(1-eased)*24;
  ctx.globalAlpha=eased;
- if(style==='glass'){ctx.fillStyle='rgba(20,20,20,.70)';ctx.fillRect(26,y-26,w-52,238);ctx.strokeStyle='rgba(255,255,255,.55)';ctx.strokeRect(26,y-26,w-52,238)}
- if(style==='journal'||style==='illustrated'){ctx.strokeStyle=plan.accent;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x,y-17);ctx.quadraticCurveTo(135,y-24,240,y-15);ctx.stroke()}
- if(style==='motion'||style==='editorial'){ctx.fillStyle=plan.accent;ctx.fillRect(x,y-25,90*eased,5)}
- if(style==='ugc'){ctx.font='italic 22px Georgia, serif';ctx.fillStyle=plan.accent;ctx.fillText('a closer look',x,y-13)}
- words(ctx,scene.title,x,y,w-96,54,style==='journal'?'600':'800',plan.foreground,3);
- if(scene.caption){ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect(40,h-218,w-80,95);words(ctx,scene.caption,52,h-203,w-104,25,'500','#ffffff',2)}
- ctx.globalAlpha=1;ctx.fillStyle=plan.accent;ctx.fillRect(48,h-86,(w-96)*(t/plan.duration),4);ctx.restore();
+ if(glass&&scene.title){ctx.fillStyle='rgba(20,20,20,.70)';ctx.fillRect(26,y-22,w-52,200);ctx.strokeStyle='rgba(255,255,255,.50)';ctx.strokeRect(26,y-22,w-52,200)}
+ if(scene.title){
+  if(style==='journal'||style==='illustrated'){ctx.strokeStyle=plan.accent;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y-17);ctx.quadraticCurveTo(135,y-24,240,y-15);ctx.stroke()}
+  else {ctx.fillStyle=plan.accent;ctx.fillRect(x,y-24,90*eased,4)}
+  ctx.save();if(fx.includes('kinetic')){ctx.beginPath();ctx.rect(x,y,(w-96)*eased,190);ctx.clip()}words(ctx,scene.title,x,y,w-96,style==='journal'?49:54,'750',plan.foreground,3);ctx.restore();
+ }
+ ctx.globalAlpha=1;
+ drawFinish(ctx,{w,h,scene,plan,progress,local,focus:motion.focus,asset,paintAsset});
+ const cap=captionAt(plan,scene,t,local);
+ if(cap.text){const tokens=cap.text.split(/\s+/);const visible=cap.word>=0?tokens.slice(Math.max(0,cap.word-2),cap.word+1).join(' '):cap.text;ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect(40,h-218,w-80,82);words(ctx,visible,52,h-203,w-104,25,'600',cap.word>=0?plan.accent:'#ffffff',2)}
+ ctx.restore();
 }
 function waitMedia(node,event,signal){
  return new Promise((resolve,reject)=>{if(signal?.aborted){reject(Error('Cancelado'));return}let timer;const done=err=>{clearTimeout(timer);node.removeEventListener(event,ok);node.removeEventListener('error',fail);signal?.removeEventListener('abort',abort);err?reject(err):resolve()};const ok=()=>done(),fail=()=>done(Error('No se pudo leer el archivo.')),abort=()=>done(Error('Cancelado'));node.addEventListener(event,ok,{once:true});node.addEventListener('error',fail,{once:true});signal?.addEventListener('abort',abort,{once:true});timer=setTimeout(()=>done(Error('El archivo no respondió.')),12000)});
@@ -85,14 +97,14 @@ export async function renderVideo({canvas,plan,files,audioBuffer=null,audioConte
   drawFrame(canvas,plan,0,media);stream=canvas.captureStream(30);
   if(!stream.getVideoTracks().length)throw Error('No hay pista de video disponible.');
   if(audioBuffer){if(!audioContext||audioContext.state!=='running')throw Error('No se pudo activar la pista de audio.');destination=audioContext.createMediaStreamDestination();source=audioContext.createBufferSource();source.buffer=audioBuffer;source.connect(destination);for(const track of destination.stream.getAudioTracks())stream.addTrack(track)}
-  recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:canvas.width>=1080?6000000:3500000});
+  recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:canvas.width>=1080?4500000:1800000});
   const chunks=[];outputPromise=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};recorder.onerror=()=>reject(Error('El navegador no pudo codificar el video.'));recorder.onstop=()=>{const type=recorder.mimeType||chunks[0]?.type||mime;const blob=new Blob(chunks,{type});if(!blob.size||!extensionFor(type))reject(Error('El archivo exportado está vacío o tiene un formato desconocido.'));else resolve(blob)}});
   // Attach rejection handler immediately, even if a frame error occurs before awaiting.
   outputPromise.catch(()=>{});
   await new Promise((resolve,reject)=>{
    let start=null,current=-1,closed=false;const finish=err=>{if(closed)return;closed=true;cancelAnimationFrame(raf);signal?.removeEventListener('abort',abort);document.removeEventListener('visibilitychange',visibility);for(const m of media)if(m?.tagName==='VIDEO')m.pause();try{source?.stop()}catch{}try{if(recorder.state!=='inactive')recorder.stop()}catch{}err?reject(err):resolve()};
    const abort=()=>finish(Error('Render cancelado.'));visibility=()=>{if(document.hidden)finish(Error('Render interrumpido. Mantén el Studio visible.'))};signal?.addEventListener('abort',abort,{once:true});document.addEventListener('visibilitychange',visibility);
-   const tick=now=>{try{if(signal?.aborted||document.hidden){abort();return}if(start===null){start=now;recorder.start();source?.start()}const t=(now-start)/1000;if(t>=plan.duration){finish();return}const f=frameAt(plan,t);if(f.index!==current){if(media[current]?.tagName==='VIDEO')media[current].pause();current=f.index;const m=media[current];if(m?.tagName==='VIDEO'){m.currentTime=0;void m.play().catch(()=>finish(Error('No se pudo reproducir un clip.')))}}drawFrame(canvas,plan,t,media);onProgress(clamp(t/plan.duration,0,1));raf=requestAnimationFrame(tick)}catch(e){finish(e)}};
+   const tick=now=>{try{if(signal?.aborted||document.hidden){abort();return}if(start===null){start=now;recorder.start();source?.start()}const t=(now-start)/1000;if(t>=plan.duration){finish();return}const f=frameAt(plan,t);if(f.index!==current){if(media[current]?.tagName==='VIDEO')media[current].pause();current=f.index;const m=media[current];if(m?.tagName==='VIDEO'){m.currentTime=Math.min(f.scene.start||0,Math.max(0,(m.duration||0)-.2));void m.play().catch(()=>finish(Error('No se pudo reproducir un clip.')))}}const m=media[current];if(m?.tagName==='VIDEO'){const motion=frameMotion(f.scene,f.progress,f.local);m.playbackRate=motion.rate;if(motion.freeze&&!m.paused)m.pause()}drawFrame(canvas,plan,t,media);onProgress(clamp(t/plan.duration,0,1));raf=requestAnimationFrame(tick)}catch(e){finish(e)}};
    raf=requestAnimationFrame(tick);
   });
   const blob=await Promise.race([outputPromise,new Promise((_,reject)=>{stopTimer=setTimeout(()=>reject(Error('El codificador no finalizó el archivo.')),12000)})]);onProgress(1);return blob;
@@ -129,7 +141,7 @@ export function mountVideoLab(root,{data,save,onDispose,onDirty=()=>{},setBusy=(
  function refreshProjects(){projects.replaceChildren();const blank=el('option','Nuevo proyecto');blank.value='';projects.append(blank);for(const p of data.VideoLabProjects||[]){const o=el('option',p.plan?.title||'Reel');o.value=p.id;projects.append(o)}projects.value=id}
  function setForm(){brief.value=plan.title;skill.value=plan.skillId;preset.value=plan.style;bg.value=plan.background;fg.value=plan.foreground;accent.value=plan.accent;seek.max=String(plan.duration);seek.value='0';audio.value='';audioInfo.textContent=sound?.name|| (plan.audioName?'Vuelve a seleccionar: '+plan.audioName:'Sin pista de audio');drawScenes();clearResult();paint();void preview()}
  function drawScenes(){sceneHost.replaceChildren();plan.scenes.forEach((s,i)=>{const box=el('article');box.append(el('h4','Escena '+(i+1)));
-  const title=input(s.title,95),caption=input(s.caption,145),seconds=el('input');seconds.type='number';seconds.min='1';seconds.max='15';seconds.step='.5';seconds.value=String(s.seconds);
+  const title=input(s.title,95),caption=input(s.caption,145),seconds=el('input');seconds.type='number';seconds.min='.5';seconds.max='15';seconds.step='.5';seconds.value=String(s.seconds);
   const motion=el('select');for(const x of ['zoom','pan','still']){const o=el('option',x);o.value=x;motion.append(o)}motion.value=s.motion;
   const file=el('input');file.type='file';file.accept='image/*,video/*';const info=el('p',files[i]?.name||(s.mediaName?'Vuelve a seleccionar: '+s.mediaName:'Sin archivo · fondo gráfico'));
   const change=()=>{try{const next=plan.scenes.map((v,j)=>j===i?{...v,title:title.value,caption:caption.value,seconds:Number(seconds.value),motion:motion.value}:v);plan=normalizePlan({...plan,scenes:next});update()}catch(e){seconds.value=String(plan.scenes[i].seconds);say(e.message)}};
@@ -140,14 +152,14 @@ export function mountVideoLab(root,{data,save,onDispose,onDirty=()=>{},setBusy=(
  })}
  const add=btn('Añadir escena',()=>{try{plan=normalizePlan({...plan,scenes:[...plan.scenes,{title:'',caption:'',seconds:3,motion:'zoom'}]});files.push(null);update();drawScenes()}catch(e){say(e.message)}});
  const generate=btn('Generar storyboard base',()=>{const selected=skills.find(x=>x.id===skill.value);if(!selected)return say('Selecciona un skill.');if(files.some(Boolean)&&!confirm('Crear un storyboard nuevo quitará los archivos asignados de este borrador.'))return;clearPreview();plan=makePlan(selected,brief.value);plan.audioName=sound?.name||'';files=[];setForm();dirty();say('Storyboard base creado. Personaliza los textos o importa un plan de ChatGPT.');});
- const copyPrompt=btn('Copiar prompt para ChatGPT',async()=>{const selected=skills.find(x=>x.id===skill.value);const prompt='Crea un storyboard original para '+brief.value+' usando '+(selected?.title||'Video Skill')+'. '+(selected?.prompt||'')+' Devuelve solo JSON con title, skillId ('+skill.value+'), style (editorial, glass, split, journal, ugc, illustrated o motion), background, foreground, accent (HEX), scenes (1–8 objetos con title, caption, direction, seconds 1–15 y motion zoom/pan/still), total máximo 60 segundos. Usa textos en inglés, no inventes testimonios ni datos del producto.';try{await navigator.clipboard.writeText(prompt);say('Prompt copiado.')}catch{json.value=prompt;say('Copia el prompt del campo.')}});
+ const copyPrompt=btn('Copiar prompt para ChatGPT',async()=>{const selected=skills.find(x=>x.id===skill.value);const prompt='Crea un storyboard original para '+brief.value+' usando '+(selected?.title||'Video Skill')+'. '+(selected?.prompt||'')+' Devuelve solo JSON con title, skillId ('+skill.value+'), style (editorial, glass, split, journal, ugc, illustrated o motion), background, foreground, accent (HEX), scenes (1–24 objetos con title, caption, direction, seconds 0.5–15, motion zoom/pan/still, effects de la lista punch, flash, freeze, photo, split, glass, kinetic, parallax, ramp, spotlight, mask, cutout, grain, match), total máximo 60 segundos. Usa textos en inglés, no inventes testimonios ni datos del producto.';try{await navigator.clipboard.writeText(prompt);say('Prompt copiado.')}catch{json.value=prompt;say('Copia el prompt del campo.')}});
  const importPlan=btn('Importar plan JSON',()=>{try{const next=normalizePlan(JSON.parse(json.value));if(!skills.some(s=>s.id===next.skillId))next.skillId=skill.value;if(files.some(Boolean)&&!confirm('La importación reemplaza las asignaciones del borrador actual.'))return;clearPreview();plan=next;files=[];sound=null;setForm();dirty();say('Plan importado. Asigna tus archivos.')}catch(e){say('JSON inválido: '+e.message)}});
  const downloadPlan=btn('Descargar plan JSON',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(plan,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download='reel-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),15000)});
  const saveProject=btn('Guardar proyecto',async()=>{if(busy)return;setRunning(true);try{const snapshot=normalizePlan(plan);await localFiles(id,{files:[...files],audio:sound});if(disposed)return;const old=data.VideoLabProjects;data.VideoLabProjects=[...(old||[]).filter(x=>x.id!==id),{id,plan:snapshot,updatedAt:new Date().toISOString()}];if(!save()){if(old===undefined)delete data.VideoLabProjects;else data.VideoLabProjects=old;say('No se guardó el plan.');return}onDirty(false);refreshProjects();say('Proyecto guardado. Archivos multimedia en este dispositivo.')}catch(e){say('No se pudo guardar: '+e.message)}finally{setRunning(false)}});
  const openProject=btn('Abrir proyecto seleccionado',async()=>{if(busy)return;const selected=projects.value;if(!confirm('Abrir otro proyecto reemplaza el borrador visible. ¿Continuar?'))return;setRunning(true);try{const row=(data.VideoLabProjects||[]).find(x=>x.id===selected);const stored=row?await localFiles(row.id):null;if(disposed)return;clearPreview();id=row?.id||crypto.randomUUID();plan=row?normalizePlan(row.plan):makePlan(skills[0]||{id:''},'');files=stored?.files||[];sound=stored?.audio||null;setForm();onDirty(false);say(row?'Proyecto abierto. Los archivos ausentes deben volver a seleccionarse.':'Nuevo proyecto.')}catch(e){say(e.message)}finally{setRunning(false);void preview()}});
  const controls=el('div');const start=btn('Renderizar video',async()=>{if(busy)return;if(!chooseMime()||typeof canvas.captureStream!=='function'){say('Este navegador no permite exportar video. Descarga el plan JSON.');return}if(plan.scenes.some((s,i)=>s.mediaName&&!files[i])||(plan.audioName&&!sound)){say('Vuelve a seleccionar los archivos que faltan antes de renderizar.');return}
   const snapshot=normalizePlan(plan);setRunning(true);clearPreview();clearResult();controller=new AbortController();stop.disabled=false;progress.hidden=false;progress.value=0;say('Renderizando. Mantén esta pantalla abierta y visible.');let context;
-  try{let buffer=null;if(sound){const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)throw Error('Audio no compatible.');context=new AC();await context.resume();buffer=await context.decodeAudioData(await sound.arrayBuffer())}
+  try{let buffer=null;if(sound||snapshot.soundFX){const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)throw Error('Audio no compatible.');context=new AC();await context.resume();if(sound)buffer=await context.decodeAudioData(await sound.arrayBuffer());if(snapshot.soundFX)buffer=mixSoundEffects(context,buffer,snapshot.scenes)}
    canvas.width=Number(res.value);canvas.height=canvas.width*16/9;
    const blob=await renderVideo({canvas,plan:snapshot,files:snapshot.scenes.map((_,i)=>files[i]||null),audioBuffer:buffer,audioContext:context,signal:controller.signal,onProgress:v=>{progress.value=v}});
    if(disposed)return;exportUrl=URL.createObjectURL(blob);const video=el('video');video.controls=true;video.playsInline=true;video.src=exportUrl;video.style.cssText='width:100%;max-width:300px;display:block;margin:auto';const ext=extensionFor(blob.type),a=el('a','Descargar '+ext.toUpperCase());a.href=exportUrl;a.download=snapshot.title.replace(/[^\p{L}\p{N}_-]+/gu,'-').slice(0,80)+'.'+ext;result.append(video,a);say('Video generado: '+ext.toUpperCase()+' · '+(blob.size/1048576).toFixed(1)+' MiB. Revisa la reproducción antes de compartir.');

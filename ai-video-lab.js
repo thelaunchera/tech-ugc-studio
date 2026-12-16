@@ -60,7 +60,7 @@ function words(ctx,text,x,y,w,size,weight,fill,maxLines=3,font='system-ui, sans-
  ctx.font=weight+' '+size+'px '+font;ctx.fillStyle=fill;ctx.textBaseline='top';for(const [i,line] of lines(ctx,text,w,maxLines).entries())ctx.fillText(line,x,y+i*size*1.13,w);
 }
 export function drawVideoCaption(ctx,cap,plan,w,h,font='system-ui, sans-serif'){
- ctx.save();
+ ctx.save();ctx.textAlign='left';
  if(cap.text&&plan.captionLook?.custom)drawStyledCaption(ctx,cap,plan.captionLook,w,h,font);
  else if(cap.text){const tokens=cap.text.split(/\s+/);const visible=cap.word>=0?tokens.slice(Math.max(0,cap.word-2),cap.word+1).join(' '):cap.text;ctx.fillStyle='rgba(0,0,0,.72)';const band=Math.min(82,h*.16),bottom=Math.min(218,h*.25);if(plan.captionStyle==='pop'){ctx.fillStyle=plan.accent;ctx.fillRect(40,h-bottom,w-80,band);words(ctx,visible,52,h-bottom+band*.12,w-104,Math.min(29,band*.36),'750','#191919',2,font)}else{if(plan.captionStyle!=='minimal')ctx.fillRect(40,h-bottom,w-80,band);else{ctx.shadowColor='#000';ctx.shadowBlur=8}words(ctx,visible,52,h-bottom+band*.12,w-104,Math.min(25,band*.32),'600',cap.word>=0?plan.accent:'#ffffff',2,font);ctx.shadowBlur=0}}
  ctx.restore();

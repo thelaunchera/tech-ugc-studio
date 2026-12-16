@@ -96,8 +96,14 @@ async function nativeUpload(request){
  const ascii=(a,b)=>String.fromCharCode(...bytes.slice(a,b));
  const valid=mime==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:mime==='image/png'?bytes[0]===137&&ascii(1,4)==='PNG':mime==='image/webp'?ascii(0,4)==='RIFF'&&ascii(8,12)==='WEBP':mime==='image/gif'?ascii(0,6)==='GIF87a'||ascii(0,6)==='GIF89a':mime==='video/webm'?bytes[0]===26&&bytes[1]===69&&bytes[2]===223&&bytes[3]===163:ascii(4,8)==='ftyp';
  if(!valid)throw Error('type');
- let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
- return {name,mime,base64:btoa(binary)};
+ return {name,mime,base64:encodeNativePayload(bytes)};
+}
+// Avoid building a multi-megabyte JS string on runtimes with native encoding.
+export function encodeNativePayload(bytes){
+ if(typeof bytes.toBase64==='function')return bytes.toBase64();
+ // Every chunk except the last is divisible by 3, so no interior padding.
+ const encoded=[];for(let i=0;i<bytes.length;i+=12288)encoded.push(btoa(String.fromCharCode(...bytes.subarray(i,i+12288))));
+ return encoded.join('');
 }
 // Native decoding avoids a per-byte callback on multi-megabyte images.
 export function decodeNativePayload(payload){

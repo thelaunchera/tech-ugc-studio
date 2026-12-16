@@ -3,6 +3,28 @@ export const portfolioPhotoAccept='image/jpeg,image/png,image/webp,image/heic,im
 export function isPortfolioPhoto(file){
  return !!file&&(/^(image\/(jpeg|png|webp|heic|heif|heic-sequence|heif-sequence))$/i.test(file.type||'')||((!file.type||file.type==='application/octet-stream')&&/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name||'')));
 }
+// Safari Files may omit MIME or report a generic binary type for valid video.
+export const portfolioVideoAccept='video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm';
+export function portfolioVideoMime(file){
+ if(!file)return '';
+ const mime=String(file.type||'').toLowerCase().split(';')[0];
+ if(['video/mp4','video/quicktime','video/webm'].includes(mime))return mime;
+ if(!['','application/octet-stream','video/x-m4v','application/mp4'].includes(mime))return '';
+ const ext=/\.(mp4|m4v|mov|webm)$/i.exec(file.name||'')?.[1]?.toLowerCase();
+ return ext==='mov'?'video/quicktime':ext==='webm'?'video/webm':ext?'video/mp4':'';
+}
+export function normalizePortfolioVideo(file){
+ const mime=portfolioVideoMime(file);
+ if(!mime||!(file instanceof Blob)||!file.name||!file.size)throw Error('Selecciona un video MP4, MOV o WebM válido.');
+ return file.type===mime?file:new File([file],file.name,{type:mime,lastModified:file.lastModified});
+}
+export async function preparePortfolioVideo(file){
+ const normalized=normalizePortfolioVideo(file);
+ const bytes=new Uint8Array(await normalized.slice(0,12).arrayBuffer());
+ const valid=normalized.type==='video/webm'?bytes[0]===26&&bytes[1]===69&&bytes[2]===223&&bytes[3]===163:bytes.length>=8&&String.fromCharCode(...bytes.slice(4,8))==='ftyp';
+ if(!valid)throw Error('El contenido del video no coincide con su formato.');
+ return normalized;
+}
 export const portfolioPhotoTargetBytes=768*1024;
 export async function preparePortfolioPhoto(file){
  if(!isPortfolioPhoto(file)||!file.size)throw Error('Selecciona una fotografía JPG, PNG, WebP o HEIC.');
@@ -75,12 +97,13 @@ export function createDriveMediaClient({apiOrigin,getToken,sessionMode=false,req
   },
   async upload(file,{onProgress=()=>{},signal}={}){
    if(isPortfolioPhoto(file))file=await preparePortfolioPhoto(file);
+   else if(portfolioVideoMime(file))file=await preparePortfolioVideo(file);
    if(!(file instanceof Blob)||!file.name||file.size<1||file.size>16777216||!['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/quicktime','video/webm'].includes(file.type))throw Error('Selecciona una foto o video compatible de hasta 16 MiB.');
    onProgress({phase:'uploading',percent:5});
    const controller=new AbortController();const cancel=()=>controller.abort();if(signal?.aborted)cancel();else signal?.addEventListener('abort',cancel,{once:true});const timer=setTimeout(cancel,90000);try{
    const response=await request(new URL('/v1/media/native',base),{method:'POST',headers:{...await authHeaders(),'Content-Type':file.type,'X-Media-Name':encodeURIComponent(file.name)},body:file,signal:controller.signal,credentials:sessionMode?'include':'omit',redirect:'error',cache:'no-store'});
    if(!response.ok)throw Error(response.status===401?'Inicia sesión':response.status===413?'La biblioteca alcanzó su límite de espacio o el archivo es demasiado grande':response.status===400?'El servidor rechazó el formato o tamaño del archivo':response.status===403?'El servidor rechazó el origen de la solicitud':response.status===404?'Ruta de subida no disponible':response.status===503?'Servicio de archivos temporalmente no disponible':'No se pudo guardar el archivo (HTTP '+response.status+').');
-   const result=await response.json();if(!result.mediaId)throw Error('Guardado no confirmado');
+   const result=await response.json();if(!result.mediaId||result.sizeBytes!==file.size||result.mimeType!==file.type)throw Error('Guardado no confirmado: los datos del archivo no coinciden. Comprueba la biblioteca antes de reintentar.');
    onProgress({phase:'saved',percent:100});if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('ugc-private-media-saved',{detail:result}));return result;
    }catch(err){if(controller.signal.aborted)throw Error('No se confirmó la subida. Comprueba la biblioteca antes de reintentar.');throw err;}finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);}
   }

@@ -33,7 +33,7 @@ export function normalizeCaptionLook(v={}){
 export function captionParts(cap){
  const tokens=String(cap.text||'').split(/\s+/).filter(Boolean);if(cap.word<0)return [{text:tokens.join(' '),active:false}];return tokens.slice(Math.max(0,cap.word-2),cap.word+1).map((text,i,a)=>({text,active:i===a.length-1}))
 }
-export function drawStyledCaption(ctx,cap,look,w,h){
- const parts=captionParts(cap);if(!parts.length)return;ctx.save();const size=Math.min(w*look.size,h*.08);ctx.font=look.weight+' '+size+'px system-ui, sans-serif';ctx.textBaseline='middle';const gap=size*.26,widths=parts.map(p=>ctx.measureText(p.text).width),sum=widths.reduce((a,b)=>a+b,0)+gap*(parts.length-1),scale=Math.min(1,w*.86/Math.max(1,sum)),y=h*look.y;
+export function drawStyledCaption(ctx,cap,look,w,h,font='system-ui, sans-serif'){
+ const parts=captionParts(cap);if(!parts.length)return;ctx.save();const size=Math.min(w*look.size,h*.08);ctx.font=look.weight+' '+size+'px '+font;ctx.textBaseline='middle';const gap=size*.26,widths=parts.map(p=>ctx.measureText(p.text).width),sum=widths.reduce((a,b)=>a+b,0)+gap*(parts.length-1),scale=Math.min(1,w*.86/Math.max(1,sum)),y=h*look.y;
  ctx.translate(w/2,y);ctx.scale(scale,scale);ctx.fillStyle=look.background;ctx.globalAlpha=look.opacity;ctx.fillRect(-sum/2-size*.4,-size*.8,sum+size*.8,size*1.6);ctx.globalAlpha=1;let x=-sum/2;for(let i=0;i<parts.length;i++){const p=parts[i];ctx.fillStyle=p.active?look.highlight:look.color;ctx.save();if(p.active&&look.animation==='pop'){ctx.translate(x+widths[i]/2,0);ctx.scale(1.07,1.07);ctx.translate(-x-widths[i]/2,0)}ctx.fillText(p.text,x,0);ctx.restore();if(p.active&&look.animation==='underline')ctx.fillRect(x,size*.53,widths[i],Math.max(2,size*.075));x+=widths[i]+gap}ctx.restore()
 }

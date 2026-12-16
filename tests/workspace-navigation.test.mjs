@@ -14,3 +14,12 @@ test('AI series tab and independent episode sorting',()=>{
  const records=[{AnimationSeries:'Series',AnimationEpisode:3,AnimationScenes:[]},{Título:'Normal video'},{AnimationSeries:'Series',AnimationEpisode:1,AnimationScenes:[{}]}];
  assert.deepEqual(animationEpisodes(records).map(x=>x.AnimationEpisode),[1,3]);
 });
+
+import {validAnimationMedia} from '../animation-series.js';
+test('AI scene upload receipts must be private UUID media with supported MIME and bounded size',()=>{
+ const image={mediaId:'12345678-1234-4234-8234-123456789012',mimeType:'image/png',sizeBytes:512000};
+ assert.equal(validAnimationMedia(image,'image'),true);
+ assert.equal(validAnimationMedia(image,'video'),false);
+ for(const patch of [{mediaId:'https://evil.test/file'},{sizeBytes:0},{sizeBytes:16777217},{mimeType:'image/svg+xml'}])assert.equal(validAnimationMedia({...image,...patch},'image'),false);
+ assert.equal(validAnimationMedia({...image,mimeType:'video/mp4'},'video'),true);
+});

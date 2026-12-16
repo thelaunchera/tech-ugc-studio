@@ -50,7 +50,7 @@ test('owner can upload privately and explicitly publish to the main portfolio',(
  assert.match(panel,/client\.upload/);
  assert.match(panel,/client\.list/);
  assert.match(panel,/Retirar del portafolio/);
- assert.match(js,/fetch\('\/v1\/public-portfolio'/);
+ assert.match(js,/return read\('\/v1\/public-portfolio',\{credentials:'omit',cache:'no-store'\}\)/);
  assert.match(migration,/ENABLE ROW LEVEL SECURITY/);
  assert.match(migration,/REVOKE ALL ON ugc\.portfolio_publications FROM PUBLIC,ugc_worker/);
 });
@@ -99,7 +99,7 @@ test('editorial cover keeps the landscape portrait and overlays its headline on 
 
 test('polished mobile cover has a quiet masthead, static specialty strip and uncluttered portrait',()=>{assert.match(html,/UGC &amp; creative direction/);assert.match(css,/\.hero\.has-creator-portrait \.folio\{display:none\}/);assert.match(css,/\.ticker \.track\{[^}]*animation:none/);assert.match(css,/#films\{background:var\(--paper\);color:var\(--ink\)\}/);});
 
-test('initial cover geometry matches loaded state and About portrait is restrained',()=>{assert.match(html,/class="wrap hero has-creator-portrait cover-pending"/);assert.match(html,/width="1024" height="1536"/);assert.doesNotMatch(js,/classList\.remove\('has-creator-portrait'\)/);assert.match(js,/Promise\.all\(\[fetch\('\.\/media\.json'/);assert.match(css,/#about \.about-art,#about \.about-art\.has-creator-portrait\{width:min\(52%,220px\)/);assert.match(css,/aspect-ratio:16\/9;min-height:0;max-height:780px/);});
+test('initial cover geometry matches loaded state and About portrait is restrained',()=>{assert.match(html,/class="wrap hero has-creator-portrait cover-pending"/);assert.match(html,/width="1024" height="1536"/);assert.doesNotMatch(js,/classList\.remove\('has-creator-portrait'\)/);assert.match(js,/Promise\.allSettled\(\[read\('\.\/media\.json'/);assert.match(css,/#about \.about-art,#about \.about-art\.has-creator-portrait\{width:min\(52%,220px\)/);assert.match(css,/aspect-ratio:16\/9;min-height:0;max-height:780px/);});
 
 test('soft editorial finishes use rounded rectangular portraits and compact honest empty states',()=>{assert.match(css,/border-radius:28px!important/);assert.match(css,/border-radius:24px!important/);assert.match(css,/width:min\(48%,190px\);justify-self:center/);assert.match(css,/#films \.library-empty\[hidden\],#photos \.library-empty\[hidden\],#lab \.library-empty\[hidden\]\{display:none!important\}/);assert.match(css,/#why \.format-cloud\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);assert.match(html,/Original photography in production/);});
 
@@ -178,7 +178,7 @@ test('brand logo does not inherit image placeholder background and stays compact
 
 test('brand kit includes exact palette derivatives, symbol and guidelines',()=>{for(const role of ['primary','email'])for(const color of ['white','olive']){const b=readFileSync('assets/brand/dailin-'+role+'-'+color+'.png');assert.equal(b.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.ok(b.includes(Buffer.from('tRNS')));const pos=b.indexOf(Buffer.from('PLTE'))+4;assert.deepEqual([...b.subarray(pos,pos+3)],color==='white'?[255,255,255]:[120,130,94]);}assert.match(html,/rel="icon" type="image\/svg\+xml"/);assert.match(readFileSync('assets/brand/brand-guidelines.md','utf8'),/Human stories\. Creative vision\./);});
 
-test('cover picker uses authenticated image blobs and previews before changing draft',()=>{const panel=readFileSync('creator-settings-panel.js','utf8');assert.match(panel,/gallery\.dataset\.coverGallery=slot/);assert.match(panel,/coverURL\(photo\)\.then\(src=>/);assert.match(panel,/thumb\.loading='lazy'/);assert.match(panel,/select\(photo\.mediaId\);draw\(\)/);assert.match(panel,/coverSectionActive&&loaded\)coverGalleryStart\(\)/);assert.match(panel,/limit=8/);assert.match(readFileSync('index.html','utf8'),/creator-settings-panel\.js\?v=portfolio32/);assert.match(panel,/creator-private-cover-preview/);assert.match(panel,/URL\.revokeObjectURL/);assert.match(js,/e\.origin!==location\.origin\|\|e\.source!==window\.parent\|\|window\.parent===window/);assert.match(js,/privateCoverPreviews\[key\]\?\.id===cover\.id/);assert.match(js,/blob:'\+location\.origin/);assert.match(js,/\/v1\/public-portfolio\/showcase\//);});
+test('cover picker uses authenticated image blobs and previews before changing draft',()=>{const panel=readFileSync('creator-settings-panel.js','utf8');assert.match(panel,/gallery\.dataset\.coverGallery=slot/);assert.match(panel,/coverURL\(photo\)\.then\(src=>/);assert.match(panel,/thumb\.loading='lazy'/);assert.match(panel,/select\(photo\.mediaId\);draw\(\)/);assert.match(panel,/coverSectionActive&&loaded\)coverGalleryStart\(\)/);assert.match(panel,/limit=8/);assert.match(readFileSync('index.html','utf8'),/creator-settings-panel\.js\?v=portfolio33/);assert.match(panel,/creator-private-cover-preview/);assert.match(panel,/URL\.revokeObjectURL/);assert.match(js,/e\.origin!==location\.origin\|\|e\.source!==window\.parent\|\|window\.parent===window/);assert.match(js,/privateCoverPreviews\[key\]\?\.id===cover\.id/);assert.match(js,/blob:'\+location\.origin/);assert.match(js,/\/v1\/public-portfolio\/showcase\//);});
 
 test('portrait and video poster selectors use the same private visual picker',()=>{const a=readFileSync('creator-publication.js','utf8'),b=readFileSync('creator-settings-panel.js','utf8'),picker=readFileSync('private-photo-picker.js','utf8');assert.match(a,/privatePhotoPicker\(\{client,label:'Elegir retrato/);assert.match(b,/privatePhotoPicker\(\{client,label:'Elegir portada/);assert.match(picker,/client\.download\(p\)/);assert.match(picker,/ugc-private-media-saved/);assert.match(b,/if\(await privatePreview\(photo\.mediaId\)\)\{change\('posterId'/);assert.match(a,/batchInput\.onchange/);assert.match(a,/showRemotePreview\(item\)/);});
 test('draft cover and video poster URLs are private only in embedded preview',()=>{assert.match(js,/privatePreview=next\.privatePreview===true&&window\.parent!==window/);assert.match(js,/privatePreview\?\(/);assert.match(js,/\/v1\/media\//);const settings=readFileSync('creator/settings.js','utf8');assert.match(settings,/event\.origin!==location\.origin\|\|event\.source!==window\.parent/);assert.match(settings,/privatePreview:draftActive/);});
@@ -202,7 +202,7 @@ test('public settings are replayed after the gallery subscribes, with a retry af
  const settings=readFileSync('creator/settings.js','utf8');
  assert.ok(js.indexOf("window.addEventListener('creator-media-settings'")<js.lastIndexOf('replayCreatorMediaSettings();'));
  assert.match(settings,/if\(!data\) data=await fetch\('\/v1\/public-portfolio\/settings'/);
- assert.match(js,/return initial\|\|fetch\('\/v1\/public-portfolio'/);
+ assert.match(js,/if\(Array\.isArray\(initial\?\.items\)\)return initial\.items;return read\('\/v1\/public-portfolio'/);
 });
 test('public cover verification checks actual delivery and rejects missing or mismatched covers',async()=>{
  const {verifyPublishedShowcase}=await import('../creator-cover-verification.js');
@@ -255,7 +255,7 @@ test('editorial polish keeps campaign covers aligned, services compact, and moti
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(css,/@media\(hover:hover\) and \(pointer:fine\)/);
  assert.match(readFileSync('creator/language.js','utf8'),/Toca una portada para explorar la colección/);
- assert.match(html,/style\.css\?v=editorial31/);
+ assert.match(html,/style\.css\?v=editorial32/);
 });
 
 test('Flow MP4 imported from Safari Files preserves bytes and confirms exact saved metadata',async()=>{
@@ -293,4 +293,25 @@ test('mobile media viewer reserves space for controls and preserves full media',
  assert.ok(js.includes("stage.addEventListener('touchend'"));
  assert.ok(js.includes("e.key==='ArrowLeft'||e.key==='ArrowRight'"));
  assert.ok(js.includes("viewerCampaignStep=null;$('viewerMedia').replaceChildren()"));
+});
+
+test('media experience preserves collection metadata, deduplicates exact URLs and clamps zoom',async()=>{
+ const {collectionLabel,uniqueMedia,boundedZoom}=await import('../creator/media-experience.js');
+ assert.equal(collectionLabel('  Holiday  '),'Holiday');assert.equal(collectionLabel(null),'');assert.equal(collectionLabel('x'.repeat(200)).length,100);
+ const rows=uniqueMedia([{src:'https://example.com/a.jpg',collection:'Holiday',collectionEs:'Navidad',poster:'poster'},{src:'https://example.com/a.jpg',title:'New title',collection:''},{src:'https://example.com/b.jpg'}]);
+ assert.equal(rows.length,2);assert.equal(rows[0].collection,'Holiday');assert.equal(rows[0].collectionEs,'Navidad');assert.equal(rows[0].title,'New title');assert.equal(rows[0].poster,'poster');
+ assert.deepEqual(boundedZoom(10,1000,-1000,200,100),{scale:3,x:200,y:-100});assert.deepEqual(boundedZoom(0,50,50,200,100),{scale:1,x:0,y:0});
+});
+test('viewer adds loading and retry, bounded gestures and preserves public gallery on failed refresh',()=>{
+ assert.ok(js.includes('attachPhotoZoom(media)'));assert.ok(js.includes('viewerTrigger.focus({preventScroll:true})'));assert.ok(js.includes('warmNext(items,selected)'));assert.ok(js.includes("media.addEventListener('waiting'"));assert.ok(js.includes('Promise.allSettled'));assert.ok(js.includes('publicRows=uniqueMedia([...retained,...rows])'));assert.ok(js.includes('collection:collectionLabel(r.collection)'));assert.ok(js.includes('galleryFailure'));assert.match(css,/\.viewer-media-status\[hidden\]/);assert.match(css,/\.viewer-zoomable\{touch-action:none/);
+});
+
+test('public settings readback checks all public fields but redacts hidden private kit rates',async()=>{
+ const {verifyPublishedShowcase,settingsEqual,publicSettingsSnapshot}=await import('../creator-cover-verification.js');
+ const expected={paper:'#FAF8F3',mediaPresentation:{id:{order:0,campaign:'Holiday'}},kitRates:'private',showRates:false};
+ assert.ok(settingsEqual({b:1,a:{y:2,x:3}},{a:{x:3,y:2},b:1}));assert.equal(publicSettingsSnapshot(expected).kitRates,undefined);assert.equal(expected.kitRates,'private');
+ const mock=actual=>async()=>new Response(JSON.stringify({settings:actual}));
+ assert.equal(await verifyPublishedShowcase({},mock(publicSettingsSnapshot(expected)),undefined,expected),true);
+ await assert.rejects(verifyPublishedShowcase({},mock({...publicSettingsSnapshot(expected),paper:'#000000'}),undefined,expected),/settings differ/);
+ const panel=readFileSync('creator-settings-panel.js','utf8');assert.ok(panel.includes('settingsEqual(latest,published)'));assert.ok(panel.includes('Usar como portada de campaña'));assert.ok(panel.includes('La última lista disponible se conserva'));
 });

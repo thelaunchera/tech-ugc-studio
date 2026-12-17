@@ -59,10 +59,10 @@ test('Studio displays only the actual creator portfolio and refreshes after publ
  const studio=readFileSync('index.html','utf8');
  const editor=readFileSync('portfolio-editor.js','utf8');
  const panel=readFileSync('creator-publication.js','utf8');
- assert.match(studio,/frame\.src='\/creator\/'/);
+ assert.match(studio,/mountPreviewSync\(frame,/);
  assert.ok(studio.indexOf('view.append(mainPortfolio)')<studio.indexOf('view.append(publication)'));
  assert.match(studio,/creatorPublicationPanel\(publication,\{mediaClient,vaultClips:data\.Clips\|\|\[\],collections:data\.CreativeCollections\|\|\[\],onMediaLinked:/);
- assert.match(studio,/onPublished:\(\)=>\{frame\.src='\/creator\/\?refresh='\+Date\.now\(\);settingsHost/);
+ assert.match(studio,/onPublished:\(\)=>\{previewSync\.refresh\(\);settingsHost/);
  assert.doesNotMatch(studio,/portfolioEditor\(/);assert.doesNotMatch(studio,/import \{portfolioEditor\}/);assert.match(studio,/canvas\.append\(frame\)/);assert.match(studio,/viewport\.append\(canvas\)/);
  assert.match(editor,/if\(!legacyOnly&&currentTab==='inicio'\)creatorPublicationPanel/);
  assert.equal((panel.match(/onPublished\(\);/g)||[]).length,5);
@@ -323,3 +323,32 @@ test('public settings readback checks all public fields but redacts hidden priva
  });
 
 test('independent laptop hero settings preserve desktop and mobile profiles',async()=>{const {validateCreatorSettings,resolveHeroDesign}=await import('../creator-settings-schema.js');const s=validateCreatorSettings({heroSync:false,heroDesign:{phone:{photoScale:110},tablet:{photoScale:120},laptop:{photoScale:130},desktop:{photoScale:140}}});for(const [device,scale] of Object.entries({phone:110,tablet:120,laptop:130,desktop:140}))assert.equal(resolveHeroDesign(s,device).photoScale,scale);assert.equal(resolveHeroDesign({heroSync:false,heroDesign:{desktop:{photoScale:140}}},'laptop').photoScale,140);});
+
+test('published portfolio revision detects code-only changes, uses cache bypass and falls back to content',async()=>{
+ const {readPublishedRelease,PORTFOLIO_FILES,previewURL}=await import('../portfolio-preview-sync.js');
+ const origin='https://example.com';let revision='old';let calls=[];
+ const mock=async(url,opts)=>{calls.push({url,opts});const path=new URL(url).pathname;
+  if(path.endsWith('style.css'))return new Response(opts.method==='HEAD'?null:revision,{status:200});
+  return new Response(null,{headers:{etag:'"same"'}});
+ };
+ const first=await readPublishedRelease(mock,origin,undefined,1);
+ assert.equal(first,await readPublishedRelease(mock,origin,undefined,2));
+ revision='new CSS';assert.notEqual(first,await readPublishedRelease(mock,origin,undefined,3));
+ assert.ok(calls.every(c=>c.opts.cache==='no-store'&&c.opts.credentials==='omit'));
+ assert.equal(calls.filter(c=>c.opts.method==='HEAD').length,PORTFOLIO_FILES.length*3);
+ assert.equal(new URL(previewURL('new-version',origin)).searchParams.get('previewRelease'),'new-version');
+ await assert.rejects(readPublishedRelease(async()=>new Response(null,{status:503}),origin),/release unavailable/);
+});
+test('Studio preview refresh stays scoped and keeps existing draft replay on iframe load',()=>{
+ const studio=readFileSync('index.html','utf8'),sync=readFileSync('portfolio-preview-sync.js','utf8'),sw=readFileSync('studio-sw.js','utf8'),panel=readFileSync('creator-settings-panel.js','utf8');
+ assert.ok(studio.includes('mediaDisposers.add(()=>previewSync.dispose())'));
+ assert.ok(studio.includes("frame.addEventListener('load',syncPortfolioDrafts)"));
+ assert.ok(panel.includes("frame.addEventListener('load',()=>{if(loaded){preview()"));
+ assert.ok(sync.includes("document.addEventListener('visibilitychange',onVisible)"));
+ assert.ok(sync.includes('!interacting()&&!navigating'));
+ assert.ok(sync.includes('w.scrollTo('));
+ assert.ok(sync.includes('clearInterval(timer)'));
+ assert.ok(sw.includes("request.method!=='GET'"));
+ assert.ok(sw.includes("url.origin!==self.location.origin"));
+ assert.ok(sw.includes("fetch(request,{cache:'no-store'})"));
+});

@@ -1,11 +1,11 @@
 import {collectionLabel,uniqueMedia,boundedZoom,thumbnailWindow} from './media-experience.js?v=2';
-import {replayCreatorMediaSettings} from './settings.js?v=29';
-import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=11';
+import {replayCreatorMediaSettings} from './settings.js?v=32';
+import {initLanguage,getLanguage,tr,translatePage} from './language.js?v=12';
 initLanguage();
 const $=id=>document.getElementById(id);
 const dialogs=[...document.querySelectorAll('dialog')];
 let viewerCampaignStep=null,viewerTrigger=null,viewerZoomReset=null;
-function show(id){const d=$(id);if(!d)return;for(const other of dialogs)if(other!==d&&other.open)other.close();if(!d.open){if(id==='viewer')viewerTrigger=document.activeElement;d.showModal()}if(id==='viewer'){d.querySelector('.close').setAttribute('aria-label',getLanguage()==='es'?'Cerrar vista previa':'Close preview');$('viewerTitle').focus({preventScroll:true})}}
+function show(id){const d=$(id);if(!d)return;for(const other of dialogs)if(other!==d&&other.open)other.close();if(!d.open){if(id==='viewer')viewerTrigger=document.activeElement;d.showModal();if(id==='kit'){d.querySelector('.close')?.focus({preventScroll:true});d.scrollTop=0;requestAnimationFrame(()=>{if(d.open)d.scrollTop=0})}}if(id==='viewer'){d.querySelector('.close').setAttribute('aria-label',getLanguage()==='es'?'Cerrar vista previa':'Close preview');$('viewerTitle').focus({preventScroll:true})}}
 document.querySelectorAll('[data-dialog]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.dialog)));
 for(const d of dialogs){d.querySelector('.close')?.addEventListener('click',()=>d.close());d.addEventListener('click',e=>{if(e.target===d)d.close()})}
 $('viewer').addEventListener('close',()=>{viewerCampaignStep=null;$('viewerMedia').replaceChildren();viewerZoomReset=null;warmedImages.clear();zoomButton.hidden=true;viewerTrigger?.isConnected&&viewerTrigger.focus({preventScroll:true});viewerTrigger=null});

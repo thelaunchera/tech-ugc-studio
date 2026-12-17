@@ -379,8 +379,8 @@ if("serviceWorker" in navigator && window.isSecureContext)navigator.serviceWorke
 function optionalMount(root,loader,name,args){
  const host=document.createElement('div');
  if(name==='mountResourceVault'||name==='mountCampaignBuilder')host.dataset.workspacePanel='overview';
- const status=document.createElement('p');status.textContent='Cargando herramienta…';status.setAttribute('role','status');host.append(status);root.append(host);
- void loader().then(m=>{if(!host.isConnected)return;host.replaceChildren();m[name](host,...args);}).catch(()=>{if(host.isConnected)host.textContent='Esta herramienta no pudo cargar. El resto del Studio sigue disponible. Actualiza para reintentar.';});
+ const status=document.createElement('p');status.textContent='Cargando herramienta…';status.setAttribute('role','status');status.className='studio-tool-loading';host.setAttribute('aria-busy','true');host.append(status);root.append(host);
+ void loader().then(m=>{if(!host.isConnected)return;host.removeAttribute('aria-busy');host.replaceChildren();m[name](host,...args);}).catch(()=>{if(host.isConnected){host.removeAttribute('aria-busy');host.textContent='Esta herramienta no pudo cargar. El resto del Studio sigue disponible. Actualiza para reintentar.';}});
 }
 const mountAcademyPractice=(root,...args)=>optionalMount(root,()=>import('./academy-practice.js?v=3'),'mountAcademyPractice',args);
 const mountVideoSkills=(root,...args)=>optionalMount(root,()=>import('./video-skills.js?v=4'),'mountVideoSkills',args);

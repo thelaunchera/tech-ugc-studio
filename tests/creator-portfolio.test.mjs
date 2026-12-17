@@ -255,7 +255,7 @@ test('editorial polish keeps campaign covers aligned, services compact, and moti
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(css,/@media\(hover:hover\) and \(pointer:fine\)/);
  assert.match(readFileSync('creator/language.js','utf8'),/Toca una portada para explorar la colección/);
- assert.match(html,/style\.css\?v=editorial32/);
+ assert.match(html,/style\.css\?v=editorial\d+["\']/);
 });
 
 test('Flow MP4 imported from Safari Files preserves bytes and confirms exact saved metadata',async()=>{

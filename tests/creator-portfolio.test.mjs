@@ -216,7 +216,7 @@ test('public cover verification checks actual delivery and rejects missing or mi
 });
 
 
-test('selected campaign galleries show one cover and open the full campaign on demand',()=>{assert.ok(js.includes("groups.get(key).items.push(r)"));assert.ok(js.includes("campaignCard(name,items):individualCard(items[0])"));assert.ok(js.includes("entries.slice(0,expanded?entries.length:4)"));assert.ok(js.includes("b.onclick=()=>openCampaign(name,items)"));assert.ok(js.includes("thumbnailWindow(items.length,selected,5)"));assert.ok(js.includes("const target=selected+delta;if(target>=0&&target<items.length)"));assert.ok(js.includes("counter.textContent=(selected+1)+' / '+items.length"));assert.ok(js.includes("if(host)host.hidden=true"));assert.ok(css.includes(".campaign-viewer-thumbs"));});
+test('selected campaign galleries show one cover and open the full campaign on demand',()=>{assert.ok(js.includes("groups.get(key).items.push(r)"));assert.ok(js.includes("campaignCard(name,items):individualCard(items[0])"));assert.ok(js.includes("entries.slice(0,!compact||expanded?entries.length:4)"));assert.ok(js.includes("if(compact&&entries.length>4)"));assert.ok(js.includes("compactGalleryViewport.addEventListener('change'"));assert.ok(js.includes("b.onclick=()=>openCampaign(name,items)"));assert.ok(js.includes("thumbnailWindow(items.length,selected,5)"));assert.ok(js.includes("const target=selected+delta;if(target>=0&&target<items.length)"));assert.ok(js.includes("counter.textContent=(selected+1)+' / '+items.length"));assert.ok(js.includes("if(host)host.hidden=true"));assert.ok(css.includes(".campaign-viewer-thumbs"));});
 
 
 test('hero-adjacent cover images load eagerly and remain in layout while decoding',()=>{const section=html.slice(html.indexOf('id="creativeEditTitle"'),html.indexOf('id="films"'));assert.equal((section.match(/loading="eager"/g)||[]).length,3);assert.doesNotMatch(section,/<img hidden[^>]*loading="lazy"/);const render=js.slice(js.indexOf('function renderShowcase'),js.indexOf('const campaignName'));assert.ok(render.includes("img.loading='eager';img.hidden=false"));assert.ok(render.includes("art.classList.remove('has-art');img.hidden=false;img.src=absolute"));assert.match(css,/\.creative-edit-art img\{opacity:0\}\.creative-edit-art\.has-art img\{opacity:1\}/);});
@@ -385,3 +385,6 @@ test('iOS generic MIME PNG preserves alpha-capable original bytes and wrong imag
  assert.deepEqual(new Uint8Array(await prepared.arrayBuffer()),bytes);
  await assert.rejects(preparePortfolioPhoto(new File(['not an image'],'bad.jpg',{type:'image/jpeg'})));
 });
+
+
+test('gallery limit is phone-only and adapts to viewport changes',()=>{const expr=js.match(/entries\.slice\(0,([^\n]+?)\)\)grid\.append/)[1];const count=new Function('compact','expanded','entries','return '+expr);for(const n of [0,4,6,12]){const entries=Array(n);assert.equal(count(false,false,entries),n);assert.equal(count(false,true,entries),n);assert.equal(count(true,false,entries),4);assert.equal(count(true,true,entries),n);}assert.ok(js.includes("(max-width: 650px)"));assert.ok(js.includes("(max-height: 500px) and (orientation: landscape) and (pointer: coarse)"));});

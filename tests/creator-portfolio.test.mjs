@@ -216,7 +216,7 @@ test('public cover verification checks actual delivery and rejects missing or mi
 });
 
 
-test('selected campaign galleries show one cover and open the full campaign on demand',()=>{assert.ok(js.includes("groups.get(key).items.push(r)"));assert.ok(js.includes("campaignCard(name,items):individualCard(items[0])"));assert.ok(js.includes("entries.slice(0,expanded?entries.length:4)"));assert.ok(js.includes("b.onclick=()=>openCampaign(name,items)"));assert.ok(js.includes("items.forEach((r,i)=>"));assert.ok(js.includes("counter.textContent=(selected+1)+' / '+items.length"));assert.ok(js.includes("if(host)host.hidden=true"));assert.ok(css.includes(".campaign-viewer-thumbs"));});
+test('selected campaign galleries show one cover and open the full campaign on demand',()=>{assert.ok(js.includes("groups.get(key).items.push(r)"));assert.ok(js.includes("campaignCard(name,items):individualCard(items[0])"));assert.ok(js.includes("entries.slice(0,expanded?entries.length:4)"));assert.ok(js.includes("b.onclick=()=>openCampaign(name,items)"));assert.ok(js.includes("thumbnailWindow(items.length,selected,5)"));assert.ok(js.includes("const target=selected+delta;if(target>=0&&target<items.length)"));assert.ok(js.includes("counter.textContent=(selected+1)+' / '+items.length"));assert.ok(js.includes("if(host)host.hidden=true"));assert.ok(css.includes(".campaign-viewer-thumbs"));});
 
 
 test('hero-adjacent cover images load eagerly and remain in layout while decoding',()=>{const section=html.slice(html.indexOf('id="creativeEditTitle"'),html.indexOf('id="films"'));assert.equal((section.match(/loading="eager"/g)||[]).length,3);assert.doesNotMatch(section,/<img hidden[^>]*loading="lazy"/);const render=js.slice(js.indexOf('function renderShowcase'),js.indexOf('const campaignName'));assert.ok(render.includes("img.loading='eager';img.hidden=false"));assert.ok(render.includes("art.classList.remove('has-art');img.hidden=false;img.src=absolute"));assert.match(css,/\.creative-edit-art img\{opacity:0\}\.creative-edit-art\.has-art img\{opacity:1\}/);});
@@ -315,3 +315,9 @@ test('public settings readback checks all public fields but redacts hidden priva
  await assert.rejects(verifyPublishedShowcase({},mock({...publicSettingsSnapshot(expected),paper:'#000000'}),undefined,expected),/settings differ/);
  const panel=readFileSync('creator-settings-panel.js','utf8');assert.ok(panel.includes('settingsEqual(latest,published)'));assert.ok(panel.includes('Usar como portada de campaña'));assert.ok(panel.includes('La última lista disponible se conserva'));
 });
+
+ test('campaign thumbnail window stays bounded and includes the selected piece',async()=>{
+ const {thumbnailWindow}=await import('../creator/media-experience.js');
+ assert.deepEqual(thumbnailWindow(0,0),[]);assert.deepEqual(thumbnailWindow(3,2),[0,1,2]);assert.deepEqual(thumbnailWindow(100,0),[0,1,2,3,4]);assert.deepEqual(thumbnailWindow(100,50),[48,49,50,51,52]);assert.deepEqual(thumbnailWindow(100,99),[95,96,97,98,99]);assert.equal(thumbnailWindow(100,10,200).length,9);
+ assert.ok(js.includes('thumbnailWindow(items.length,selected,5)'));assert.ok(js.includes('thumbNodes.delete(index)'));assert.ok(js.includes("img.fetchPriority='low'"));assert.ok(js.includes('navigator.connection?.saveData'));
+ });

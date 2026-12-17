@@ -10,3 +10,12 @@ export function boundedZoom(scale,x,y,width,height){
  const clamp=(n,b)=>Math.max(-b,Math.min(b,Number.isFinite(n)?n:0));
  return {scale:s,x:clamp(x,Math.max(0,width)*(s-1)/2),y:clamp(y,Math.max(0,height)*(s-1)/2)};
 }
+
+// Keep campaign previews bounded instead of downloading every original at once.
+export function thumbnailWindow(count,selected,size=5){
+ const total=Math.max(0,Math.floor(count));if(!total)return [];
+ const limit=Math.min(total,Math.max(1,Math.min(9,Math.floor(size))));
+ const current=Math.max(0,Math.min(total-1,Math.floor(selected)));
+ const start=Math.max(0,Math.min(total-limit,current-Math.floor(limit/2)));
+ return Array.from({length:limit},(_,i)=>start+i);
+}

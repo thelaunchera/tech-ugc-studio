@@ -64,3 +64,8 @@ body:not(.studio-locked) dialog[open]:not(.ugc-prompter){border:1px solid var(--
 #view progress::-moz-progress-bar{background:#82994c;border-radius:999px}
 #view [data-studio-feedback]{position:fixed;inset:auto 16px calc(env(safe-area-inset-bottom,0px) + 20px);margin-inline:auto;width:max-content;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:999px;background:#252525;color:white;box-shadow:0 8px 24px #0003;z-index:1000;pointer-events:none;font-size:13px}
 @media(max-width:650px){body:not(.studio-locked) dialog[open]:not(.ugc-prompter){margin:auto 0 0;width:100%;max-width:100%;max-height:85dvh;border-radius:22px 22px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));box-sizing:border-box}}
+
+#view .studio-tool-loading{display:flex;align-items:center;gap:10px;padding:16px;border:1px solid var(--shell-line);border-radius:14px;background:var(--shell-surface)}
+#view .studio-tool-loading::before{content:"";width:16px;height:16px;flex:none;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){body:not([data-ugc-motion=off]) #view .studio-tool-loading::before{animation:studio-load-spin .8s linear infinite}}
+@keyframes studio-load-spin{to{transform:rotate(360deg)}}

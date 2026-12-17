@@ -375,3 +375,13 @@ test('mobile media kit opens at top, keeps close accessible and excludes control
  assert.ok(html.includes('language.js?v=12')&&js.includes('./language.js?v=12'));
  assert.ok(readFileSync('portfolio-preview-sync.js','utf8').includes("'kit-print.js'"));
 });
+
+test('iOS generic MIME PNG preserves alpha-capable original bytes and wrong image types fail locally',async()=>{
+ const {preparePortfolioPhoto}=await import('../drive-media-client.js');
+ const bytes=new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]);
+ const photo=new File([bytes],'sticker.png',{type:'application/octet-stream'});
+ const prepared=await preparePortfolioPhoto(photo);
+ assert.equal(prepared.type,'image/png');
+ assert.deepEqual(new Uint8Array(await prepared.arrayBuffer()),bytes);
+ await assert.rejects(preparePortfolioPhoto(new File(['not an image'],'bad.jpg',{type:'image/jpeg'})));
+});

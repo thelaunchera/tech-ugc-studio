@@ -374,7 +374,7 @@ import {settingsCenter} from "./settings-center.js?v=backup-3";
 try{const m=localStorage.getItem('ugc-motion-mode'),d=localStorage.getItem('ugc-workspace-density');document.body.dataset.ugcMotion=['system','subtle','off'].includes(m)?m:'system';document.body.dataset.ugcDensity=['comfortable','compact'].includes(d)?d:'comfortable';const b=localStorage.getItem('ugc-button-style'),h=localStorage.getItem('ugc-dashboard-hero');document.body.dataset.ugcButtons=['soft','pill','square'].includes(b)?b:'soft';document.body.dataset.ugcHero=['glow','solid','editorial','aurora','grid','spotlight'].includes(h)?h:'glow'}catch{}
 import {createStudioSession} from "./studio-session-client.js?v=record-patch-2";
 import {mountStudioEntry} from "./studio-owner-access.js?v=session-recovery-4";
-import {sameRecords,recoveryPlan} from "./studio-sync-state.js";
+import {sameRecords,recoveryPlan,workspaceRetryDelay,mayRefreshWorkspace} from "./studio-sync-state.js?v=2";
 import {readPosition,rememberPosition,restoreSelect,safeScroll} from "./studio-view-position.js";
 import {mountPreviewSync} from "./portfolio-preview-sync.js?v=1";
 if("serviceWorker" in navigator && window.isSecureContext)navigator.serviceWorker.register("./studio-sw.js").catch(console.warn);
@@ -443,8 +443,10 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  const key='ugc-studio-v1', version='ugc-sync-revision-v1', consent='ugc-sync-enabled-v1',dirtyKey='ugc-sync-dirty-v1';
  const dirty=()=>{const v=localStorage.getItem(dirtyKey);return v==='yes'?true:v==='no'?false:null};
  
- let revision=null,busy=false,pending=null,timer,externalChange=false;
- let syncStarting=false;recoveryBusy=()=>busy||syncStarting||!!pending;pauseRecoverySync=()=>{revision=null;clearTimeout(timer);pending=null;action.disabled=false;say('Recuperación local · revisa Integraciones antes de sincronizar.');};
+ let revision=null,busy=false,pending=null,timer,externalChange=false,retryTimer=null,retryAttempt=0,lastForegroundCheck=0;
+ const cancelRetry=()=>{clearTimeout(retryTimer);retryTimer=null};const resetRetry=()=>{cancelRetry();retryAttempt=0};
+ const scheduleRetry=()=>{cancelRetry();if(externalChange||navigator.onLine===false||localStorage.getItem(consent)!=='yes')return;const delay=workspaceRetryDelay(retryAttempt);if(delay===null)return;retryAttempt++;retryTimer=setTimeout(()=>{retryTimer=null;if(document.visibilityState==='visible')void connectWorkspace(true,true)},delay)};
+ let syncStarting=false;recoveryBusy=()=>busy||syncStarting||!!pending;pauseRecoverySync=()=>{resetRetry();revision=null;clearTimeout(timer);pending=null;action.disabled=false;say('Recuperación local · revisa Integraciones antes de sincronizar.');};
  const logout=document.querySelector('#studio-signout');
   logout.onclick=async()=>{
    if(busy||syncStarting||pending){say('Espera a que termine la sincronización.');return;}
@@ -453,7 +455,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
    logout.disabled=true;
    try{
     if(await session.logout()!==false)throw Error();
-    revision=null;clearTimeout(timer);pending=null;mediaClient=null;localStorage.removeItem(consent);lock();location.reload();
+    resetRetry();revision=null;clearTimeout(timer);pending=null;mediaClient=null;localStorage.removeItem(consent);lock();location.reload();
    }catch{say('No pudimos cerrar la sesión. Inténtalo de nuevo.');}
    finally{logout.disabled=false;}
   };
@@ -462,7 +464,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
   revision=null;clearTimeout(timer);pending=null;
   say(err.code==='CONFLICT'?'Otra sesión guardó cambios. Se conserva tu copia local.':
    err.code==='SESSION_EXPIRED'?'Inicia sesión para sincronizar.':'Sin sincronizar. Se conserva tu copia local.');
-  if(err.code==='SESSION_EXPIRED')lock();
+  if(err.code==='SESSION_EXPIRED'){resetRetry();lock()}else if(err.code==='CONFLICT')resetRetry();else scheduleRetry();
   action.disabled=false;
  };
  async function flush(){
@@ -476,7 +478,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
     const result=await session.saveWorkspace({records:JSON.parse(snapshot)},revision);
     if(externalChange||localStorage.getItem(version)!==String(revision)||(!pending&&localStorage.getItem(key)!==snapshot)||(pending&&localStorage.getItem(key)!==pending))throw Object.assign(Error(),{code:'CONFLICT'});revision=result.revision;localStorage.setItem(version,String(revision));localStorage.setItem(consent,'yes');if(!pending&&localStorage.getItem(key)===snapshot){localStorage.setItem(dirtyKey,'no');localStorage.setItem('ugc-last-sync-at-v1',new Date().toISOString());}
    }
-   say('Registros sincronizados.');
+   resetRetry();say('Registros sincronizados.');
   }catch(err){pause(err)}finally{busy=false}
  }
  queueWorkspace=()=>{
@@ -486,8 +488,9 @@ if(location.origin==='https://ugc.thelaunchera.com'){
    clearTimeout(timer);timer=setTimeout(flush,800);
   }catch(err){pause(err)}
  };
- async function connectWorkspace(automatic=false){
+ async function connectWorkspace(automatic=false,foreground=false){
   if(busy||syncStarting)return;
+  cancelRetry();if(!automatic)retryAttempt=0;
   if(externalChange){say('Otra pestaña modificó los registros. Exporta cualquier borrador y recarga antes de sincronizar.');return;}
   syncStarting=true;action.disabled=true;
   try{
@@ -498,9 +501,10 @@ if(location.origin==='https://ugc.thelaunchera.com'){
    if(localStorage.getItem(key)!==snapshot)throw Object.assign(Error(),{code:'CONFLICT'});
    if(automatic){
     const plan=recoveryPlan({enabled:localStorage.getItem(consent)==='yes',localRevision:localStorage.getItem(version),localRecords:data,remote,dirty:dirty()});
-    if(plan==='acknowledge'){revision=remote.revision;localStorage.setItem(version,String(revision));localStorage.setItem(dirtyKey,'no');say('Registros sincronizados.');return}
+    if(plan==='acknowledge'){resetRetry();revision=remote.revision;localStorage.setItem(version,String(revision));localStorage.setItem(dirtyKey,'no');say('Registros sincronizados.');return}
     if(plan==='retry'){revision=remote.revision;queueWorkspace();return}
-    if(plan==='download'&&!unsavedRecord&&!recordSaving){localStorage.setItem('ugc-before-sync-'+crypto.randomUUID(),snapshot);localStorage.setItem(key,JSON.stringify(remote.payload.records));localStorage.setItem(version,String(remote.revision));localStorage.setItem(dirtyKey,'no');location.reload();return}
+    if(plan==='download'&&foreground&&!mayRefreshWorkspace(active,{unsaved:unsavedRecord,saving:recordSaving,focused:!!document.activeElement?.closest('input,textarea,select,[contenteditable=true]')})){resetRetry();revision=null;say('Hay cambios en otro dispositivo. Actualiza cuando termines de editar.');return}
+    if(plan==='download'&&!unsavedRecord&&!recordSaving){resetRetry();localStorage.setItem('ugc-before-sync-'+crypto.randomUUID(),snapshot);localStorage.setItem(key,JSON.stringify(remote.payload.records));localStorage.setItem(version,String(remote.revision));localStorage.setItem(dirtyKey,'no');location.reload();return}
     say('Revisa tus registros antes de reactivar la sincronización.');action.disabled=false;return;
    }
    if(remote.revision===0){
@@ -522,7 +526,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
     if(remote.revision>0&&!confirm('¿Guardar los cambios locales en tu cuenta y activar la sincronización automática?')){revision=null;action.disabled=false;return}
     queueWorkspace();
    }else {localStorage.setItem(consent,'yes');localStorage.setItem(dirtyKey,'no');say('Registros sincronizados.');}
-  }catch(err){pause(err)}finally{syncStarting=false;}
+  }catch(err){pause(err)}finally{syncStarting=false;action.disabled=false;}
  }
  refreshRecords=async()=>{
   if(externalChange){say('Otra pestaña modificó los registros. Recarga directamente sin sustituir los datos locales.');return false;}
@@ -552,8 +556,9 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  // Best-effort early flush when iOS backgrounds the page; local drafts remain authoritative until acknowledged.
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&pending&&revision!==null){clearTimeout(timer);void flush()}});
  window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||![key,version].includes(e.key))return;externalChange=true;pause({code:'CONFLICT'});say('Otra pestaña modificó los registros. Recarga antes de guardar o sincronizar.');});
- window.addEventListener('offline',()=>say('Sin conexión · cambios guardados localmente.'));
- window.addEventListener('online',()=>{if(localStorage.getItem(consent)==='yes'&&!busy&&!syncStarting){if(revision!==null&&pending)void flush();else void connectWorkspace(true)}});
+ window.addEventListener('offline',()=>{cancelRetry();say('Sin conexión · cambios guardados localmente.')});
+ const resumeSync=()=>{if(document.visibilityState!=='visible'||navigator.onLine===false||externalChange||localStorage.getItem(consent)!=='yes'||busy||syncStarting)return;if(Date.now()-lastForegroundCheck<10000)return;lastForegroundCheck=Date.now();resetRetry();if(revision!==null&&pending){clearTimeout(timer);void flush()}else void connectWorkspace(true,true)};
+ window.addEventListener('online',()=>{lastForegroundCheck=0;resumeSync()});window.addEventListener('studio-session-restored',resumeSync);
  action.onclick=()=>{if(confirmLeave())void connectWorkspace(false)};
  if(localStorage.getItem(consent)==='yes')void connectWorkspace(true);
 }

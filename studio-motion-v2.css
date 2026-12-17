@@ -54,3 +54,13 @@ body[data-ugc-motion=off] #view[data-module="Ajustes"] .settings-motion-preview>
 #view:is([data-module="Biblioteca"],[data-module="Clips"],[data-module="Productos"]) .local-media-preview :is(img,video){max-width:100%;object-fit:contain}
 #view .clip-play-trigger:focus-visible{outline:2px solid #82994c;outline-offset:3px}
 @media(max-width:650px){#view:is([data-module="AI Video Lab"],[data-module="Thumbnail Studio"],[data-module="Carousel Studio"]) :is(input:not([type=range]):not([type=checkbox]):not([type=color]),textarea,select){font-size:16px}#view:is([data-module="AI Video Lab"],[data-module="Thumbnail Studio"],[data-module="Carousel Studio"]) .vault-panel{padding:12px} }
+
+/* Native modal and progress feedback; persistent warnings remain visible. */
+body:not(.studio-locked) dialog[open]:not(.ugc-prompter){border:1px solid var(--shell-line,#dedfd6);border-radius:22px;max-width:min(680px,calc(100vw - 32px));max-height:85dvh;overflow:auto;overscroll-behavior:contain;box-shadow:0 24px 80px #1115}
+#view [aria-busy=true]{cursor:progress}
+#view progress{height:8px;border-radius:999px;overflow:hidden}
+#view progress::-webkit-progress-bar{background:#82994c25;border-radius:999px}
+#view progress::-webkit-progress-value{background:#82994c;border-radius:999px}
+#view progress::-moz-progress-bar{background:#82994c;border-radius:999px}
+#view [data-studio-feedback]{position:fixed;inset:auto 16px calc(env(safe-area-inset-bottom,0px) + 20px);margin-inline:auto;width:max-content;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:999px;background:#252525;color:white;box-shadow:0 8px 24px #0003;z-index:1000;pointer-events:none;font-size:13px}
+@media(max-width:650px){body:not(.studio-locked) dialog[open]:not(.ugc-prompter){margin:auto 0 0;width:100%;max-width:100%;max-height:85dvh;border-radius:22px 22px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));box-sizing:border-box}}

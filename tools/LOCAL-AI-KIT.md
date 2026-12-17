@@ -1,4 +1,4 @@
-# Local AI release — V11
+# Local AI release — V13
 
 ## MediaPipe Smart Cutout
 
@@ -27,14 +27,14 @@ Upstream model card: https://storage.googleapis.com/mediapipe-assets/Model%20Car
 
 ## Whisper — V12 browser beta
 
-An independent same-origin kit uses Transformers.js 3.8.1, CPU/WASM (one thread) and Xenova/whisper-tiny multilingual q8 at revision 5332fcc35e32a33b86612b9a57a89be7906102b1. The build-only commands are:
+An independent same-origin kit uses Transformers.js 3.8.1, CPU/WASM (one thread) and Xenova/whisper-base multilingual q8 at revision fe2c6a2f96fa5e8e931a3fdd87914c3e2a7945ae. The build-only commands are:
 
 ```sh
 node tools/prepare-local-whisper-kit.mjs && node tools/verify-local-whisper-kit.mjs
 ```
 
-The decoder is approximately 30.7 MB, above the Pages 25 MiB asset limit. Model files are split into 16 MiB fragments; each fragment and the reconstructed file are verified by SHA-256. Runtime files must independently satisfy the hosting limit. Only public runtime/model files are generated. Never commit them, use owner media in CI, or publish QA audio. The model card identifies Apache-2.0 for the ONNX conversion; retain original Whisper MIT and SDK/runtime notices. Review redistribution notices before publishing. Sources:
-- https://huggingface.co/Xenova/whisper-tiny/tree/5332fcc35e32a33b86612b9a57a89be7906102b1/onnx
+The decoder is approximately 53.7 MB, above the Pages 25 MiB asset limit. Model files are split into 16 MiB fragments; each fragment and the reconstructed file are verified by SHA-256. Runtime files must independently satisfy the hosting limit. Only public runtime/model files are generated. Never commit them, use owner media in CI, or publish QA audio. The model card identifies Apache-2.0 for the ONNX conversion; retain original Whisper MIT and SDK/runtime notices. Review redistribution notices before publishing. Sources:
+- https://huggingface.co/Xenova/whisper-base/tree/fe2c6a2f96fa5e8e931a3fdd87914c3e2a7945ae/onnx
 - https://huggingface.co/docs/transformers.js/v3.8.1/api/env
 - https://developers.cloudflare.com/pages/platform/limits/
 
@@ -43,3 +43,29 @@ The private Studio selects English or Spanish, decodes the selected narration, r
 QA must pass real recognition of locally generated synthetic speech in Chrome, not just mocked inference, before enabling the beta in a deployed kit. Test both languages and memory/timeout on physical iPhone/iPad before declaring device support. The existing Pages build may append both MediaPipe and Whisper preparation/verification commands only after authorized configuration inspection; no new project, routes, paid service or storage. Verify the published manifest and actual inference. Generated model and runtime assets are public, while the Studio and owner media remain private. A successful repository test is not a production deployment.
 
 Smart Cutout is still-image or selected-frame segmentation, not continuous video segmentation.
+
+
+## V13 combined static release and acceptance
+
+After confirming the actual existing Pages build output, append one command to the existing build (do not replace its existing steps). For a root output, the exact command is:
+
+```sh
+node tools/build-local-ai-release.mjs .
+```
+
+For another existing output directory, pass that directory instead of ".". It must already contain the public site's index.html. The builder prepares both kits in an isolated temporary directory, verifies their contents, and only replaces the two generated model directories once both have passed. It does not deploy or alter Cloudflare configuration. The existing build must use Node 22 or compatible. No credentials or additional infrastructure are needed for the build itself.
+
+After the existing production deployment, verify from the repository root:
+
+```sh
+node tools/check-live-local-ai-release.mjs
+```
+
+This checks the real domain's manifests and public asset HEAD responses. It never authenticates or uploads data. It is a hosting availability check, not an inference certification. If an HTML fallback is returned, do not mark the model installed. Actual tests of both models on physical iPhone and iPad are a separate release gate. The V13 CI branch generates both kits, tests English and Spanish recognition, checks SRT output, and decodes four aspect-ratio exports and one exported audio stream. No QA speech fixture is intended for production.
+
+V13 releases decoded preview resources and the audio context before local Whisper inference, then restores preview after completion. This reduces simultaneous resource usage but does not establish a measured memory reduction or mobile compatibility.
+
+### Spanish beta recognition acceptance
+The pinned FLEURS es_419 recording 10931675615482490825 is evaluated against its independently published reference transcript, not the previous synthetic greeting. Reference: https://huggingface.co/buckets/hf-audio/asr_leaderboard_multilingual/tree/facebook-omniASR-CTC-1B-v2/MODEL_facebook-omniASR-CTC-1B-v2_DATASET_hf-audio-open-asr-leaderboard-multilingual-datasets_fleurs_es_test.jsonl . Report word error rate and require at most 50% for this single beta smoke fixture, a valid timed SRT and a recognized anchor word. This is a minimum functionality gate, not an accuracy benchmark or certification of production transcription quality. Spanish captions require manual review; the model is imperfect. Keep the English regression and export gates independent.
+
+The Tiny model failed the unchanged Spanish WER gate at 53.3%. V13 now evaluates the larger multilingual Base q8 model in both languages with the same test fixtures and threshold. This is a candidate, not a verified improvement. The larger kit may increase download time and peak memory, especially on Safari; the 120 MiB total release bound and per-file chunk limits remain in force.

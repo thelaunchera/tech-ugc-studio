@@ -352,3 +352,26 @@ test('Studio preview refresh stays scoped and keeps existing draft replay on ifr
  assert.ok(sw.includes("url.origin!==self.location.origin"));
  assert.ok(sw.includes("fetch(request,{cache:'no-store'})"));
 });
+
+test('media kit preserves bilingual service defaults when owner settings are blank',async()=>{
+ const {textFields,spanishTextFields}=await import('../creator-settings-schema.js');
+ const settings=readFileSync('creator/settings.js','utf8');
+ const source=settings.match(/export function mediaKitFormats\(settings,language\)\{[^\n]+\}/)?.[0];
+ assert.ok(source);
+ const {mediaKitFormats}=await import('data:text/javascript,'+encodeURIComponent('const textFields='+JSON.stringify(textFields)+';const spanishTextFields='+JSON.stringify(spanishTextFields)+';'+source));
+ assert.equal(mediaKitFormats({},'en'),textFields.kitFormats);
+ assert.equal(mediaKitFormats({kitFormats:'  '},'en'),textFields.kitFormats);
+ assert.equal(mediaKitFormats({kitFormatsEs:''},'es'),spanishTextFields.kitFormatsEs);
+ assert.equal(mediaKitFormats({kitFormats:'Custom services'},'en'),'Custom services');
+ assert.equal(mediaKitFormats({kitFormatsEs:'Servicios propios'},'es'),'Servicios propios');
+ assert.ok(settings.includes("visible?(localized(s,key)||''):''"));
+});
+test('mobile media kit opens at top, keeps close accessible and excludes controls from print',()=>{
+ assert.match(html,/class="kit-toolbar kit-control"/);
+ assert.match(js,/if\(id==='kit'\).*?d\.scrollTop=0/);
+ assert.match(css,/#kit \.kit-toolbar\{position:sticky;top:0/);
+ assert.match(css,/body\.printing-kit #kit \.kit-control\{display:none!important\}/);
+ assert.ok(html.includes('settings.js?v=32')&&js.includes('./settings.js?v=32'));
+ assert.ok(html.includes('language.js?v=12')&&js.includes('./language.js?v=12'));
+ assert.ok(readFileSync('portfolio-preview-sync.js','utf8').includes("'kit-print.js'"));
+});

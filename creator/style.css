@@ -572,7 +572,9 @@ main>.hero.has-creator-portrait::after{background-color:transparent;filter:none}
 #photos #photoGrid:not(:empty){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2vw,24px);align-items:start;padding:0;overflow:visible}
 #photos #photoGrid .media-card{width:100%;max-width:none;min-width:0;margin:0;grid-column:auto}
 #photos #photoGrid .media-card img{display:block;width:100%;height:auto;max-height:none;aspect-ratio:auto;object-fit:contain;border-radius:14px}
-#photos #photoGrid .media-card:only-child{grid-column:1/-1;max-width:540px;justify-self:center}
+#photos #photoGrid .media-card:only-child{grid-column:auto;max-width:280px;justify-self:start}
 #photos .filters{flex-wrap:wrap;overflow:visible}
-@media(max-width:700px){#photos #photoGrid:not(:empty){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#photos #photoGrid .media-card:only-child{grid-column:1/-1;max-width:100%}}
-@media(max-width:380px){#photos #photoGrid:not(:empty){grid-template-columns:1fr}}
+@media(max-width:700px){#photos #photoGrid:not(:empty){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#photos #photoGrid .media-card:only-child{grid-column:auto;max-width:100%}}
+@media(max-width:380px){#photos #photoGrid:not(:empty){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+
+#photos #photoGrid .media-card img{aspect-ratio:4/5;object-fit:cover;max-height:340px}

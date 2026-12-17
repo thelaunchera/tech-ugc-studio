@@ -27,3 +27,18 @@
 #view[data-module="CRM"] .crm-pipeline-card{padding:12px;margin:8px 0;border:1px solid var(--shell-line);border-radius:12px;box-shadow:0 8px 20px -17px #18231890;overflow-wrap:anywhere}
 #view[data-module="CRM"] .crm-pipeline-card button{min-height:40px}
 @media(max-width:650px){#view[data-module="CRM"] .crm-pipeline-grid{grid-auto-columns:minmax(0,85%)}#view[data-module="Calendario"] .month{gap:3px}#view[data-module="Calendario"] .day{padding:3px}#view[data-module="Calendario"] .calendar-entry{font-size:11px;padding:4px;line-height:1.25}}
+
+/* Existing Settings and Email Studio controls; no new storage or sending paths. */
+#view[data-module="Ajustes"] section:has(>.settings-motion-preview){display:grid;gap:12px}
+#view[data-module="Ajustes"] section:has(>.settings-motion-preview)>label{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,1fr);align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--shell-line)}
+#view[data-module="Ajustes"] .settings-motion-preview{box-shadow:0 18px 32px -20px #263b25aa;overflow:hidden}
+#view[data-module="Ajustes"] .settings-motion-preview>span{transition:border-radius 180ms ease}
+#view[data-module="Ajustes"] [role=status]:empty{display:none}
+#view[data-module="Email Studio"] .email-studio-panel{display:grid;gap:12px;min-width:0;border-radius:20px;border:1px solid var(--shell-line);background:var(--shell-surface)}
+#view[data-module="Email Studio"] .email-studio-panel textarea{min-height:160px;line-height:1.6;resize:vertical}
+#view[data-module="Email Studio"] .email-studio-panel :is(input,select,textarea){max-width:100%;min-width:0}
+#view[data-module="Email Studio"] .email-studio-panel iframe{max-width:100%;border:1px solid var(--shell-line);border-radius:14px;background:white}
+#view[data-module="Email Studio"] .email-studio-panel [role=status]:empty{display:none}
+@media(max-width:650px){#view[data-module="Ajustes"] section:has(>.settings-motion-preview)>label{grid-template-columns:1fr;gap:5px}#view[data-module="Email Studio"] .email-studio-panel{padding:12px}#view[data-module="Email Studio"] .email-studio-panel :is(input,textarea,select){font-size:16px}}
+@media(prefers-reduced-motion:reduce){#view[data-module="Ajustes"] .settings-motion-preview>span{transition:none}}
+body[data-ugc-motion=off] #view[data-module="Ajustes"] .settings-motion-preview>span{transition:none}

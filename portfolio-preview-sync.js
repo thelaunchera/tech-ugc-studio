@@ -15,11 +15,11 @@ export async function readPublishedRelease(fetcher=fetch,origin=location.origin,
  return contentFingerprint(keys.join('|'));
 }
 export function mountPreviewSync(frame,{onStatus=()=>{},interval=60000}={}){
- let stopped=false,busy=false,loadedRelease='',pending='',manual=0,controller=null,restore=null,activePointer=false;
+ let stopped=false,busy=false,loadedRelease='',pending='',manual=0,controller=null,restore=null,activePointer=false,navigating=false,expectedURL='';
  const capture=()=>{try{const w=frame.contentWindow;return {x:w.scrollX,y:w.scrollY}}catch{return null}};
  const interacting=()=>{try{const d=frame.contentDocument;return activePointer||!!d.querySelector('dialog[open]')||[...d.querySelectorAll('video')].some(v=>!v.paused&&!v.ended)}catch{return false}};
- function navigate(revision){if(stopped||!frame.isConnected)return;restore=capture();activePointer=false;frame.src=previewURL(revision+'-'+(++manual));}
- const onLoad=()=>{try{const d=frame.contentDocument,w=frame.contentWindow;d.addEventListener('pointerdown',()=>{activePointer=true},true);for(const type of ['pointerup','pointercancel','lostpointercapture'])d.addEventListener(type,()=>{activePointer=false},true);w.addEventListener('blur',()=>{activePointer=false});const position=restore;restore=null;if(position){w.requestAnimationFrame(()=>w.scrollTo({left:position.x,top:position.y,behavior:'instant'}));}}catch{}};
+ function navigate(revision){if(stopped||!frame.isConnected)return;restore=capture();activePointer=false;navigating=true;expectedURL=previewURL(revision+'-'+(++manual));frame.src=expectedURL;onStatus('Actualizando vista publicada…');}
+ const onLoad=()=>{try{const d=frame.contentDocument,w=frame.contentWindow;if(w.location.href!==expectedURL)return;navigating=false;if(!d.querySelector('main#home')){loadedRelease='';onStatus('No se pudo cargar la vista publicada · reintento automático');return}if(loadedRelease)onStatus('Vista sincronizada con el portafolio publicado');d.addEventListener('pointerdown',()=>{activePointer=true},true);for(const type of ['pointerup','pointercancel','lostpointercapture'])d.addEventListener(type,()=>{activePointer=false},true);w.addEventListener('blur',()=>{activePointer=false});const position=restore;restore=null;if(position){w.requestAnimationFrame(()=>w.scrollTo({left:position.x,top:position.y,behavior:'instant'}));}}catch{}};
  frame.addEventListener('load',onLoad);
  async function check(){
   if(stopped||busy||document.visibilityState==='hidden'||!frame.isConnected)return;
@@ -28,9 +28,9 @@ export function mountPreviewSync(frame,{onStatus=()=>{},interval=60000}={}){
    const revision=await readPublishedRelease(fetch,location.origin,controller.signal);
    if(stopped)return;
    if(revision!==loadedRelease)pending=revision;else pending='';
-   if(pending&&!interacting()){loadedRelease=pending;pending='';navigate(loadedRelease+'-'+Date.now());onStatus('Vista sincronizada con el portafolio publicado');}
-   else if(pending)onStatus('Actualización disponible · se aplica al terminar de interactuar');
-   else onStatus('Vista sincronizada con el portafolio publicado');
+   if(pending&&!interacting()&&!navigating){loadedRelease=pending;pending='';navigate(loadedRelease+'-'+Date.now());}
+   else if(pending&&!navigating)onStatus('Actualización disponible · se aplica al terminar de interactuar');
+   else if(!navigating&&!pending)onStatus('Vista sincronizada con el portafolio publicado');
   }catch{if(!stopped)onStatus('Sin conexión para verificar la versión · se conserva la vista');}
   finally{clearTimeout(timeout);busy=false;controller=null;}
  }
@@ -38,6 +38,6 @@ export function mountPreviewSync(frame,{onStatus=()=>{},interval=60000}={}){
  const onVisible=()=>{if(document.visibilityState!=='hidden')void check()};
  const timer=setInterval(check,interval);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onVisible);document.addEventListener('visibilitychange',onVisible);
  // A unique initial navigation also covers browsers without an active service worker.
- navigate('initial-'+Date.now());void check();
+ void check().finally(()=>{if(!stopped&&!expectedURL)navigate('initial-'+Date.now())});
  return {refresh,dispose(){stopped=true;controller?.abort();clearInterval(timer);frame.removeEventListener('load',onLoad);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onVisible);document.removeEventListener('visibilitychange',onVisible);}};
 }

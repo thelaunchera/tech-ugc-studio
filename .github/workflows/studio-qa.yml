@@ -78,8 +78,10 @@ jobs:
               w,h=struct.unpack('>II',b[16:24])
               assert icon['sizes']==f'{w}x{h}', str(p)
           PY
-      - name: Render and decode a synthetic Reel in Chrome
-        run: node tests/video-lab-browser-smoke.mjs
+      - name: Render and decode synthetic videos in Chrome, including Full HD and audio
+        run: |
+          command -v ffprobe >/dev/null && command -v ffmpeg >/dev/null
+          UGC_EXPORT_QA=1 node tests/video-lab-browser-smoke.mjs
       - name: Verify local MediaPipe Smart Cutout with synthetic image
         if: github.event_name == 'pull_request' && (github.head_ref == 'ai-video-lab-v6-local-smart-cutout' || github.head_ref == 'ai-video-lab-v11-local-ai-release')
         run: |

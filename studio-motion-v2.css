@@ -1,0 +1,15 @@
+/* Shared motion refinement, private workspace only. */
+#view[data-module] { min-width:0; }
+#nav button { position:relative; }
+#nav button[aria-current=page]::after { content:""; position:absolute; inset-block:10px; inset-inline-start:3px; width:3px; border-radius:4px; background:currentColor; }
+#view :is(.calendar-agenda-card,.daily-item,.record-card,.storyboard-tile,.visual-feed-card,.product-card,.radar-card) { border:1px solid var(--shell-line,#dedfd6); background:var(--shell-surface,#fffdf9); color:var(--shell-ink,#263226); box-shadow:0 2px 4px #1823180b,0 16px 28px -23px #18231890; }
+#view :is(.record-toolbar,.calendar-controls,.visual-planner-controls,.prompter-controls,.creator-preview-controls) { padding:8px; border:1px solid var(--shell-line,#dedfd6); border-radius:14px; background:var(--shell-surface,#fffdf9); }
+#view :is(.board,.visual-feed,.product-catalog,.creator-panels) > * { min-width:0; }
+#view :is(.record-detail,.portfolio-page) details[open] { box-shadow:0 6px 18px -14px #18231880; }
+#view input[type=range] { min-height:36px; }
+#view progress { accent-color:#82994c; max-width:100%; }
+#view [role=tab]:focus-visible,#nav button:focus-visible { outline:2px solid #82994c; outline-offset:2px; }
+@media(prefers-reduced-motion:no-preference){body:not([data-ugc-motion=off]) #view[data-motion-enter] { animation:studio-module-enter 240ms cubic-bezier(.2,.8,.2,1) both; } body:not([data-ugc-motion=off]) #nav button[aria-current=page]::after { animation:studio-indicator-in 220ms ease-out both; }}
+@keyframes studio-module-enter { from { opacity:.65; translate:0 5px; } to { opacity:1; translate:0 0; } }
+@keyframes studio-indicator-in { from { scale:1 .3; opacity:.3; } to { scale:1 1; opacity:1; } }
+@media(max-width:650px){#view :is(.record-toolbar,.calendar-controls,.visual-planner-controls,.prompter-controls,.creator-preview-controls){padding:6px;gap:6px}#view :is(.record-toolbar,.calendar-controls,.visual-planner-controls) select{min-width:0;max-width:100%}#view .lane{min-width:0}#view .visual-feed-card{overflow:hidden}}

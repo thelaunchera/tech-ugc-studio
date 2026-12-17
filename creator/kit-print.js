@@ -1,0 +1,1 @@
+document.getElementById('kitPrint')?.addEventListener('click',()=>{document.body.classList.add('printing-kit');window.print()});window.addEventListener('afterprint',()=>document.body.classList.remove('printing-kit'));

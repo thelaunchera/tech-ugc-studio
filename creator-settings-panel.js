@@ -1,7 +1,7 @@
 import {verifyPublishedShowcase,settingsEqual} from './creator-cover-verification.js?v=2';
 import {privatePhotoPicker} from './private-photo-picker.js?v=2';
 import {portfolioCategories,galleryOptions,galleryDefaults,socialFields,textFields,spanishTextFields,colors,fonts,sections,ranges,validateCreatorSettings,resolveHeroDesign,seasonalCollections,heroElementTypes,validateHeroElements,resolveHeroElement,textureTypes,appearanceTargets,texturePresets} from './creator-settings-schema.js?v=portfolio35';
-import {createDriveMediaClient,portfolioPhotoAccept,isPortfolioPhoto,preparePortfolioPhoto} from './drive-media-client.js?v=upload-recovery-5';
+import {createDriveMediaClient,portfolioPhotoAccept,isPortfolioPhoto,preparePortfolioPhoto} from './drive-media-client.js?v=ios-media-2';
 export function mountCreatorSettings(root,{frame,onPublished=()=>{}}){
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
  const panel=el('details');panel.open=true;panel.className='portfolio-page';panel.append(el('summary','Diseño y ajustes de Dailin Creates'),el('p','Los cambios se previsualizan en el portafolio original. Solo se hacen públicos después de aprobarlos.'));

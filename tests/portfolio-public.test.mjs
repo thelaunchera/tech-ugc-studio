@@ -80,7 +80,10 @@ test('private work and hidden media kit metrics are not exported',()=>{
  assert.doesNotMatch(html,/Private sample 123|private\.mp4|PRIVATE-METRIC-123|PRIVATE-RATE-123/);
  const visible=renderPortfolioPage({...draft,showStats:true,showRates:true});
  assert.match(visible,/PRIVATE-METRIC-123/);
- assert.match(visible,/PRIVATE-RATE-123/);
+ assert.doesNotMatch(visible,/PRIVATE-RATE-123/);
+ assert.match(visible,/01 \/ Creator/);
+ assert.match(visible,/06 \/ Let’s collaborate/);
+ assert.doesNotMatch(renderPortfolioPage({...draft,showRates:true},{preview:true}),/PRIVATE-RATE-123/);
  const noPeriod=renderPortfolioPage({...draft,showStats:true,statsPeriod:''});
  assert.doesNotMatch(noPeriod,/PRIVATE-METRIC-123/);
 });

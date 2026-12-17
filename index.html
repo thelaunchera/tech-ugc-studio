@@ -572,7 +572,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
    }
    localStorage.setItem(version,String(remote.revision));localStorage.setItem(consent,'yes');localStorage.setItem(dirtyKey,'no');
    return true;
-  }catch{say('No se pudo comprobar la nube. Tus registros locales se conservan.');return false}
+  }catch(err){const code=err?.code;const name=err?.name;if(name==='QuotaExceededError')say('Almacenamiento local lleno. No se reemplazaron registros sin una copia de seguridad.');else if(code==='SESSION_EXPIRED')say('La sesión de registros venció. Tus datos locales se conservan.');else if(code==='CONFLICT')say('Otra sesión modificó los registros. Tus datos locales se conservan.');else say('No se pudo leer o validar los registros de la nube. Tus datos locales se conservan.');return false}
   finally{syncStarting=false;action.disabled=false}
  };
  // Best-effort early flush when iOS backgrounds the page; local drafts remain authoritative until acknowledged.
@@ -582,6 +582,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
  const resumeSync=()=>{if(document.visibilityState!=='visible'||navigator.onLine===false||externalChange||localStorage.getItem(consent)!=='yes'||busy||syncStarting)return;if(Date.now()-lastForegroundCheck<10000)return;lastForegroundCheck=Date.now();resetRetry();if(revision!==null&&pending){clearTimeout(timer);void flush()}else void connectWorkspace(true,true)};
  window.addEventListener('online',()=>{lastForegroundCheck=0;resumeSync()});window.addEventListener('studio-session-restored',resumeSync);
  action.onclick=()=>{if(confirmLeave())void connectWorkspace(false)};
+ const checkCloud=document.createElement('button');checkCloud.type='button';checkCloud.textContent='Comprobar registros de la nube';checkCloud.onclick=async()=>{if(!confirmLeave())return;checkCloud.disabled=true;try{if(await refreshRecords()){location.reload()}}finally{checkCloud.disabled=false}};records.append(checkCloud);
  if(localStorage.getItem(consent)==='yes')void connectWorkspace(true);
 }
 const menu=document.querySelector('#nav-toggle');
@@ -596,12 +597,12 @@ const refreshButton=document.querySelector('#studio-refresh'),refreshStatus=docu
 refreshButton.onclick=async()=>{saveScroll();
  if(!confirmLeave())return;
  if(active==='Portfolio'&&!confirm('Guarda el borrador y termina cualquier subida de archivos antes de actualizar. ¿Continuar?'))return;
- refreshButton.disabled=true;refreshStatus.textContent='Comprobando actualizaciones…';
+ refreshButton.disabled=true;refreshStatus.textContent='Actualizando aplicación · registros locales conservados…';
  try{
-  if(!await refreshRecords()){refreshStatus.textContent='Actualización detenida; tus datos se conservan.';return}
-  if('serviceWorker' in navigator){try{const registration=await navigator.serviceWorker.getRegistration();if(registration)await registration.update()}catch{}}
-  navigationStorage.setItem('ugc-active',active);
-  sessionStorage.setItem('ugc-last-refresh',new Date().toISOString());
+  // Reload the application independently of cloud access. Saved local records are never replaced by this button.
+  if('serviceWorker' in navigator){try{void navigator.serviceWorker.getRegistration().then(registration=>registration?.update()).catch(()=>{})}catch{}}
+  try{navigationStorage.setItem('ugc-active',active)}catch{}
+  try{sessionStorage.setItem('ugc-last-refresh',new Date().toISOString())}catch{}
   const url=new URL(location.href);url.searchParams.set('_refresh',String(Date.now()));location.replace(url.href);
  }catch{refreshStatus.textContent='No se pudo actualizar. Intenta nuevamente.'}
  finally{refreshButton.disabled=false}

@@ -69,3 +69,6 @@ body:not(.studio-locked) dialog[open]:not(.ugc-prompter){border:1px solid var(--
 #view .studio-tool-loading::before{content:"";width:16px;height:16px;flex:none;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%}
 @media(prefers-reduced-motion:no-preference){body:not([data-ugc-motion=off]) #view .studio-tool-loading::before{animation:studio-load-spin .8s linear infinite}}
 @keyframes studio-load-spin{to{transform:rotate(360deg)}}
+
+main > [data-studio-feedback]:not([hidden]){position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);left:50%;transform:translateX(-50%);z-index:999;max-width:calc(100vw - 36px);padding:10px 16px;background:#252525;color:white;border-radius:999px;box-shadow:0 4px 18px #0002;font-size:13px;pointer-events:none;text-align:center}
+main > [data-studio-feedback][hidden]{display:none!important}

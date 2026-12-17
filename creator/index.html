@@ -34,6 +34,11 @@
  main>.hero.has-creator-portrait .hero-service-pill{min-height:44px;padding:6px 8px;gap:4px;font-size:clamp(10px,2.9vw,12px);white-space:nowrap;box-shadow:none;background:transparent;border-color:#34453130}
  main>.hero.has-creator-portrait .hero-service-pill span{font-size:12px}
  main>.hero.has-creator-portrait[data-hero-sync=true] .hero-minimal-actions{grid-area:4/1;gap:2px;padding:10px 0 4px;margin:0}
+ /* Independent phone positioning uses the same non-overlapping rows, without altering saved offsets. */
+ main>.hero.has-creator-portrait[data-hero-sync=false]{grid-template-rows:auto auto auto auto;row-gap:0;min-height:0;padding:22px 12px 24px;align-items:start}
+ main>.hero.has-creator-portrait[data-hero-sync=false] .hero-copy{grid-area:1/1;align-self:start;min-width:0;padding:0 4px;margin:0}
+ main>.hero.has-creator-portrait[data-hero-sync=false] .hero-photo{grid-area:2/1;align-self:center;justify-self:center;width:min(86%,390px);height:clamp(220px,76cqw,340px);margin:0 auto;overflow:visible}
+ main>.hero.has-creator-portrait[data-hero-sync=false] .hero-minimal-actions{grid-area:4/1;gap:2px;padding:10px 0 4px;margin:0}
  main>.hero.has-creator-portrait .hero-minimal-actions a.hero-explore{min-height:44px;min-width:0;padding:10px 22px;font-size:14px}
  main>.hero.has-creator-portrait .hero-minimal-actions .hero-socials a{min-width:44px;min-height:44px}
  main>.hero.has-creator-portrait::after{height:14px;bottom:-1px;background:var(--paper,#faf8f3);clip-path:polygon(0 42%,2% 49%,5% 29%,8% 45%,12% 38%,15% 58%,18% 34%,22% 41%,25% 25%,29% 48%,33% 37%,36% 54%,40% 31%,43% 44%,48% 28%,51% 51%,55% 38%,58% 60%,62% 35%,66% 42%,69% 26%,73% 49%,77% 34%,81% 51%,84% 40%,88% 58%,92% 33%,96% 48%,100% 37%,100% 100%,0 100%);filter:none}

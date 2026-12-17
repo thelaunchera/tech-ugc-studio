@@ -231,6 +231,28 @@ body>header .header-actions button{font-size:12px;padding:8px 10px;min-height:44
 .dark .project-hub-state[data-state="Completado"]{background:#294b38;color:#d0f0d5}.dark .project-hub-state[data-state="En revisión"]{background:#554727;color:#ffe5a7}.dark .project-hub-state[data-state="Cambios solicitados"]{background:#583b33;color:#ffded2}
 @media(max-width:700px){.project-hub-nav,.project-hub-tabs,.project-hub-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.project-hub-task{padding:12px}.project-hub-task button,.project-hub-task .project-hub-open{max-width:100%}}
 @media(max-width:360px){.project-hub-filters{grid-template-columns:1fr}.project-hub-task button,.project-hub-task .project-hub-open{width:100%;justify-content:center;margin-right:0}}
+
+/* Motion-inspired private workspace refresh: presentation only. */
+body:not(.studio-locked) #nav{background:#34452d!important;border-color:#34452d!important}
+body:not(.studio-locked) #nav:before{color:#d5f36b!important}
+body:not(.studio-locked) #nav .nav-group{color:#d7dfce!important}
+body:not(.studio-locked) #nav button.active{background:#d5f36b!important;color:#191919!important;border-color:#d5f36b!important}
+body:not(.studio-locked) #nav button:hover:not(.active){background:#46583e!important;color:white!important}
+#view .home-intro{background:#34452d!important;color:#fff!important;border-color:#34452d!important;border-radius:22px}
+#view .home-intro h2,#view .home-intro p{color:#fff!important}
+#view .home-intro>p:first-child{color:#d5f36b!important}
+#view .home-quick button:first-child{background:#d5f36b!important;color:#191919!important;border-color:#d5f36b!important}
+#view .home-summary>div,#view .project-hub-metrics button{border-radius:18px;border-color:transparent!important;color:#191919!important}
+#view .home-summary>div:nth-child(4n+1),#view .project-hub-metrics button:nth-child(4n+1){background:#d5f36b!important}
+#view .home-summary>div:nth-child(4n+2),#view .project-hub-metrics button:nth-child(4n+2){background:#c9b9f4!important}
+#view .home-summary>div:nth-child(4n+3),#view .project-hub-metrics button:nth-child(4n+3){background:#ffb7a9!important}
+#view .home-summary>div:nth-child(4n+4),#view .project-hub-metrics button:nth-child(4n+4){background:#e1e7d5!important}
+#view .home-summary>div strong,#view .home-summary>div span,#view .project-hub-metrics button span,#view .project-hub-metrics button strong{color:#191919!important}
+#view .workspace-tabs button[aria-selected=true],#view .academy-tabs button[aria-selected=true],#view .project-hub-tabs button[aria-pressed=true]{background:#d5f36b!important;color:#191919!important;border-color:#82994c!important}
+#view .project-hub progress{accent-color:#82994c}
+#view .workspace-tabs button,#view .home-quick button,#view .project-hub-metrics button{transition:box-shadow .16s ease,transform .16s ease}
+@media(hover:hover){#view .home-quick button:hover,#view .project-hub-metrics button:hover{box-shadow:0 4px 12px #19191922;transform:translateY(-1px)}}
+@media(prefers-reduced-motion:reduce){#view .workspace-tabs button,#view .home-quick button,#view .project-hub-metrics button{transition:none;transform:none!important}}
 </style></head><body class="studio-locked"><section id="studio-entry" aria-labelledby="entry-title"><img class="entry-logo" src="./assets/brand/logo-claro.png" width="720" height="230" alt="Tech UGC Studio"><h1 id="entry-title">Tu espacio privado</h1><p>Accede con un código enviado a tu correo.</p><form><label for="owner-email">Correo electrónico<input id="owner-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required></label><label id="owner-code-label" for="owner-code" hidden>Código de 6 dígitos<input id="owner-code" name="code" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" disabled></label><p role="status" aria-live="polite">Comprobando tu sesión…</p><button type="submit" disabled>Enviar código</button><div class="entry-actions"><button id="owner-resend" type="button" hidden>Volver a enviar</button><button id="owner-back" type="button" hidden>Cambiar correo</button></div></form><p class="entry-caption">Acceso privado · Tus borradores se conservan en este dispositivo.</p><noscript>Activa JavaScript para acceder.</noscript></section><header hidden inert><small>CREATOR WORKSPACE · 2027</small><img class="brand-logo light-logo" src="./assets/brand/logo-claro.png" width="720" height="230" alt="Tech UGC Studio"><img class="brand-logo dark-logo" src="./assets/brand/logo-oscuro.png" width="720" height="230" alt="" aria-hidden="true"><h1 class="visually-hidden">Tech UGC Studio</h1><div>Making tech feel human.</div><div class="header-actions"><button id="nav-toggle" aria-controls="nav" aria-expanded="false" type="button">☰ Menú</button><button id="studio-refresh" type="button">↻ Refresh Studio</button><span id="studio-refresh-status" role="status" aria-live="polite" style="align-self:center;font-size:12px"></span><button id="theme" type="button">◐ Apariencia</button><button id="studio-signout" type="button">Cerrar sesión</button></div></header><main hidden inert><p class="muted">GitHub Studio · funciona sin AppDeploy. Los datos se guardan en este dispositivo, no en el repositorio. Usa Ajustes → Copias de seguridad antes de cambiar de teléfono.</p><nav id="nav"></nav><div id="view"></div></main><script type="module">
 import starter from "./starter-data.js";
 import {mountSceneSequence} from "./storyboard-sequence.js";

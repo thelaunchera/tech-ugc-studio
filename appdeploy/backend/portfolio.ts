@@ -72,7 +72,7 @@ function visibleProfile(profile:Profile):Profile{
  if(!p.showSocial){p.instagram='';p.tiktok='';p.youtube='';p.linkedin='';}
  if(!p.showMediaKit){p.formats='';p.rates='';p.terms='';p.stats='';p.statsPeriod='';}
  else{
-  if(!p.showRates)p.rates='';
+  p.rates='';p.showRates=false;
   if(!p.showStats){p.stats='';p.statsPeriod='';}
  }
  return p;

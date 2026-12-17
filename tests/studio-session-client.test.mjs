@@ -98,7 +98,7 @@ test('Automatic sync only resumes after consent and matching server snapshot',()
 
 test('optional portfolio editor cannot block initial authentication',()=>{const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.doesNotMatch(html,/import \{mountCreatorSettings\} from/);assert.match(html,/import\('\.\/creator-settings-panel\.js\?v=portfolio\d+'\)/);assert.match(html,/El resto del Studio sigue disponible/);const gate=readFileSync(new URL('../studio-owner-access.js',import.meta.url),'utf8');assert.match(gate,/Tu sesión está activa, pero el Studio no pudo cargar/);assert.match(gate,/event\.persisted&&!busy/);});
 
-test('creative tools load independently of authentication',()=>{const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');for(const name of ['academy-practice','video-skills','delivery-tools','campaign-builder','resource-vault']){assert.ok(!html.split('\n').some(line=>line.startsWith('import ')&&line.includes('./'+name+'.js')));assert.ok(html.includes("import('./"+name+".js?v="+(["delivery-tools","video-skills","campaign-builder"].includes(name)?"4":["resource-vault","academy-practice"].includes(name)?"3":"2")+"')"))}assert.match(html,/optionalMount/)});
+test('creative tools load independently of authentication',()=>{const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');for(const name of ['academy-practice','video-skills','delivery-tools','campaign-builder','resource-vault']){assert.ok(!html.split('\n').some(line=>line.startsWith('import ')&&line.includes('./'+name+'.js')));assert.ok(html.includes("import('./"+name+".js?v="+(name==="campaign-builder"?"5":["delivery-tools","video-skills"].includes(name)?"4":["resource-vault","academy-practice"].includes(name)?"3":"2")+"')"))}assert.match(html,/optionalMount/)});
 
 test('dashboard exposes all five creative tools directly',()=>{const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');const hub=html.slice(html.indexOf("const creativeHub="),html.indexOf("const learning=academyProgress"));for(const title of ['Video Skills Studio','Campaign Builder','Creative Resource Vault','Client Delivery','Creator Academy Pro'])assert.ok(hub.includes(title));assert.ok(hub.includes('navigateTo(module)'));assert.ok(hub.includes("academyTab='learning'"));});
 
@@ -135,3 +135,6 @@ test('Unchanged large workspace uses a small revision-checked no-op patch',async
  await client.readWorkspace();
  assert.equal((await client.saveWorkspace(payload,8)).revision,9);
 });
+
+import {freshWarmup,warmupElapsed,warmupReport} from '../editugc-warmup.js';
+test('EditUGC warm-up is inactive by default and has seven independent report days',()=>{const w=freshWarmup();assert.equal(w.enabled,false);assert.equal(w.approved,false);assert.equal(w.days.length,7);w.days[0].minutes[0]=20;assert.equal(w.days[1].minutes[0],0);assert.equal(warmupElapsed({startedAt:1000},61000),60);assert.match(warmupReport(w.days[0],1),/Instagram: 20 min/);assert.match(warmupReport(w.days[0],1),/1\/7/)});

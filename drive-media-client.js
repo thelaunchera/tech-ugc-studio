@@ -28,17 +28,23 @@ export async function preparePortfolioVideo(file){
 export const portfolioPhotoTargetBytes=768*1024;
 export async function preparePortfolioPhoto(file){
  if(!isPortfolioPhoto(file)||!file.size)throw Error('Selecciona una fotografía JPG, PNG, WebP o HEIC.');
+ // Files on iOS can omit the MIME type or label images as generic bytes.
+ const header=new Uint8Array(await file.slice(0,12).arrayBuffer());
+ const ascii=(start,end)=>String.fromCharCode(...header.slice(start,end));
+ const detected=header[0]===255&&header[1]===216&&header[2]===255?'image/jpeg':header[0]===137&&ascii(1,4)==='PNG'?'image/png':ascii(0,4)==='RIFF'&&ascii(8,12)==='WEBP'?'image/webp':'';
+ if(detected&&file.type!==detected)file=new File([file],file.name,{type:detected,lastModified:file.lastModified});
  const supported=['image/jpeg','image/png','image/webp'].includes(file.type),max=3*1048576;
+ if(supported&&!detected)throw Error('El contenido de la foto no coincide con JPG, PNG o WebP.');
  if(supported&&file.size<=portfolioPhotoTargetBytes)return file;
  if(file.size>50*1048576)throw Error('La foto original supera 50 MB. Usa una copia más pequeña.');
  if(typeof document==='undefined'||typeof Image==='undefined'){if(supported&&file.size<=max)return file;throw Error('No se pudo preparar esta foto en el dispositivo.')}
  const source=URL.createObjectURL(file),img=new Image();let best=supported&&file.size<=max?file:null;
  try{
-  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('No se pudo abrir esta foto. Exporta una copia JPG desde Fotos e inténtalo de nuevo.'));img.src=source});
+  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('La foto tardó demasiado en abrir. Conserva el original y prueba una copia JPG o PNG.')),20000);img.onload=()=>{clearTimeout(timer);resolve()};img.onerror=()=>{clearTimeout(timer);reject(Error('No se pudo abrir esta foto. Exporta una copia JPG desde Fotos e inténtalo de nuevo.'))};img.src=source});
   if(!img.naturalWidth||!img.naturalHeight)throw Error('No se pudo leer la fotografía.');
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)throw Error('No se pudo preparar la foto.');
   // Retain alpha in PNG/WebP originals. Safari may return PNG when WebP encoding is unavailable.
-  const transparent=/png|webp/i.test(file.type||file.name),mime=transparent?'image/webp':'image/jpeg';
+  const transparent=/png|webp/i.test(file.type+' '+file.name),mime=transparent?'image/webp':'image/jpeg';
   for(const edge of [1800,1500,1200,1000,800]){
    const scale=Math.min(1,edge/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));ctx.drawImage(img,0,0,canvas.width,canvas.height);
    for(const quality of [.9,.82,.74]){
@@ -99,7 +105,7 @@ export function createDriveMediaClient({apiOrigin,getToken,sessionMode=false,req
    if(isPortfolioPhoto(file))file=await preparePortfolioPhoto(file);
    else if(portfolioVideoMime(file))file=await preparePortfolioVideo(file);
    if(!(file instanceof Blob)||!file.name||file.size<1||file.size>16777216||!['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/quicktime','video/webm'].includes(file.type))throw Error('Selecciona una foto o video compatible de hasta 16 MiB.');
-   onProgress({phase:'uploading',percent:5});
+   if(signal?.aborted)throw Error('Subida cancelada antes de enviar el archivo.');onProgress({phase:'uploading',percent:5});
    const controller=new AbortController();const cancel=()=>controller.abort();if(signal?.aborted)cancel();else signal?.addEventListener('abort',cancel,{once:true});const timer=setTimeout(cancel,90000);try{
    const response=await request(new URL('/v1/media/native',base),{method:'POST',headers:{...await authHeaders(),'Content-Type':file.type,'X-Media-Name':encodeURIComponent(file.name)},body:file,signal:controller.signal,credentials:sessionMode?'include':'omit',redirect:'error',cache:'no-store'});
    if(!response.ok)throw Error(response.status===401?'Inicia sesión':response.status===413?'La biblioteca alcanzó su límite de espacio o el archivo es demasiado grande':response.status===400?'El servidor rechazó el formato o tamaño del archivo':response.status===403?'El servidor rechazó el origen de la solicitud':response.status===404?'Ruta de subida no disponible':response.status===503?'Servicio de archivos temporalmente no disponible':'No se pudo guardar el archivo (HTTP '+response.status+').');

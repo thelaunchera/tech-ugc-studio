@@ -14,3 +14,8 @@ export function recoveryPlan({enabled,localRevision,localRecords,remote,dirty}){
  if(dirty===false&&typeof localRevision==='string'&&/^\d+$/.test(localRevision)&&Number.isSafeInteger(Number(localRevision))&&Number(localRevision)<revision)return 'download';
  return 'review';
 }
+
+export function workspaceRetryDelay(attempt){return Number.isInteger(attempt)&&attempt>=0&&attempt<4?Math.min(30000,2000*2**attempt):null}
+export function mayRefreshWorkspace(module,{unsaved=false,saving=false,focused=false}={}){
+ return !unsaved&&!saving&&!focused&&['Dashboard','Notificaciones','Integraciones','Ajustes'].includes(module);
+}

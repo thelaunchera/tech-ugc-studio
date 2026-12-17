@@ -16,7 +16,7 @@ export function mountStudioEntry({session,initialize}){
  const lock=()=>{conceal();reset();message('Inicia sesión para entrar en tu espacio privado.');};
  const unlock=()=>{
   if(!initialized){try{initialize(session,lock);initialized=true;}catch{conceal();retry.hidden=false;message('Tu sesión está activa, pero el Studio no pudo cargar. Reintenta sin pedir otro código.');return false;}}
-  unlocked=true;entry.hidden=true;for(const node of workspace){node.hidden=false;node.inert=false}document.body.classList.remove('studio-locked');message('');
+  unlocked=true;entry.hidden=true;for(const node of workspace){node.hidden=false;node.inert=false}document.body.classList.remove('studio-locked');message('');window.dispatchEvent(new Event('studio-session-restored'));
  };
  async function restore(){
   if(busy)return;

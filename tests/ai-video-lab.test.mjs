@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {normalizePlan,makePlan,frameAt,styleFor,chooseMime,extensionFor,STYLES} from '../ai-video-lab.js';
+import {normalizePlan,makePlan,frameAt,styleFor,chooseMime,extensionFor,STYLES,createExportRecorder} from '../ai-video-lab.js';
 import {builtInSkills} from '../video-skills.js';
 const plan=()=>normalizePlan({title:'Hair ritual',skillId:'reels-glass-edit',style:'glass',scenes:[{title:'First',seconds:2},{title:'Second',seconds:3,caption:'Real description',motion:'pan'}]});
 test('all existing video skills generate bounded scene plans with their own shot directions',()=>{
@@ -15,7 +15,7 @@ test('JSON validation bounds scenes and duration, ignores external code or arbit
  assert.equal(p.background,'#171717');assert.equal(p.style,'editorial');assert.equal(p.scenes[0].title,'x');assert.equal(p.scenes[0].motion,'zoom');assert.ok(!('remote'in p));assert.ok(!('src'in p.scenes[0]));
 });
 test('MP4 preferred when supported, WebM fallback is labeled accurately',()=>{assert.equal(extensionFor(chooseMime({isTypeSupported:t=>t==='video/mp4'})),'mp4');assert.equal(extensionFor(chooseMime({isTypeSupported:t=>t==='video/webm'})),'webm');assert.equal(chooseMime({isTypeSupported:()=>false}),'');assert.equal(extensionFor('application/octet-stream'),'')});
-test('lab mounts only in authenticated Studio, not public portfolio',()=>{const html=readFileSync('index.html','utf8');assert.match(html,/if\(active==='AI Video Lab'\)\{optionalMount\(view,\(\)=>import\('\.\/ai-video-lab\.js\?v=16'\)/);assert.match(html,/onDispose:fn=>mediaDisposers\.add\(fn\)/);assert.doesNotMatch(readFileSync('creator/index.html','utf8'),/ai-video-lab\.js/);assert.ok(html.indexOf("if(active==='AI Video Lab')")>html.indexOf('function startStudio(session,lock)'))});
+test('lab mounts only in authenticated Studio, not public portfolio',()=>{const html=readFileSync('index.html','utf8');assert.match(html,/if\(active==='AI Video Lab'\)\{optionalMount\(view,\(\)=>import\('\.\/ai-video-lab\.js\?v=17'\)/);assert.match(html,/onDispose:fn=>mediaDisposers\.add\(fn\)/);assert.doesNotMatch(readFileSync('creator/index.html','utf8'),/ai-video-lab\.js/);assert.ok(html.indexOf("if(active==='AI Video Lab')")>html.indexOf('function startStudio(session,lock)'))});
 
 test('V1 plans migrate without requiring effects or changing duration',()=>{const p=plan();assert.equal(p.version,2);assert.equal(p.duration,5);assert.deepEqual(p.scenes[0].effects,[]);assert.equal(p.scenes[0].focusX,.5);assert.equal(p.soundFX,false)});
 test('normalizes V2 properties, supports short photo cuts and drops unknown effects',()=>{const p=normalizePlan({mode:'energy',skillIds:['one','two','one'],bpm:125,soundFX:true,scenes:[{seconds:.5,effects:['photo','photo','punch','untrusted'],focusX:7,endX:-1,start:5,role:'product'}]});assert.equal(p.duration,.5);assert.deepEqual(p.skillIds,['one','two']);assert.deepEqual(p.scenes[0].effects,['photo','punch']);assert.equal(p.scenes[0].focusX,1);assert.equal(p.scenes[0].endX,0);assert.equal(p.scenes[0].start,5)});
@@ -25,3 +25,5 @@ test('Thumbnail Studio remains private and accepts rendered video handoff',()=>{
 test('original cover handoff preserves selected source and position without rendered captions',()=>{const lab=readFileSync('ai-video-lab.js','utf8');assert.match(lab,/Create Cover · archivo original/);assert.match(lab,/originalTime:\(f.scene.start\|\|0\)\+f.local/)});
 
 test('video recovery checkpoints keep private edits and media in IndexedDB',()=>{const s=readFileSync('ai-video-lab.js','utf8');assert.match(s,/__ugc_video_lab_recovery_v1__/);assert.match(s,/await localFiles\(recoveryId,job.snapshot\)/);assert.match(s,/script:voiceScript.value/);assert.match(s,/srt:srt.value/);assert.match(s,/await localFiles\(id,\{\.\.\.captureRecovery\(\),plan:snapshot\}\)/);assert.match(s,/saved.baseUpdatedAt/);assert.match(s,/document.removeEventListener\('visibilitychange',checkpoint\)/)});
+
+test('export recorder falls back if a supported encoder fails to initialize without mislabeling its container',()=>{const stream={};class Recorder{static isTypeSupported(t){return t==='video/mp4'||t==='video/webm'}constructor(s,options){if(options.mimeType==='video/mp4')throw Error('unavailable');this.stream=s;this.options=options}}const out=createExportRecorder(stream,{quality:1080,hasAudio:true,Recorder});assert.equal(out.stream,stream);assert.equal(out.options.mimeType,'video/webm');assert.equal(out.options.videoBitsPerSecond,6000000);assert.equal(out.options.audioBitsPerSecond,128000);assert.throws(()=>createExportRecorder(stream,{Recorder:class {static isTypeSupported(){return false}}}));});

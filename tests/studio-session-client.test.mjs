@@ -70,7 +70,7 @@ test('Private entry stays locked on failed readiness; email is editable and vali
  form.append=node=>assert.equal(node,retry);entry.querySelector=s=>map[s];const classes=new Set();
  const oldDocument=globalThis.document,oldWindow=globalThis.window;
  globalThis.document={createElement:()=>retry,querySelector:s=>({'#studio-entry':entry,'body > header':header,'body > main':main})[s],body:{classList:{add:s=>classes.add(s),remove:s=>classes.delete(s)}},addEventListener:(n,f)=>{events[n]=f}};
- globalThis.window={addEventListener:(n,f)=>{events[n]=f}};
+ let restoredEvents=0;globalThis.window={addEventListener:(n,f)=>{events[n]=f},dispatchEvent:e=>{if(e.type==='studio-session-restored')restoredEvents++}};
  let initialized=0,sendCalls=0,verifyCalls=0,authenticated=false;
  const tick=()=>new Promise(resolve=>setImmediate(resolve));
  try{
@@ -83,7 +83,7 @@ test('Private entry stays locked on failed readiness; email is editable and vali
   assert.equal(sendCalls,1);assert.equal(initialized,0);assert.equal(codeLabel.hidden,false);
   otp.value='123456';
   await form.events.submit({preventDefault(){}});
-  assert.equal(verifyCalls,1);assert.equal(initialized,1);assert.equal(main.hidden,false);assert.equal(entry.hidden,true);
+  assert.equal(verifyCalls,1);assert.equal(initialized,1);assert.equal(main.hidden,false);assert.equal(entry.hidden,true);assert.equal(restoredEvents,1);
  }finally{globalThis.document=oldDocument;globalThis.window=oldWindow}
 });
 

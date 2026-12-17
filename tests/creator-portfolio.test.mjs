@@ -315,3 +315,9 @@ test('public settings readback checks all public fields but redacts hidden priva
  await assert.rejects(verifyPublishedShowcase({},mock({...publicSettingsSnapshot(expected),paper:'#000000'}),undefined,expected),/settings differ/);
  const panel=readFileSync('creator-settings-panel.js','utf8');assert.ok(panel.includes('settingsEqual(latest,published)'));assert.ok(panel.includes('Usar como portada de campaña'));assert.ok(panel.includes('La última lista disponible se conserva'));
 });
+
+ test('campaign thumbnail window stays bounded and includes the selected piece',async()=>{
+ const {thumbnailWindow}=await import('../creator/media-experience.js');
+ assert.deepEqual(thumbnailWindow(0,0),[]);assert.deepEqual(thumbnailWindow(3,2),[0,1,2]);assert.deepEqual(thumbnailWindow(100,0),[0,1,2,3,4]);assert.deepEqual(thumbnailWindow(100,50),[48,49,50,51,52]);assert.deepEqual(thumbnailWindow(100,99),[95,96,97,98,99]);assert.equal(thumbnailWindow(100,10,200).length,9);
+ assert.ok(js.includes('thumbnailWindow(items.length,selected,5)'));assert.ok(js.includes('thumbNodes.delete(index)'));assert.ok(js.includes("img.fetchPriority='low'"));assert.ok(js.includes('navigator.connection?.saveData'));
+ });

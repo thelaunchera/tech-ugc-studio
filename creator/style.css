@@ -543,3 +543,11 @@ main>.hero.has-creator-portrait{width:100%;max-width:none;border:0;border-radius
 .hero[data-hero-loading=true] .hero-service-links{visibility:hidden}
 @media(min-width:801px){main>.hero.has-creator-portrait{width:min(100%,1440px)}.hero.has-creator-portrait[data-hero-sync=true]{grid-template-rows:min(78cqw,760px) auto auto}.hero.has-creator-portrait[data-hero-sync=true] .hero-photo{height:min(62cqw,620px)}}
 @media(max-width:360px){.hero.has-creator-portrait .hero-service-pill{padding-inline:6px;font-size:9px}}
+
+/* Seamless portfolio introduction; retain editable artwork and settings. */
+main>.hero.has-creator-portrait .hero-minimal-actions a.hero-explore{color:#fff!important;-webkit-text-fill-color:#fff!important;background:#344531!important;opacity:1;visibility:visible;font-size:14px;font-weight:600;min-width:52%;justify-content:center}
+main>.hero.has-creator-portrait .hero-explore span{color:inherit!important;-webkit-text-fill-color:inherit!important}
+main>.creative-edit{width:100%;max-width:none;margin:0;border:0;border-radius:0;background:var(--paper)!important;box-sizing:border-box;padding:clamp(26px,4vw,56px) clamp(16px,4vw,48px) 30px}
+main>.creative-edit .creative-edit-grid{width:100%;max-width:1050px}
+main>.hero.has-creator-portrait::after{background-color:transparent;filter:none}
+@media(max-width:800px){main>.hero.has-creator-portrait[data-hero-sync=true]{grid-template-rows:100cqw auto auto;padding-top:16px;padding-bottom:40px}main>.hero.has-creator-portrait[data-hero-sync=true] .hero-photo{height:65cqw}main>.hero.has-creator-portrait .hero-minimal-actions{gap:6px}main>.creative-edit{padding-top:20px}main>.creative-edit h2{font-size:clamp(30px,9vw,54px)}}

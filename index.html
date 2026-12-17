@@ -281,6 +281,28 @@ body[data-ugc-hero="solid"] #view .creator-overview:before{background:none}
 body[data-ugc-hero="editorial"] #view .creator-overview:before{background:linear-gradient(125deg,transparent 60%,#d5f36b35 60%,#d5f36b35 72%,transparent 72%)}
 #view .project-hub-metrics button[aria-pressed="true"]{outline:2px solid #34452d;outline-offset:2px}
 .dark #view .project-hub-metrics button[aria-pressed="true"]{outline-color:#d5f36b}
+</style><style id="studio-motion-system">
+/* Motion-inspired private Studio primitives; public creator page is separate. */
+:root{--motion-ease:cubic-bezier(.2,.8,.2,1);--motion-fast:160ms;--motion-mid:280ms}
+#studio-entry button,main button,nav button{transition:transform var(--motion-fast) var(--motion-ease),background-color var(--motion-mid),box-shadow var(--motion-mid),border-color var(--motion-mid);touch-action:manipulation}
+main button:active,nav button:active{transform:scale(.97)}
+main button:focus-visible,main input:focus-visible,main select:focus-visible,main textarea:focus-visible{outline:2px solid #829775;outline-offset:2px}
+main input:not([type=checkbox]):not([type=radio]):not([type=range]),main select,main textarea{transition:border-color var(--motion-fast),box-shadow var(--motion-fast);min-width:0}
+main input[type=checkbox],main input[type=radio]{accent-color:#53664a;width:18px;height:18px;flex:none}
+main input[type=range]{accent-color:#53664a}
+main details>summary{cursor:pointer;min-height:44px;align-content:center;transition:background-color var(--motion-fast)}
+main details[open]>summary{border-bottom:1px solid #82977540}
+main details[open]>:not(summary){animation:studio-fade-through var(--motion-mid) var(--motion-ease) both}
+nav button.active,nav button[aria-current=page]{box-shadow:0 4px 12px #0002,inset 0 1px 0 #ffffff20}
+.creator-metrics>*,.project-hub-metrics>*,.radar-card,.visual-feed-card,.product-card{box-shadow:0 2px 4px #00000008,0 12px 24px -18px #0006;transition:transform var(--motion-mid) var(--motion-ease),box-shadow var(--motion-mid)}
+@media(hover:hover){.creator-metrics>*:hover,.radar-card:hover,.visual-feed-card:hover,.product-card:hover{transform:translateY(-3px);box-shadow:0 12px 24px -14px #0005}}
+.creator-preview-controls button.active,.creator-preview-controls button[aria-pressed=true]{box-shadow:0 3px 9px #0003}
+.creator-preview-canvas{transition:width var(--motion-mid) var(--motion-ease),height var(--motion-mid) var(--motion-ease)}
+dialog[open]{animation:studio-modal-in var(--motion-mid) var(--motion-ease) both}dialog::backdrop{background:#151b1870;backdrop-filter:blur(4px)}
+@keyframes studio-fade-through{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes studio-modal-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@media(max-width:650px){.creator-preview-controls{display:flex;flex-wrap:wrap;gap:6px}.creator-preview-controls button{min-height:44px;max-width:100%}.creator-preview-controls select{max-width:100%}main details>summary{overflow-wrap:anywhere}}
+@media(prefers-reduced-motion:reduce){main *,nav *,dialog{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
 </style></head><body class="studio-locked"><section id="studio-entry" aria-labelledby="entry-title"><img class="entry-logo" src="./assets/brand/logo-claro.png" width="720" height="230" alt="Tech UGC Studio"><h1 id="entry-title">Tu espacio privado</h1><p>Accede con un código enviado a tu correo.</p><form><label for="owner-email">Correo electrónico<input id="owner-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required></label><label id="owner-code-label" for="owner-code" hidden>Código de 6 dígitos<input id="owner-code" name="code" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" disabled></label><p role="status" aria-live="polite">Comprobando tu sesión…</p><button type="submit" disabled>Enviar código</button><div class="entry-actions"><button id="owner-resend" type="button" hidden>Volver a enviar</button><button id="owner-back" type="button" hidden>Cambiar correo</button></div></form><p class="entry-caption">Acceso privado · Tus borradores se conservan en este dispositivo.</p><noscript>Activa JavaScript para acceder.</noscript></section><header hidden inert><small>CREATOR WORKSPACE · 2027</small><img class="brand-logo light-logo" src="./assets/brand/logo-claro.png" width="720" height="230" alt="Tech UGC Studio"><img class="brand-logo dark-logo" src="./assets/brand/logo-oscuro.png" width="720" height="230" alt="" aria-hidden="true"><h1 class="visually-hidden">Tech UGC Studio</h1><div>Making tech feel human.</div><div class="header-actions"><button id="nav-toggle" aria-controls="nav" aria-expanded="false" type="button">☰ Menú</button><button id="studio-refresh" type="button">↻ Refresh Studio</button><span id="studio-refresh-status" role="status" aria-live="polite" style="align-self:center;font-size:12px"></span><button id="theme" type="button">◐ Apariencia</button><button id="studio-signout" type="button">Cerrar sesión</button></div></header><main hidden inert><p class="muted">GitHub Studio · funciona sin AppDeploy. Los datos se guardan en este dispositivo, no en el repositorio. Usa Ajustes → Copias de seguridad antes de cambiar de teléfono.</p><nav id="nav"></nav><div id="view"></div></main><script type="module">
 import starter from "./starter-data.js";
 import {mountSceneSequence} from "./storyboard-sequence.js";

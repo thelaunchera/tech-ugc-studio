@@ -2,17 +2,17 @@ import {api} from '@appdeploy/client';
 type Profile=Record<string,string|boolean>;
 const el=(tag:string,text='')=>{const n=document.createElement(tag);n.textContent=text;return n;};
 const fields:[string,string,boolean][]=[
- ['formats','Servicios y formatos (EN)',true],['rates','Tarifas orientativas (EN)',true],
+ ['formats','Servicios y formatos (EN)',true],['rates','Rate Card privado (EN)',true],
  ['terms','Derechos de uso y condiciones (EN)',true],
  ['stats','Métricas verificables (EN)',true],['statsPeriod','Período de las métricas',false]
 ];
 export async function renderMediaKit(root:HTMLElement):Promise<void>{
  const panel=el('section');panel.className='tool-panel';
- panel.append(el('h2','Media Kit editable'),el('p','Configura los formatos, tarifas propuestas, derechos de uso y métricas verificables. Guardar no publica los cambios: revisa y publica una versión desde Portfolio.'));
+ panel.append(el('h2','Media Kit editable'),el('p','Edita tus servicios, condiciones y Rate Card privado. Las tarifas nunca se incluyen en el Media Kit público. Guardar no publica los cambios: revisa y publica una versión desde Portfolio.'));
  const status=el('p','Cargando Media Kit…');status.setAttribute('role','status');panel.append(status);root.append(panel);
  try{
   const res=await api.get('/api/portfolio/config');
-  const profile=res.data.profile as Profile;let revision=Number(res.data.revision)||0;
+  const profile=res.data.profile as Profile;profile.showRates=false;let revision=Number(res.data.revision)||0;
   status.textContent='';
   const form=el('form') as HTMLFormElement;form.className='media-kit-editor';
   const essentials=el('section');essentials.className='media-kit-essentials';
@@ -31,7 +31,7 @@ export async function renderMediaKit(root:HTMLElement):Promise<void>{
   const visible=el('fieldset');visible.append(el('legend','Visibilidad después de publicar'));
   for(const [key,label] of [
    ['showMediaKit','Mostrar Media Kit público'],
-   ['showRates','Mostrar tarifas'],
+   
    ['showStats','Mostrar estadísticas']
   ]){
    const wrap=el('label');
@@ -45,7 +45,7 @@ export async function renderMediaKit(root:HTMLElement):Promise<void>{
   const summary=el('div');summary.className='media-kit-preview-body';preview.append(summary);
   const updateSummary=()=>{
     summary.replaceChildren();
-    for(const [key,label] of [['formats','Services & formats'],['rates','Rates'],['terms','Terms'],['stats','Metrics']] as const){
+    for(const [key,label] of [['formats','Services & formats'],['rates','Private Rate Card — not published'],['terms','Terms'],['stats','Metrics']] as const){
       if(key==='stats'&&!profile.showStats)continue;
       const piece=el('section');piece.append(el('h4',label),el('p',String(profile[key]||'Sin completar')));summary.append(piece);
     }

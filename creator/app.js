@@ -139,3 +139,5 @@ replayCreatorMediaSettings();
 load();
 
 
+
+const projectBuilder=document.getElementById('projectBuilder');if(projectBuilder){document.querySelectorAll('[data-package]').forEach(b=>b.addEventListener('click',()=>{projectBuilder.elements.type.value='UGC Video Creation';projectBuilder.elements.quantity.value=b.dataset.package;projectBuilder.scrollIntoView({block:'center'});projectBuilder.elements.type.focus({preventScroll:true})}));document.getElementById('continueBrief').addEventListener('click',()=>{const f=new FormData(projectBuilder),es=getLanguage()==='es',details=inquiryForm.elements.details;const lines=[(es?'Contenido: ':'Content: ')+f.get('type'),(es?'Entregables: ':'Deliverables: ')+f.get('quantity'),(es?'Uso: ':'Usage: ')+f.get('usage'),(es?'Extras: ':'Add-ons: ')+(f.getAll('extra').join(', ')||'—')];const previous=details.dataset.builderText||'';const existing=previous&&details.value.startsWith(previous)?details.value.slice(previous.length).trim():details.value.trim();const prefix=lines.join('\n');details.dataset.builderText=prefix;details.value=(prefix+(existing?'\n\n'+existing:'')).slice(0,2500)})}

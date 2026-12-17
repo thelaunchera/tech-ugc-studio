@@ -438,7 +438,7 @@ if(location.origin==='https://ugc.thelaunchera.com'){
    }catch{say('No pudimos cerrar la sesión. Inténtalo de nuevo.');}
    finally{logout.disabled=false;}
   };
- const globalStatus=document.createElement('span');globalStatus.setAttribute('role','status');globalStatus.style.cssText='display:block;font-size:12px;margin:6px 0;overflow-wrap:anywhere';document.querySelector('header').append(globalStatus);const say=text=>{status.textContent=text+' ';globalStatus.textContent=text};say('Guardado local.');
+ const globalStatus=document.createElement('span');globalStatus.setAttribute('role','status');globalStatus.style.cssText='display:block;font-size:12px;margin:6px 0;overflow-wrap:anywhere';document.querySelector('header').append(globalStatus);let feedbackTimer;const feedback=document.createElement('div');feedback.dataset.studioFeedback='';feedback.hidden=true;feedback.setAttribute('aria-hidden','true');document.querySelector('main').append(feedback);const say=text=>{status.textContent=text+' ';globalStatus.textContent=text;clearTimeout(feedbackTimer);feedback.hidden=true;if(text==='Registros sincronizados.'){feedback.textContent='✓ Registros sincronizados';feedback.hidden=false;feedbackTimer=setTimeout(()=>{feedback.hidden=true},3000)}};say('Guardado local.');
  const pause=err=>{
   revision=null;clearTimeout(timer);pending=null;
   say(err.code==='CONFLICT'?'Otra sesión guardó cambios. Se conserva tu copia local.':

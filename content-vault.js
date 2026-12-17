@@ -32,3 +32,20 @@ export async function downloadVaultMedia(row,{request=fetch,signal}={}){
  // The portfolio copy may be optimized, so it is not necessarily byte-identical to the local original.
  return blob;
 }
+
+export function vaultMediaChoices(rows,kind='visual'){
+ const seen=new Set(),out=[];
+ for(const row of rows||[]){if(!row?.LocalMediaId&&!hasPrivateMedia(row))continue;const key=row.LocalMediaId||row.NativeMediaId;if(seen.has(key))continue;const name=String(row['Archivo original']||row.Título||'Archivo');const type=vaultCategory(row);const image=/\.(png|jpe?g|webp|heic|heif|gif)$/i.test(name)||['Fotografía','Cover','Referencia visual'].includes(type);const video=/\.(mp4|mov|m4v|webm)$/i.test(name)||['Clip original','Video editado'].includes(type);if(kind==='image'? !image : !(image||video))continue;seen.add(key);out.push({row,key,label:String(row.Título||name).slice(0,120)})}
+ return out;
+}
+async function readVaultLocal(id){
+ const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('ugc-portfolio-media',1);q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains('files'))q.result.createObjectStore('files')};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});
+ try{return await new Promise((resolve,reject)=>{const q=db.transaction('files','readonly').objectStore('files').get(id);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}finally{db.close()}
+}
+export async function resolveVaultFile(row,{readLocal=readVaultLocal,request=fetch,signal,kind='visual',maxBytes=80*1048576}={}){
+ let file;try{if(row?.LocalMediaId)file=await readLocal(row.LocalMediaId)}catch{}
+ if(!(file instanceof Blob)||!file.size){if(!hasPrivateMedia(row))throw Error('El original solo está disponible en el dispositivo donde se guardó.');file=await downloadVaultMedia(row,{request,signal})}
+ if(file.size>maxBytes||!(kind==='image'?file.type.startsWith('image/'): /^(image|video)\//.test(file.type)))throw Error('Archivo incompatible o demasiado grande para este editor.');
+ if(row.CoverChecksum&&await vaultDigest(file)!==row.CoverChecksum)throw Error('La integridad de la portada no coincide.');
+ return new File([file],file.name||row['Archivo original']||row.Título||'archivo',{type:file.type});
+}

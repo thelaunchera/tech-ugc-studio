@@ -1,6 +1,17 @@
 # Tech UGC Studio — backend migration
 Owner decision: December 11, 2026. Implementation target: December 12, 2026.
 
+## Maintenance update — 2026-12-17 (supersedes historical plans below)
+- Production Studio: https://ugc.thelaunchera.com/; GitHub repository `thelaunchera/tech-ugc-studio`, branch `main`.
+- Dedicated Neon project `falling-cloud-02489597`, existing Cloudflare Worker (configured name `tech-ugc-studio`), authenticated owner sessions and native media. Existing approved limits: 16 MiB per upload, 512 MiB total native-media capacity. Do not create a separate paid service.
+- GitHub Pages serves frontend releases. The repository's existing Worker verification workflow checks authentication boundaries; it does not deploy the Worker. Confirm actual Worker release separately.
+- Convex: historical source retained; root runtime dependency removed, manual deployment workflow is now an inert notice. Do not use retired deployment keys or run Convex commands. AppDeploy historical source retained for reference; do not deploy it.
+- Google Drive: manual access to old originals only, not the current upload backend. Preserve legacy media retrieval code until every old reference is verified and the owner authorizes removal. Do not call old Drive sync or upload routes from the current UI.
+- Activepieces: existing email alerts, daily operations and portfolio health checks. Research agent remains disabled unless owner explicitly approves. Resend handles approved transactional email; Gmail and Canva use their authenticated connections. Other tool links are manual shortcuts only.
+- No Supabase, Make, new R2 resources, automatic social publication, or commercial outreach. Keep credentials and private exports out of GitHub. The Settings backup center offers account metadata export and separate media downloads; full account restoration and live Safari checks are not yet certified.
+- Pending: verify current release in production, authenticated cross-device behavior and real downloads. No destructive cleanup, credential rotation or provider cancellation has been performed.
+
+## Historical migration plan (retained for reference)
 ## Current state
 GitHub Pages frontend remains unchanged. Convex integration retired from active execution, source retained for reference. No new Neon or Cloudflare resources provisioned yet. No data deletion. Local IndexedDB media and localStorage drafts remain on their originating devices.
 

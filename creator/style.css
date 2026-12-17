@@ -514,3 +514,16 @@ html[data-gallery-layout] :is(#aiGrid,#photoGrid,#videoGrid){gap:clamp(14px,2.4v
 .media-error{display:block;font-size:12px;opacity:.75;margin-top:4px}
 .media-unavailable img{min-height:64px;background:color-mix(in srgb,var(--paper) 80%,var(--ink))}
 @media(max-height:600px) and (orientation:landscape){#viewer[open]{height:calc(100dvh - 12px);max-height:calc(100dvh - 12px)}#viewer[open]:has(.campaign-viewer){max-height:calc(100dvh - 12px)}}
+
+
+/* Hero service navigation and paper-tear transition. Keep owner-editable hero layers intact. */
+.hero.has-creator-portrait{position:relative;isolation:isolate}
+.hero-service-links{position:relative;z-index:8;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;grid-column:1/-1;width:100%;padding:8px 14px 0;pointer-events:auto}
+.hero-service-pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 17px;border:1px solid rgba(47,60,42,.22);border-radius:999px;background:#faf8f3;color:#344531;text-decoration:none;font-size:clamp(12px,1.35vw,14px);font-weight:600;line-height:1.2;box-shadow:0 3px 12px #24331c12;white-space:nowrap;transition:transform .16s ease,background .16s ease}
+.hero-service-pill span{font-size:17px;line-height:1}
+.hero-service-pill:focus-visible,.hero-explore:focus-visible{outline:3px solid #344531;outline-offset:3px}
+@media(hover:hover){.hero-service-pill:hover{background:#fff;transform:translateY(-2px)}}
+.hero.has-creator-portrait::after{content:"";position:absolute;z-index:6;left:0;right:0;bottom:-2px;height:clamp(20px,4vw,45px);background:#faf8f3;clip-path:polygon(0 50%,3% 64%,7% 42%,11% 66%,15% 47%,20% 60%,25% 38%,30% 65%,35% 45%,40% 61%,46% 39%,51% 64%,56% 42%,62% 61%,67% 40%,72% 65%,78% 45%,83% 61%,89% 40%,94% 64%,100% 45%,100% 100%,0 100%);pointer-events:none}
+.hero-minimal-actions{position:relative;z-index:8}
+@media(max-width:600px){.hero-service-links{gap:7px;padding:8px 8px 0}.hero-service-pill{min-height:42px;padding:9px 12px;font-size:11px;white-space:normal;text-align:center}.hero.has-creator-portrait::after{height:24px}}
+@media(prefers-reduced-motion:reduce){.hero-service-pill{transition:none}}

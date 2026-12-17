@@ -578,3 +578,8 @@ main>.hero.has-creator-portrait::after{background-color:transparent;filter:none}
 @media(max-width:380px){#photos #photoGrid:not(:empty){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 
 #photos #photoGrid .media-card img{aspect-ratio:4/5;object-fit:cover;max-height:340px}
+
+/* Seamless photography section: no enclosing panel or divider frame. */
+html body main #photos.wrap.section{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;outline:none!important}
+html body main #photos.wrap.section::before,html body main #photos.wrap.section::after{content:none!important;display:none!important}
+#photos .heading,#photos .filters{border:0!important;box-shadow:none;background:transparent!important}

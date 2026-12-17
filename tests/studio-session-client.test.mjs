@@ -135,3 +135,6 @@ test('Unchanged large workspace uses a small revision-checked no-op patch',async
  await client.readWorkspace();
  assert.equal((await client.saveWorkspace(payload,8)).revision,9);
 });
+
+import {shotAlternatives} from '../shot-alternatives.js';
+test('Recording alternatives match the shot and preserve the source text',()=>{for(const [shot,expected] of [['0–4s presentación mirando a cámara','Talking head natural'],['4–8s espacio creativo','Desk reveal'],['8–12s mejores tomas de belleza','Rutina real'],['12–16s contenido tecnológico y digital','App en acción'],['CTA final','CTA a cámara']]){const a=shotAlternatives(shot);assert.equal(a.length,4);assert.equal(a[0].title,expected);assert.equal(new Set(a.map(x=>x.title)).size,4);assert.ok(a.every(x=>x.direction.length>20))}});

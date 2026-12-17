@@ -1,6 +1,6 @@
 import {coverDigest,findSavedCover,nativeCoverId,uploadNativeCover,downloadNativeCover,resolveCoverBlob,isCover,isThumbnailCover} from './thumbnail-media.js?v=1';
 import {fonts as carouselFonts} from './carousel-layers.js?v=2';
-import {drawVideoCaption,chooseMime,extensionFor,createExportRecorder,verifyVideoExport} from './ai-video-lab.js?v=17';
+import {drawVideoCaption,chooseMime,extensionFor,createExportRecorder,verifyVideoExport} from './ai-video-lab.js?v=18';
 import {normalizeCaptionLook} from './video-lab-audio.js?v=2';
 import {listSkills} from './video-skills.js?v=4';
 import {normalizePro,coverSize,LIGHTS,FORMATS,PRESETS,FINISHES,TITLE_TREATMENTS,applyCreativePreset,paintProEffects,drawProLayers,paintTitle,buildColorCutout,moveLayer} from './thumbnail-pro.js?v=1';

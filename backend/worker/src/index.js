@@ -203,7 +203,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
           const bytes=decodeNativePayload(rows[0].payload);
           return new Response(bytes,{headers:{...cors,'Content-Type':rows[0].mime_type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'}});
         }
-        if(publicSettings){const rows=await sql`SELECT * FROM ugc.read_creator_settings(${env.AUTH_ISSUER},${env.OWNER_SUBJECT})`;const settings=validateCreatorSettings(rows[0]?.settings||{});if(settings.showRates!==true){delete settings.kitRates;delete settings.kitRatesEs}if(settings.showStats!==true){delete settings.kitStats;delete settings.kitStatsEs}return json({settings},200,cors)}
+        if(publicSettings){const rows=await sql`SELECT * FROM ugc.read_creator_settings(${env.AUTH_ISSUER},${env.OWNER_SUBJECT})`;const settings=validateCreatorSettings(rows[0]?.settings||{});delete settings.kitRates;delete settings.kitRatesEs;settings.showRates=false;if(settings.showStats!==true){delete settings.kitStats;delete settings.kitStatsEs}return json({settings},200,cors)}
         if(publicList){
           const rows=await sql`SELECT * FROM ugc.list_public_portfolio(${env.AUTH_ISSUER},${env.OWNER_SUBJECT})`;
           return json({items:rows.filter(r=>extensions[r.mime_type]).map(r=>({visible:true,title:r.title,category:r.category,kind:r.kind,src:'/v1/public-portfolio/media/'+r.media_id+'/'+extensions[r.mime_type]}))},200,cors);

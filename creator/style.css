@@ -595,3 +595,29 @@ body.paused #viewerMedia:has(>video)::before{animation:none}
 /* Compact commercial kit, independent of portfolio galleries. */
 #kit{width:min(94vw,680px);max-height:90dvh;overflow:auto;background:#faf8f3;color:#344531;padding:clamp(16px,4vw,32px)}#kit .kit-sheet{padding:clamp(18px,4vw,32px);border:1px solid #34453133;margin:12px 0;background:#faf8f3}#kit .kit-sheet:nth-of-type(2){background:#344531;color:#faf8f3}#kit .kit-sheet a{color:inherit}#kit .kit-portrait{width:min(100%,220px);height:200px;object-fit:cover;object-position:center;border-radius:4px}#kit .creator-kit-mark{width:100px;height:auto}#kit .kit-headline{font:400 36px Georgia,serif}#kit .kit-actions{display:flex;flex-wrap:wrap;gap:10px}#kit .kit-actions button{min-height:44px}#kitRates{display:none!important}
 @media print{@page{size:A4;margin:12mm}body.printing-kit>*{display:none!important}body.printing-kit #kit{display:block!important;position:static!important;inset:auto!important;width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;border:0!important;padding:0!important;margin:0!important;box-shadow:none!important}body.printing-kit #kit::backdrop{display:none}body.printing-kit #kit .kit-control{display:none!important}body.printing-kit #kit .kit-sheet{break-inside:avoid;min-height:245mm;box-sizing:border-box;margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}body.printing-kit #kit .kit-sheet+.kit-sheet{break-before:page}}
+
+/* Commercial media kit: compact typography, safe scrolling and persistent close. */
+@media screen{
+ #kit{position:fixed;inset:0;margin:auto;width:min(680px,calc(100% - 24px));max-height:calc(100dvh - max(24px,env(safe-area-inset-top)) - max(24px,env(safe-area-inset-bottom)));height:fit-content;overflow-y:auto;overscroll-behavior:contain;padding:0 clamp(12px,3vw,24px) 16px;box-sizing:border-box}
+ #kit .kit-toolbar{position:sticky;top:0;z-index:5;display:flex;justify-content:flex-end;align-items:center;min-height:52px;background:#faf8f3;padding:4px 0}
+ #kit .kit-toolbar .close{position:static;min-width:44px;min-height:44px;width:44px;height:44px;padding:0;border:1px solid #34453133;border-radius:50%;background:#faf8f3;color:#344531;font-weight:400}
+ #kit .kit-sheet{margin:0 0 10px;padding:clamp(16px,3vw,28px);overflow-wrap:anywhere}
+ #kit .kit-sheet h2{font-size:clamp(32px,7vw,56px);line-height:1.05;margin:10px 0 14px;letter-spacing:-.055em}
+ #kit .kit-sheet h3:not(.kit-headline){font-size:clamp(18px,4vw,23px);line-height:1.18;letter-spacing:-.035em;margin:0 0 5px}
+ #kit .kit-sheet p{font-size:clamp(13px,3.4vw,16px);line-height:1.55}
+ #kit .kit-sheet .eyebrow{font-size:10px;letter-spacing:.13em}
+ #kit .kit-portrait{float:none;display:block;width:min(100%,190px);height:auto;aspect-ratio:4/3;object-fit:cover;margin:0 0 12px;border-radius:5px!important}
+ #kit .creator-kit-mark{width:90px;margin-bottom:12px}
+ #kit .kit-list{gap:0;margin:12px 0 0}
+ #kit .kit-list article{padding:12px 0}
+ #kit .kit-list article:last-child{padding-bottom:0}
+ #kit .kit-headline{font-size:clamp(29px,7vw,42px);line-height:1.12;margin:8px 0 20px}
+ #kit .kit-sheet:nth-of-type(3) h3:not(.kit-headline){margin-top:16px}
+ #kit .kit-sheet:nth-of-type(3){background:#344531;color:#faf8f3}
+ #kit .kit-sheet:nth-of-type(2){background:#faf8f3;color:#344531}
+ #kit .kit-sheet a{text-decoration:none;text-underline-offset:3px}
+ #kit .kit-sheet a:hover,#kit .kit-sheet a:focus-visible{text-decoration:underline}
+ #kit .kit-actions{gap:8px;margin-top:8px}
+ #kit .kit-actions button{flex:1 1 135px;border-radius:7px;padding:10px 12px;font-size:12px}
+}
+@media print{body.printing-kit #kit .kit-sheet{background:#faf8f3;color:#344531}body.printing-kit #kit .kit-sheet+.kit-sheet{background:#344531;color:#faf8f3}body.printing-kit #kit .kit-portrait{float:none;width:52mm;height:42mm;object-fit:cover;margin:0 0 3mm}}

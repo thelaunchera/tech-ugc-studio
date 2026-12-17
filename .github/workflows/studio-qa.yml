@@ -80,7 +80,13 @@ jobs:
           PY
       - name: Render and decode synthetic videos in Chrome, including Full HD and audio
         run: |
-          command -v ffprobe >/dev/null && command -v ffmpeg >/dev/null
+          if ! command -v ffprobe >/dev/null || ! command -v ffmpeg >/dev/null; then
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 install -y --no-install-recommends ffmpeg
+          fi
+          command -v ffprobe
+          command -v ffmpeg
+          ffprobe -version > /tmp/ugc-ffprobe-version.txt
           UGC_EXPORT_QA=1 node tests/video-lab-browser-smoke.mjs
       - name: Verify local MediaPipe Smart Cutout with synthetic image
         if: github.event_name == 'pull_request' && (github.head_ref == 'ai-video-lab-v6-local-smart-cutout' || github.head_ref == 'ai-video-lab-v11-local-ai-release')

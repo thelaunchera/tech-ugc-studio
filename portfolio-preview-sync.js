@@ -1,5 +1,5 @@
 // Observe the deployed public files, not GitHub commits or unpublished drafts.
-export const PORTFOLIO_FILES=['index.html','style.css','hero-start.js','portraits.js','language.js','settings.js','app.js','media-experience.js','media.json'];
+export const PORTFOLIO_FILES=['index.html','style.css','hero-start.js','portraits.js','language.js','settings.js','app.js','media-experience.js','media.json','kit-print.js'];
 export function previewURL(revision,origin=location.origin){const url=new URL('/creator/',origin);url.searchParams.set('previewRelease',String(revision));return url.href}
 export function contentFingerprint(value){let hash=2166136261;for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619)}return (hash>>>0).toString(36)}
 export async function readPublishedRelease(fetcher=fetch,origin=location.origin,signal,nonce=Date.now()){

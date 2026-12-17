@@ -1,31 +1,11 @@
-name: Convex development deployment
+# Historical workflow retained as an inert notice. Never deploy retired Convex.
+name: Convex development deployment (retired)
 on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: convex-dev
-  cancel-in-progress: false
 jobs:
-  deploy:
+  retired:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --no-audit --no-fund
-      - name: Deploy development functions
-        env:
-          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-        run: |
-          if [[ -z "$CONVEX_DEPLOY_KEY" ]]; then
-            echo "::error::CONVEX_DEPLOY_KEY is missing"
-            exit 1
-          fi
-          if [[ "$CONVEX_DEPLOY_KEY" != 'dev:tangible-dalmatian-8|'* ]]; then
-            echo "::error::Expected a development key scoped to the existing Tech UGC deployment"
-            exit 1
-          fi
-          npx convex dev --once
+      - run: echo "Convex is retired. Production uses Neon and the existing UGC Worker. No dependencies installed, credentials read, or deployment performed."

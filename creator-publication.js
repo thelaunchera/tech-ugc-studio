@@ -1,6 +1,6 @@
 import {seasonalCollections} from './creator-settings-schema.js?v=portfolio25';
 import {privatePhotoPicker} from './private-photo-picker.js?v=2';
-import {createDriveMediaClient,portfolioPhotoAccept,isPortfolioPhoto,preparePortfolioPhoto,portfolioVideoAccept,portfolioVideoMime,normalizePortfolioVideo} from './drive-media-client.js?v=flow-video-1';
+import {createDriveMediaClient,portfolioPhotoAccept,isPortfolioPhoto,preparePortfolioPhoto,portfolioVideoAccept,portfolioVideoMime,normalizePortfolioVideo} from './drive-media-client.js?v=ios-media-2';
 const categories=['Tech & Apps','Beauty & Haircare','Fragrance','Lifestyle','AI & Creative','Wellness','Beauty & Skincare','Fashion & Accessories','Lifestyle & Wellness','Tech & Digital Products','Food & Beverage','Product Photography','Meet Dailin','AI Campaigns','Cinematic Product Videos','Creative Advertising','Product Animations','Concept Photography','Visual Storytelling','Mixed Media'];
 export function creatorPublicationPanel(root,{mediaClient=null,vaultClips=[],collections=[],onMediaLinked=()=>false,readLocalMedia=async()=>null,onPublished=()=>{},onPreview=()=>{},onCollection=()=>{}}={}){
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};

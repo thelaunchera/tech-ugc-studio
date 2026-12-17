@@ -1,7 +1,7 @@
 import {makeControlTabs} from "./studio-control-tabs.js";
 import {backupCenter} from "./backup-center.js?v=backup-2";
 import {accountBackup} from './account-backup.js?v=1';
-import {migrationDiagnostics} from "./migration-diagnostics.js";
+import {migrationDiagnostics} from "./migration-diagnostics.js?v=2";
 import {mountRecoveryCenter} from './recovery-center.js';
 export function settingsCenter(root,{navigate,modules,readRemote,applyRecovery}){
 const el=(tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n};

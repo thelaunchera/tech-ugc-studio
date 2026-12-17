@@ -42,3 +42,15 @@
 @media(max-width:650px){#view[data-module="Ajustes"] section:has(>.settings-motion-preview)>label{grid-template-columns:1fr;gap:5px}#view[data-module="Email Studio"] .email-studio-panel{padding:12px}#view[data-module="Email Studio"] .email-studio-panel :is(input,textarea,select){font-size:16px}}
 @media(prefers-reduced-motion:reduce){#view[data-module="Ajustes"] .settings-motion-preview>span{transition:none}}
 body[data-ugc-motion=off] #view[data-module="Ajustes"] .settings-motion-preview>span{transition:none}
+
+/* Creative tools: preserve canvas intrinsic dimensions and editing behavior. */
+#view:is([data-module="AI Video Lab"],[data-module="Thumbnail Studio"],[data-module="Carousel Studio"]) .vault-panel{border-radius:20px;border:1px solid var(--shell-line);background:var(--shell-surface);min-width:0}
+#view:is([data-module="AI Video Lab"],[data-module="Thumbnail Studio"],[data-module="Carousel Studio"]) :is(input,select,textarea){min-width:0;max-width:100%}
+#view:is([data-module="AI Video Lab"],[data-module="Thumbnail Studio"],[data-module="Carousel Studio"]) canvas{max-width:100%;height:auto;border-radius:10px}
+#view[data-module="AI Video Lab"] [data-timeline-index]{border-radius:8px;scroll-margin-inline:12px}
+#view[data-module="Thumbnail Studio"] [aria-pressed=true]{outline:2px solid #82994c;outline-offset:2px}
+#view:is([data-module="Biblioteca"],[data-module="Clips"],[data-module="Productos"]) .vault-panel{border:1px solid var(--shell-line);border-radius:18px;background:var(--shell-surface)}
+#view:is([data-module="Biblioteca"],[data-module="Clips"],[data-module="Productos"]) .local-media-preview{border-radius:14px;overflow:hidden;max-width:100%}
+#view:is([data-module="Biblioteca"],[data-module="Clips"],[data-module="Productos"]) .local-media-preview :is(img,video){max-width:100%;object-fit:contain}
+#view .clip-play-trigger:focus-visible{outline:2px solid #82994c;outline-offset:3px}
+@media(max-width:650px){#view:is([data-module="AI Video Lab"],[data-module="Thumbnail Studio"],[data-module="Carousel Studio"]) :is(input:not([type=range]):not([type=checkbox]):not([type=color]),textarea,select){font-size:16px}#view:is([data-module="AI Video Lab"],[data-module="Thumbnail Studio"],[data-module="Carousel Studio"]) .vault-panel{padding:12px} }

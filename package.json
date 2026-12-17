@@ -2,9 +2,6 @@
   "name": "tech-ugc-studio",
   "private": true,
   "type": "module",
-  "dependencies": {
-    "convex": "^1.31.0"
-  },
   "devDependencies": {
     "typescript": "^5.9.3"
   }

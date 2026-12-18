@@ -212,7 +212,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
         const rows=await sql`SELECT * FROM ugc.read_public_portfolio_media(${env.AUTH_ISSUER},${env.OWNER_SUBJECT},${publicMatch[1]}::uuid)`;
         if(!rows.length||!extensions[rows[0].mime_type]||path.split('/').at(-1)!==extensions[rows[0].mime_type])return json({error:'Not found'},404,cors);
         const response=await readStoredMedia(sql,env,env.OWNER_SUBJECT,rows[0],request.headers.get('Range'),true,readMedia);
-        const headers=new Headers(response.headers);headers.set('Cache-Control','no-store');headers.set('X-Content-Type-Options','nosniff');headers.set('Cross-Origin-Resource-Policy','same-origin');
+        const headers=new Headers(response.headers);headers.set('Cache-Control',response.status===200||response.status===206?'private, max-age=60, must-revalidate':'no-store');headers.set('X-Content-Type-Options','nosniff');headers.set('Cross-Origin-Resource-Policy','same-origin');
         return new Response(response.body,{status:response.status,headers});
       }catch{return json({error:'Portfolio unavailable'},503,cors);}
     }

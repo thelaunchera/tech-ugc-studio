@@ -388,3 +388,14 @@ test('iOS generic MIME PNG preserves alpha-capable original bytes and wrong imag
 
 
 test('gallery limit is phone-only and adapts to viewport changes',()=>{const expr=js.match(/entries\.slice\(0,([^\n]+?)\)\)grid\.append/)[1];const count=new Function('compact','expanded','entries','return '+expr);for(const n of [0,4,6,12]){const entries=Array(n);assert.equal(count(false,false,entries),n);assert.equal(count(false,true,entries),n);assert.equal(count(true,false,entries),4);assert.equal(count(true,true,entries),n);}assert.ok(js.includes("(max-width: 650px)"));assert.ok(js.includes("(max-height: 500px) and (orientation: landscape) and (pointer: coarse)"));});
+
+
+test('emergency public selection contains only thirteen approved campaign files and is used only on remote failure',()=>{
+ const recovery=JSON.parse(readFileSync('creator/recovery.json','utf8'));
+ assert.equal(recovery.items.length,13);
+ assert.equal(new Set(recovery.items.map(r=>r.src)).size,13);
+ assert.deepEqual([...new Set(recovery.items.map(r=>r.collection))],['Curology — Holiday Concept','The Creator Edit — Tech UGC']);
+ for(const r of recovery.items){assert.equal(r.visible,true);assert.equal(r.kind,'ai');assert.match(r.src,/^media\/recovery\/(curology|creator-edit)\/[a-z0-9-]+\.(jpg|png)$/);const bytes=readFileSync('creator/'+r.src);assert.ok(bytes.length>1000);assert.ok(r.src.endsWith('.png')?bytes.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')):bytes.subarray(0,3).equals(Buffer.from('ffd8ff','hex')))}
+ assert.match(js,/recoveryRows=\[\];\s*if\(results\[1\]\.status==='rejected'&&window\.parent===window\)/);
+ assert.match(js,/\.\.\.recoveryRows,\.\.\.draftRows/);
+});

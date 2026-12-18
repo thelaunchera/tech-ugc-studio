@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "visible": true,
+      "kind": "ai",
+      "category": "Beauty & Skincare",
+      "title": "Glass ornament",
+      "collection": "Curology — Holiday Concept",
+      "collectionEs": "Curology — Concepto navideño",
+      "src": "media/recovery/curology/01-glass-ornament.jpg"
+    },
+    {
+      "visible": true,
+      "kind": "ai",
+      "category": "Beauty & Skincare",
+      "title": "Ribbon tree",
+      "collection": "Curology — Holiday Concept",
+      "collectionEs": "Curology — Concepto navideño",
+      "src": "media/recovery/curology/02-ribbon-tree.jpg"
+    },
+    {
+      "visible": true,
+      "kind": "ai",
+      "category": "Beauty & Skincare",
+      "title": "Winter hat",
+      "collection": "Curology — Holiday Concept",
+      "collectionEs": "Curology — Concepto navideño",
+      "src": "media/recovery/curology/03-winter-hat.jpg"
+    },
+    {
+      "visible": true,
+      "kind": "ai",
+      "category": "Beauty & Skincare",
+      "title": "Santa hands",
+      "collection": "Curology — Holiday Concept",
+      "collectionEs": "Curology — Concepto navideño",
+      "src": "media/recovery/curology/04-santa-hands.jpg"
+    },
+    {
+      "visible": true,
+      "kind": "ai",
+      "category": "Beauty & Skincare",
+      "title": "Holiday ornaments",
+      "collection": "Curology — Holiday Concept",
+      "collectionEs": "Curology — Concepto navideño",
+      "src": "media/recovery/curology/05-holiday-ornaments.jpg"
+    },
+    {
+      "visible": true,
+      "kind": "ai",
+      "category": "Beauty & Skincare",
+      "title": "Evergreen",
+      "collection": "Curology — Holiday Concept",
+      "collectionEs": "Curology — Concepto navideño",
+      "src": "media/recovery/curology/06-evergreen.jpg"
+    },
+    {
+      "visible": true,
+      "kind": "ai",
+      "category": "Tech & Apps",
+      "title": "Headphones",
+      "collection": "The Creator Edit — Tech UGC",
+      "collectionEs": "The Creator Edit — Tech UGC",
+      "src": "media/recovery/creator-edit/01-headphones.png"
+    },
+    {
+      "visible": true,
+      "kind": "ai",
+      "category": "Tech & Apps",
+      "title": "Wireless microphone",
+      "collection": "The Creator Edit — Tech UGC",
+      "collectionEs": "The Creator Edit — Tech UGC",
+      "src": "media/recovery/creator-edit/02-wireless-microphone.png"
+    },
+    {
+      "visible": true,
+      "kind": "ai",
+      "category": "Tech & Apps",
+      "title": "Digital creator",
+      "collection": "The Creator Edit — Tech UGC",
+      "collectionEs": "The Creator Edit — Tech UGC",
+      "src": "media/recovery/creator-edit/03-digital-creator.png"
+    },
+    {
+      "visible": true,
+      "kind": "ai",
+      "category": "Tech & Apps",
+      "title": "Portable charging",
+      "collection": "The Creator Edit — Tech UGC",
+      "collectionEs": "The Creator Edit — Tech UGC",
+      "src": "media/recovery/creator-edit/04-portable-charging.png"
+    },
+    {
+      "visible": true,
+      "kind": "ai",
+      "category": "Tech & Apps",
+      "title": "Remote work",
+      "collection": "The Creator Edit — Tech UGC",
+      "collectionEs": "The Creator Edit — Tech UGC",
+      "src": "media/recovery/creator-edit/05-remote-work.png"
+    },
+    {
+      "visible": true,
+      "kind": "ai",
+      "category": "Tech & Apps",
+      "title": "Digital design",
+      "collection": "The Creator Edit — Tech UGC",
+      "collectionEs": "The Creator Edit — Tech UGC",
+      "src": "media/recovery/creator-edit/06-digital-design.png"
+    },
+    {
+      "visible": true,
+      "kind": "ai",
+      "category": "Tech & Apps",
+      "title": "Tech unboxing",
+      "collection": "The Creator Edit — Tech UGC",
+      "collectionEs": "The Creator Edit — Tech UGC",
+      "src": "media/recovery/creator-edit/07-tech-unboxing.png"
+    }
+  ]
+}

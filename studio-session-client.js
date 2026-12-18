@@ -17,6 +17,7 @@ export function workspaceRecordPatch(previous,next){
 }
 // No tokens or OTP codes are persisted in browser storage.
 export function createStudioSession({apiOrigin,request=fetch}){
+ let recoveryOnly=false;
  const base=new URL(apiOrigin);
  if(base.protocol!=='https:'||base.username||base.password||base.pathname!=='/'||base.search||base.hash)throw Error('Invalid API origin');
  async function call(path,method='GET',token){
@@ -76,7 +77,10 @@ export function createStudioSession({apiOrigin,request=fetch}){
   baseline=JSON.parse(JSON.stringify(change?change.payload:data.payload));baselineRevision=data.revision;
   return data;
  }
+ async function recoveryStatus(){const res=await request(new URL('/v1/session/recovery',base),{credentials:'include',cache:'no-store',redirect:'error'});if(res.status!==200){recoveryOnly=false;return false}const body=await res.json();recoveryOnly=body.authenticated===true&&body.localOnly===true;return recoveryOnly}
+ async function enterRecovery(key){if(typeof key!=='string'||!/^[0-9a-f]{64}$/.test(key))throw Error('Clave de recuperación inválida.');const res=await request(new URL('/v1/session/recovery',base),{method:'POST',credentials:'include',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({key})});if(!res.ok||!await recoveryStatus())throw Error('No se pudo validar la clave de recuperación.');return true}
  return Object.freeze({
+  get recoveryOnly(){return recoveryOnly},recoveryStatus,enterRecovery,
   sendCode:email=>code('send',email),
   verifyCode:(email,otp)=>code('verify',email,otp),
   readWorkspace:()=>workspace(),
@@ -84,6 +88,6 @@ export function createStudioSession({apiOrigin,request=fetch}){
   restore:()=>call('/v1/session'),
   accessStatus,
   login:async token=>{if(typeof token!=='string'||!token||token.length>16000)throw Error('Sign in required');return call('/v1/session/login','POST',token);},
-  logout:()=>call('/v1/session/logout','POST')
+  logout:async()=>{if(!recoveryOnly)return call('/v1/session/logout','POST');const res=await request(new URL('/v1/session/recovery/logout',base),{method:'POST',credentials:'include',cache:'no-store',redirect:'error'});if(!res.ok)throw Error('No se pudo cerrar el acceso local.');recoveryOnly=false;return false}
  });
 }

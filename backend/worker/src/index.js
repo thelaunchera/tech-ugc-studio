@@ -1,3 +1,4 @@
+import {handleLocalRecovery} from './local-recovery.js';
 import {publishInquiryTemplate} from './live-email-templates.js';
 import {canvaCallback,ownerCanva} from './canva.js';
 import {imageId,storeEmailImage,readEmailImage,sharePreviewImages,readImageJson} from './email-images.js';
@@ -148,6 +149,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
     if(request.method==='OPTIONS') return origin===env.STUDIO_ORIGIN && origin
       ? new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'GET,PUT,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type,Range,X-Media-Name','Access-Control-Max-Age':'600'}})
       : json({error:'Forbidden'},403);
+    if(path==='/v1/session/recovery'||path==='/v1/session/recovery/logout')return handleLocalRecovery(request,env);
     // Service credential is scoped to aggregates; cannot act as an owner session.
     if(path==='/v1/automation/daily-summary'){
       if(request.method!=='GET')return json({error:'Method not allowed'},405,cors);

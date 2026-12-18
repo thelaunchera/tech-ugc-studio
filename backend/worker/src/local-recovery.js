@@ -1,5 +1,5 @@
 // Independent, expiring owner recovery capability. Never accepted by account/data APIs.
-const OWNER_DIGEST='dadee0e7093018bd25f788594135bf1f30df4c20a7114d2de61ed719a19c2502';
+const OWNER_DIGEST='127c64bce7c4140c3e413bec830776b68a4303633347d19492d5f47974a9eb88';
 const EXPIRES=Date.parse('2027-01-01T00:00:00Z'), NAME='__Host-ugc_recovery';
 const response=(body,status,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
 const cookie=(key,age)=>NAME+'='+key+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age;

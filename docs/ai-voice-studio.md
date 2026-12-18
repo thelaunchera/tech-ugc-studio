@@ -1,0 +1,3 @@
+ Time-to-speech studio
+
+Pocket TTS via pinned MIT browser port https://github.com/vlapky/pocket-tts-js/tree/7d7a27423b0845eb0425c81a8aa5ed3f3d973eef. Model/voices attributed to Kyutai; see individual rights. ONNX runtime is pinned to 1.20.0 in vendored source. Model downloads use the upstream Hugging Face bundle. Voice references, scripts and WAVs stay in IndexedDB on this device, never synchronized or published. First load can exceed 125 MB, use Wi-Fi; no new hosting or database. Chatterbox archived upstream, external reference only; do not upload private recordings to public demos. QA required: iPhone/iPad Safari EN+ES, preset and consented reference generation, WAV playback/export, cancel, local reopen, video attach, privacy. No claim of live inference until tested.

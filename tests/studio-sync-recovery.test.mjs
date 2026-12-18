@@ -12,3 +12,13 @@ test('invalid revision, metadata or opt-out is never overwritten',()=>{assert.eq
 import {workspaceRetryDelay,mayRefreshWorkspace} from '../studio-sync-state.js';
 test('transient retries are bounded and exponential',()=>{assert.deepEqual([0,1,2,3,4,5].map(workspaceRetryDelay),[2000,4000,8000,16000,null,null]);assert.equal(workspaceRetryDelay(-1),null)});
 test('foreground auto-refresh never interrupts an editor or focused input',()=>{assert.equal(mayRefreshWorkspace('Dashboard'),true);for(const m of ['AI Video Lab','Thumbnail Studio','Carousel Studio','Portfolio','Campañas','Clips'])assert.equal(mayRefreshWorkspace(m),false);for(const flags of [{unsaved:true},{saving:true},{focused:true}])assert.equal(mayRefreshWorkspace('Dashboard',flags),false)});
+
+import {recoverArchivedContacts} from '../studio-sync-state.js';
+test('explicit local archive reconciles against newer cloud without losing campaigns or notes',()=>{
+ const local={CRM:[{Marca:'Example',Correo:'hello@example.com',Estado:'Archivada','Estado anterior al archivo':'Contactada'}],Campañas:[{Título:'Old'}]};
+ const cloud={CRM:[{Marca:'Example',Correo:'hello@example.com',Estado:'Contactada',Respuesta:'Remote update'},{Marca:'Other',Estado:'Contactada'}],Campañas:[{Título:'New'}]};
+ const r=recoverArchivedContacts(local,cloud);
+ assert.deepEqual(r.brands,['Example']);assert.equal(r.records.CRM[0].Estado,'Archivada');assert.equal(r.records.CRM[0].Respuesta,'Remote update');assert.equal(r.records.CRM[1].Estado,'Contactada');assert.deepEqual(r.records.Campañas,cloud.Campañas);assert.equal(cloud.CRM[0].Estado,'Contactada');
+ for(const changed of [{...cloud,CRM:[{...cloud.CRM[0],Estado:'Aceptada'}]},{...cloud,CRM:[{...cloud.CRM[0],Correo:'different@example.com'}]},{...cloud,CRM:[cloud.CRM[0],cloud.CRM[0]]}])assert.deepEqual(recoverArchivedContacts(local,changed).brands,[]);
+});
+test('missing local records do not archive remote prospects',()=>assert.deepEqual(recoverArchivedContacts({CRM:[]},{CRM:[{Marca:'Example',Estado:'Contactada'}]}).brands,[]));

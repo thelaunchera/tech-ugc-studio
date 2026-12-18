@@ -52,3 +52,25 @@ inspect.onclick=async()=>{
  finally{inspect.disabled=false}
 };
 const recover=document.createElement('button');recover.textContent='Restaurar respaldo';recover.type='button';recover.onclick=async()=>{if(!input.files[0]){status.textContent='Selecciona un respaldo JSON';return}recover.disabled=button.disabled=true;try{status.textContent=await restore(input.files[0]);if(status.textContent.startsWith('Restauración guardada'))location.reload()}catch(e){status.textContent='No se pudo restaurar: '+e.message}finally{recover.disabled=button.disabled=false}};section.append(title,info,latest,button,input,inspect,recover,status);root.append(section)}
+
+/* Emergency owner-only UI: export local portfolio candidates without publishing or contacting the cloud. */
+export function portfolioDeviceRecovery(root){
+ const section=document.createElement('section');section.id='ugc-portfolio-device-recovery';
+ const make=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
+ const status=make('p','');status.setAttribute('role','status');
+ const list=document.createElement('div');
+ const settings=make('button','Guardar ajustes del portafolio');settings.type='button';
+ const scan=make('button','Buscar fotos y videos en este dispositivo');scan.type='button';
+ const download=(blob,name)=>{const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000)};
+ settings.onclick=()=>{try{
+  const records={};for(const k of ['ugc-creator-settings-draft-v1','ugc-portfolio-draft-v1','ugc-portfolio-release-candidate-v1']){const local=localStorage.getItem(k),session=sessionStorage.getItem(k);if(local!==null||session!==null)records[k]={local,session}}
+  if(!Object.keys(records).length){status.textContent='No se encontraron ajustes locales en este dispositivo.';return}
+  download(new Blob([JSON.stringify({format:'ugc-portfolio-device-recovery',version:1,createdAt:new Date().toISOString(),records},null,2)],{type:'application/json'}),'ugc-portfolio-ajustes-'+new Date().toISOString().slice(0,10)+'.json');status.textContent='Descarga iniciada. Conserva este archivo privado en Archivos.';
+ }catch{status.textContent='No se pudieron leer los ajustes locales.'}};
+ scan.onclick=async()=>{scan.disabled=true;list.replaceChildren();status.textContent='Buscando archivos locales…';try{
+  const rows=(await files()).filter(([,blob])=>blob instanceof Blob&&/^(image|video)\//.test(blob.type));status.textContent=rows.length+' archivos locales encontrados. No implica que estén publicados.';
+  for(const [id,blob] of rows){const row=document.createElement('div');const name=String(blob.name||id).replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,150)||'media';const ext=({'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','image/heic':'.heic','image/heif':'.heif','video/mp4':'.mp4','video/quicktime':'.mov','video/webm':'.webm'})[blob.type]||'';const filename=name.includes('.')?name:name+ext;
+   row.append(make('span',filename+' · '+(blob.size/1048576).toFixed(1)+' MB '));const save=make('button','Guardar');save.type='button';save.onclick=()=>download(blob,filename);row.append(save);list.append(row)}
+ }catch{status.textContent='No se pudo leer la biblioteca local. No se modificaron archivos.'}finally{scan.disabled=false}};
+ section.append(make('h3','Recuperar portafolio de este dispositivo'),make('p','Copia privada de solo lectura. Puede incluir borradores no publicados; revisa cada archivo antes de compartirlo. No publica, no restaura y no usa Neon.'),settings,scan,status,list);root.append(section);
+}

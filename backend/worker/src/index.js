@@ -114,13 +114,15 @@ export function decodeNativePayload(payload){
 }
 async function readStoredMedia(sql,env,subject,media,range,publicRead,legacy){
  if(!String(media.drive_file_id).startsWith('native-'))return legacy(env,media,range);
- const rows=await sql`SELECT * FROM ugc.read_native_media(${env.AUTH_ISSUER},${subject},${media.drive_file_id},${publicRead})`;
- if(!rows.length)throw Error('Missing native media');
- const bytes=decodeNativePayload(rows[0].payload);const size=bytes.length;
- if(size!==Number(media.size_bytes))throw Error('Incomplete media');
+ const size=Number(media.size_bytes);
+ if(!Number.isSafeInteger(size)||size<1)throw Error('Invalid media size');
  let start=0,end=size-1;
  if(range!==null){const m=/^bytes=(\d*)-(\d*)$/.exec(range);if(!m||(!m[1]&&!m[2]))return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});if(!m[1]){const n=Number(m[2]);if(!Number.isSafeInteger(n)||n<1)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});start=Math.max(0,size-n)}else{start=Number(m[1]);end=m[2]?Math.min(size-1,Number(m[2])):size-1}if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}})}
- return new Response(bytes.subarray(start,end+1),{status:range===null?200:206,headers:{'Content-Type':media.mime_type,'Content-Length':String(end-start+1),'Accept-Ranges':'bytes',...(range===null?{}:{'Content-Range':'bytes '+start+'-'+end+'/'+size})}});
+ const rows=range===null?await sql`SELECT * FROM ugc.read_native_media(${env.AUTH_ISSUER},${subject},${media.drive_file_id},${publicRead})`:await sql`SELECT * FROM ugc.read_native_media_range(${env.AUTH_ISSUER},${subject},${media.drive_file_id},${publicRead},${start},${end-start+1})`;
+ if(!rows.length)throw Error('Missing native media');
+ const bytes=decodeNativePayload(rows[0].payload);
+ if(bytes.length!==end-start+1)throw Error('Incomplete media');
+ return new Response(bytes,{status:range===null?200:206,headers:{'Content-Type':media.mime_type,'Content-Length':String(end-start+1),'Accept-Ranges':'bytes',...(range===null?{}:{'Content-Range':'bytes '+start+'-'+end+'/'+size})}});
 }
 
 export function createHandler({authenticate=identity,connect=env=>neon(env.DATABASE_URL),beginUpload=beginDriveUpload,verifyUpload=verifyDriveUpload,readMedia=readDriveMedia,discoverMedia=discoverExternalMedia,authRequest=(url,options)=>globalThis.fetch(url,options)}={}) {
@@ -212,7 +214,7 @@ export function createHandler({authenticate=identity,connect=env=>neon(env.DATAB
         const rows=await sql`SELECT * FROM ugc.read_public_portfolio_media(${env.AUTH_ISSUER},${env.OWNER_SUBJECT},${publicMatch[1]}::uuid)`;
         if(!rows.length||!extensions[rows[0].mime_type]||path.split('/').at(-1)!==extensions[rows[0].mime_type])return json({error:'Not found'},404,cors);
         const response=await readStoredMedia(sql,env,env.OWNER_SUBJECT,rows[0],request.headers.get('Range'),true,readMedia);
-        const headers=new Headers(response.headers);headers.set('Cache-Control',response.status===200||response.status===206?'private, max-age=60, must-revalidate':'no-store');headers.set('X-Content-Type-Options','nosniff');headers.set('Cross-Origin-Resource-Policy','same-origin');
+        const headers=new Headers(response.headers);headers.set('Cache-Control','no-store');headers.set('X-Content-Type-Options','nosniff');headers.set('Cross-Origin-Resource-Policy','same-origin');
         return new Response(response.body,{status:response.status,headers});
       }catch{return json({error:'Portfolio unavailable'},503,cors);}
     }

@@ -8,20 +8,24 @@ export function mountStudioEntry({session,initialize}){
  const retry=document.createElement('button');retry.type='button';retry.textContent='Reintentar sesión';retry.hidden=true;form.append(retry);
  const bounded=(promise,ms=12000)=>{let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Session timeout')),ms)})]).finally(()=>clearTimeout(timer))};
  const workspace=[document.querySelector('body > header'),document.querySelector('body > main')];
- let initialized=false,unlocked=false,busy=false,step='send',address='',nextSend=0;
+ let initialized=false,unlocked=false,busy=false,step='send',address='',nextSend=0,initializedLocal=false;
+ let recoveryPanel=null,recoveryKey=null,recoveryButton=null,recoveryToggle=null;
+ if(typeof session.enterRecovery==='function'){recoveryToggle=document.createElement('button');recoveryToggle.type='button';recoveryToggle.textContent='Acceso local de emergencia';recoveryPanel=document.createElement('div');recoveryPanel.hidden=true;const note=document.createElement('p');note.textContent='Usa tu clave privada de recuperación. Solo permite herramientas y datos locales; no sincroniza ni publica.';recoveryKey=document.createElement('input');recoveryKey.type='password';recoveryKey.autocomplete='off';recoveryKey.maxLength=64;recoveryKey.setAttribute('aria-label','Clave privada de recuperación');recoveryButton=document.createElement('button');recoveryButton.type='button';recoveryButton.textContent='Entrar en modo local';recoveryPanel.append(note,recoveryKey,recoveryButton);form.append(recoveryToggle,recoveryPanel);recoveryToggle.onclick=()=>{recoveryPanel.hidden=!recoveryPanel.hidden;if(!recoveryPanel.hidden)recoveryKey.focus()};recoveryButton.onclick=async()=>{if(busy)return;setBusy(true);message('Validando acceso local…');try{await bounded(session.enterRecovery(recoveryKey.value.trim()));recoveryKey.value='';if(!await bounded(session.recoveryStatus()))throw Error();reset();unlock()}catch{message('Acceso local no disponible o clave incorrecta. Tus datos siguen protegidos.')}finally{recoveryKey.value='';setBusy(false)}}}
  const message=t=>{status.textContent=t};
- const setBusy=v=>{busy=v;submit.disabled=v;resend.disabled=v;back.disabled=v;retry.disabled=v;};
+ const setBusy=v=>{busy=v;submit.disabled=v;resend.disabled=v;back.disabled=v;retry.disabled=v;if(recoveryButton)recoveryButton.disabled=v;if(recoveryToggle)recoveryToggle.disabled=v;};
  const conceal=()=>{unlocked=false;document.body.classList.add('studio-locked');for(const node of workspace){node.hidden=true;node.inert=true}entry.hidden=false;};
  const reset=()=>{step='send';address='';email.readOnly=false;otp.value='';otp.disabled=true;otp.required=false;codeLabel.hidden=true;resend.hidden=true;back.hidden=true;submit.textContent='Enviar código';};
  const lock=()=>{conceal();reset();message('Inicia sesión para entrar en tu espacio privado.');};
  const unlock=()=>{
-  if(!initialized){try{initialize(session,lock);initialized=true;}catch{conceal();retry.hidden=false;message('Tu sesión está activa, pero el Studio no pudo cargar. Reintenta sin pedir otro código.');return false;}}
+  if(initialized&&initializedLocal!==!!session.recoveryOnly){location.reload();return false;}
+  if(!initialized){try{initialize(session,lock);initialized=true;initializedLocal=!!session.recoveryOnly;}catch{conceal();retry.hidden=false;message('Tu sesión está activa, pero el Studio no pudo cargar. Reintenta sin pedir otro código.');return false;}}
   unlocked=true;entry.hidden=true;for(const node of workspace){node.hidden=false;node.inert=false}document.body.classList.remove('studio-locked');message('');window.dispatchEvent(new Event('studio-session-restored'));
  };
  async function restore(){
   if(busy)return;
   setBusy(true);retry.hidden=true;message('Comprobando tu sesión…');
   try{
+   if(typeof session.recoveryStatus==='function'&&await bounded(session.recoveryStatus(),5000).catch(()=>false)){unlock();return;}
    const state=await bounded(session.accessStatus());
    if(state.authenticated){unlock();return;}
    if(unlocked||initialized)lock();

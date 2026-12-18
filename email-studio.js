@@ -15,7 +15,7 @@ const validImage=v=>typeof v==='string'&&/^data:image\/(png|jpeg|webp);base64,[A
 const imageRef=v=>typeof v==='string'&&/^email-image:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const imageSource=v=>imageRef(v)?'/v1/email/private-image/'+v.slice(12):validImage(v)?v:'';
 const defaultLogo='./assets/brand/dailin-email-v1.png';
-const defaults=(id,lang)=>{const t=EMAIL_TEMPLATES.find(x=>x[0]===id)||EMAIL_TEMPLATES[0];return {id:id+':'+lang,template:id,lang,subject:t[lang==='en'?2:4],body:t[lang==='en'?3:5],heading:t[lang==='en'?2:4],footer:'Dailin Creates UGC',ctaLabel:lang==='en'?'View my portfolio':'Ver mi portafolio',ctaUrl:'https://ugc.thelaunchera.com/',showLogo:true,showPhoto:true,showCta:false,showFooter:true,logo:'',photo:'',accent:'#78825e',background:'#f7f3ea'}};
+const defaults=(id,lang)=>{const t=EMAIL_TEMPLATES.find(x=>x[0]===id)||EMAIL_TEMPLATES[0];return {id:id+':'+lang,template:id,lang,subject:t[lang==='en'?2:4],body:t[lang==='en'?3:5],heading:t[lang==='en'?2:4],footer:'Dailin Creates UGC',ctaLabel:lang==='en'?'View my portfolio':'Ver mi portafolio',ctaUrl:'https://ugc.thelaunchera.com/creator/',showLogo:true,showPhoto:true,showCta:false,showFooter:true,logo:'',photo:'',accent:'#78825e',background:'#f7f3ea'}};
 export const templateDefaults=defaults;
 export function readTemplate(records,id,lang){const base=defaults(id,lang);const saved=Array.isArray(records)?records.find(x=>x?.id===base.id):null;return {...base,...saved,id:base.id,template:id,lang};}
 export const validColor=v=>/^#[0-9a-f]{6}$/i.test(v);

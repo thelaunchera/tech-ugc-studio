@@ -19,3 +19,23 @@ export function workspaceRetryDelay(attempt){return Number.isInteger(attempt)&&a
 export function mayRefreshWorkspace(module,{unsaved=false,saving=false,focused=false}={}){
  return !unsaved&&!saving&&!focused&&['Dashboard','Notificaciones','Integraciones','Ajustes'].includes(module);
 }
+
+// Recover only an unambiguous, explicitly archived local contact. Never infer
+// archives from missing records, or overwrite remote notes/briefs/other sections.
+const archiveKey=value=>String(value??'').normalize('NFKC').trim().toLowerCase();
+export function recoverArchivedContacts(local,remote){
+ const before=Array.isArray(local?.CRM)?local.CRM:[],cloud=Array.isArray(remote?.CRM)?remote.CRM:[];
+ const names=new Set(),changes=[];
+ for(const row of before){
+  if(!/^archivad[oa]$/i.test(String(row.Estado||'').trim())||!row['Estado anterior al archivo'])continue;
+  const name=archiveKey(row.Marca),email=archiveKey(row.Correo),prior=archiveKey(row['Estado anterior al archivo']);
+  if(!name||names.has(name)||before.filter(x=>archiveKey(x.Marca)===name).length!==1)continue;
+  const matches=cloud.map((r,i)=>({r,i})).filter(({r})=>archiveKey(r.Marca)===name);
+  if(matches.length!==1)continue;
+  const {r,i}=matches[0];if(archiveKey(r.Correo)!==email||archiveKey(r.Estado)!==prior)continue;
+  if(!email&&(!row['Fecha de contacto']||row['Fecha de contacto']!==r['Fecha de contacto']||archiveKey(row.Idea)!==archiveKey(r.Idea)))continue;
+  names.add(name);changes.push({i,brand:r.Marca,prior:r.Estado});
+ }
+ const byIndex=new Map(changes.map(c=>[c.i,c]));
+ return {brands:changes.map(c=>c.brand),records:{...remote,CRM:cloud.map((row,i)=>byIndex.has(i)?{...row,Estado:'Archivada','Estado anterior al archivo':byIndex.get(i).prior}:row)}};
+}

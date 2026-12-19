@@ -27,7 +27,7 @@ import {mountCollections} from "./creative-collections.js?v=2";
 import {mountCampaignWorkspace} from "./creative-campaign-workspace.js?v=2";
 import {mountCampaignDashboard} from "./campaign-dashboard.js?v=1";
 import {integrationCenter} from "./integration-center.js?v=6";
-import {settingsCenter} from "./settings-center.js?v=backup-6";
+import {settingsCenter} from "./settings-center.js?v=backup-7";
 try{const m=localStorage.getItem('ugc-motion-mode'),d=localStorage.getItem('ugc-workspace-density');document.body.dataset.ugcMotion=['system','subtle','off'].includes(m)?m:'system';document.body.dataset.ugcDensity=['comfortable','compact'].includes(d)?d:'comfortable';const b=localStorage.getItem('ugc-button-style'),h=localStorage.getItem('ugc-dashboard-hero');document.body.dataset.ugcButtons=['soft','pill','square'].includes(b)?b:'soft';document.body.dataset.ugcHero=['glow','solid','editorial','aurora','grid','spotlight'].includes(h)?h:'glow'}catch{}
 
 import {sameRecords,recoveryPlan,workspaceRetryDelay,mayRefreshWorkspace,recoverArchivedContacts} from "./studio-sync-state.js?v=3";
@@ -281,7 +281,10 @@ if(active==='Clips'){
 }
 if(active==='Producción'){
  const seriesHost=el('div');seriesHost.dataset.workspacePanel='series';view.append(seriesHost);seriesHost.append(el('p','Cargando series animadas…'));
- void import('./animation-series.js?v=4').then(m=>{if(seriesHost.isConnected){seriesHost.replaceChildren();m.mountAnimationSeries(seriesHost,{data,save,canLeave:confirmLeave,onRefresh:()=>document.querySelector('#studio-refresh')?.click(),initialEpisode:1,uploadMedia:mediaClient?(file,options)=>mediaClient.upload(file,options):undefined,setBusy:value=>{recordSaving=value}})}}).catch(()=>{if(seriesHost.isConnected)seriesHost.textContent='No se pudo cargar la vista. Actualiza el Studio.'});
+ void Promise.all([import('./animation-series.js?v=4'),import('./device-series.js')]).then(([m,local])=>{if(seriesHost.isConnected){seriesHost.replaceChildren();
+ const remaining=local.mountSeriesPhotos(seriesHost,{data,save,localMedia,mountLocalPreview,confirmLeave});
+ if(!m.animationEpisodes(remaining).length)return;
+ m.mountAnimationSeries(seriesHost,{data:{...data,Producción:remaining},save,canLeave:confirmLeave,onRefresh:()=>document.querySelector('#studio-refresh')?.click(),initialEpisode:1,uploadMedia:mediaClient?(file,options)=>mediaClient.upload(file,options):undefined,setBusy:value=>{recordSaving=value}})}}).catch(()=>{if(seriesHost.isConnected)seriesHost.textContent='No se pudo cargar la vista. Actualiza el Studio.'});
  const guides=(data.Biblioteca||[]).filter(r=>String(r.Título||'').startsWith('Guion de grabación UGC ')).sort((a,b)=>a.Título.localeCompare(b.Título));const panel=el('section');panel.className='shoot-guide-panel';panel.append(el('h3','Centro de grabación'),el('p','Abre un video para ver el producto, guion, tomas, clips y progreso.'));const guideSearch=el('input');guideSearch.type='search';guideSearch.placeholder='Buscar video para grabar';guideSearch.setAttribute('aria-label','Buscar video para grabar');panel.append(guideSearch);const guideCards=[];guideSearch.value=typeof position('Producción').guideQuery==='string'?position('Producción').guideQuery:'';guideSearch.oninput=()=>{remember('Producción',{guideQuery:guideSearch.value});const q=guideSearch.value.trim().toLowerCase();for(const item of guideCards)item.node.hidden=!item.title.toLowerCase().includes(q)};
  for(const guide of guides){
  const title=guide.Título.replace('Guion de grabación ','');const row=(data.Producción||[]).find(r=>r.Título===title);

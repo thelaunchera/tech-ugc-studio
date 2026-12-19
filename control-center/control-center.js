@@ -1,0 +1,371 @@
+const RECORDS_KEY = 'ugc-studio-v1';
+const BACKUP_KEY = 'ugc-last-backup-export-v1';
+const CONTROL_PREFS_KEY = 'ugc-control-center-v1';
+const CONTROL_OPEN_KEY = 'ugc-control-center-last-open-v1';
+
+const MODULES = {
+  Dashboard: 'Dashboard',
+  Calendario: 'Calendario',
+  Produccion: 'Producción',
+  CRM: 'CRM',
+  Campanas: 'Campañas',
+  Entregas: 'Entregas',
+  Ingresos: 'Ingresos',
+  Tareas: 'Tareas',
+  Ideas: 'Ideas',
+  Biblioteca: 'Biblioteca',
+  Ajustes: 'Ajustes'
+};
+
+const CLOSED_STATES = /^(completad[oa]|cerrad[oa]|cancelad[oa]|rechazad[oa]|archivad[oa]|publicad[oa]|cobrado|pagad[oa])$/i;
+const ACTIVE_CAMPAIGN_STATES = /^(aceptada|confirmada|producci[oó]n|revisi[oó]n|entregada)$/i;
+
+const text = value => String(value ?? '').trim();
+const normalized = value => text(value).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ');
+const rows = (records, key) => Array.isArray(records?.[key]) ? records[key] : [];
+const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(text(value));
+const openRecord = record => !CLOSED_STATES.test(text(record?.Estado));
+const amount = value => Number.isFinite(Number(value)) ? Number(value) : 0;
+
+export function todayInNewYork(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(now);
+}
+
+export function safeRecords(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const clean = {};
+  for (const [key, valueRows] of Object.entries(value)) {
+    if (!Array.isArray(valueRows)) continue;
+    clean[key] = valueRows.filter(item => item && typeof item === 'object' && !Array.isArray(item));
+  }
+  return clean;
+}
+
+export function buildControlSnapshot(input, today = todayInNewYork()) {
+  const records = safeRecords(input);
+  const tasks = rows(records, 'Tareas').filter(openRecord);
+  const calendar = rows(records, 'Calendario').filter(openRecord);
+  const campaigns = rows(records, 'Campañas').filter(openRecord);
+  const deliveries = rows(records, 'Entregas').filter(openRecord);
+  const crm = rows(records, 'CRM');
+  const production = rows(records, 'Producción').filter(openRecord);
+  const income = rows(records, 'Ingresos');
+
+  const dated = [];
+  const add = (module, record, title, date, state, priority = 1) => {
+    if (!text(title) || !validDate(date)) return;
+    dated.push({ module, title: text(title), date: text(date), state: text(state) || 'Pendiente', priority });
+  };
+  tasks.forEach(record => add('Tareas', record, record.Título, record.Fecha, record.Estado, record.Prioridad === 'Alta' ? 3 : 2));
+  calendar.forEach(record => add('Calendario', record, record.Tema || record.Título, record.Fecha, record.Estado, 2));
+  campaigns.forEach(record => add('Campañas', record, record.Título || record.Marca, record['Fecha de entrega'], record.Estado, 3));
+  deliveries.forEach(record => add('Entregas', record, record.Título || record.Campaña, record['Fecha de entrega'], record.Estado, 3));
+
+  const ordered = dated.sort((a, b) => a.date.localeCompare(b.date) || b.priority - a.priority || a.title.localeCompare(b.title));
+  const overdue = ordered.filter(item => item.date < today);
+  const dueToday = ordered.filter(item => item.date === today);
+  const upcoming = ordered.filter(item => item.date > today).slice(0, 8);
+  const awaitingReply = crm.filter(record => {
+    const contacted = validDate(record['Fecha de contacto']) || /contactad|postulad|enviad/i.test(text(record.Estado));
+    const hasReply = text(record.Respuesta) || /respond|aceptad|confirmad|rechazad|cerrad|archivad/i.test(text(record.Estado));
+    return contacted && !hasReply;
+  });
+  const activeCampaigns = campaigns.filter(record => ACTIVE_CAMPAIGN_STATES.test(text(record.Estado)) || !text(record.Estado));
+  const inProduction = production.filter(record => !/^(listo|programado)$/i.test(text(record.Estado)));
+
+  let collected = 0;
+  let pending = 0;
+  for (const record of income) {
+    const gross = amount(record['Importe USD']) + amount(record['Extras USD']);
+    const received = text(record['Cobrado USD']) !== '' ? amount(record['Cobrado USD']) : /^(cobrado|pagado)$/i.test(text(record.Estado)) ? gross : 0;
+    collected += received;
+    pending += Math.max(0, gross - received);
+  }
+
+  return {
+    today,
+    overdue,
+    dueToday,
+    upcoming,
+    awaitingReply,
+    activeCampaigns,
+    inProduction,
+    deliveries,
+    collected,
+    pending,
+    counts: {
+      overdue: overdue.length,
+      today: dueToday.length,
+      campaigns: activeCampaigns.length,
+      replies: awaitingReply.length,
+      production: inProduction.length,
+      deliveries: deliveries.length
+    }
+  };
+}
+
+export function addQuickTask(input, title, date = '', priority = 'Normal') {
+  const records = safeRecords(structuredClone(input));
+  const cleanTitle = text(title);
+  if (!cleanTitle || cleanTitle.length > 240) throw Error('Escribe una tarea de hasta 240 caracteres.');
+  if (date && !validDate(date)) throw Error('Revisa la fecha.');
+  if (!['Alta', 'Normal', 'Baja'].includes(priority)) throw Error('Revisa la prioridad.');
+  const list = rows(records, 'Tareas');
+  if (list.some(record => normalized(record.Título) === normalized(cleanTitle) && openRecord(record))) throw Error('Esa tarea ya está pendiente.');
+  records.Tareas = [{ Título: cleanTitle, Fecha: date, Prioridad: priority, Estado: 'Pendiente', Tipo: 'Centro de control' }, ...list];
+  return records;
+}
+
+const make = (tag, className, copy) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (copy !== undefined) node.textContent = copy;
+  return node;
+};
+
+const money = value => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
+const readableDate = value => validDate(value) ? new Intl.DateTimeFormat('es-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(value + 'T12:00:00Z')) : 'Sin fecha';
+
+function readRecords() {
+  try { const raw = localStorage.getItem(RECORDS_KEY) || '{}'; return { raw, records: safeRecords(JSON.parse(raw)) }; }
+  catch { return { raw: '{}', records: {} }; }
+}
+
+function saveRecords(expectedRaw, next) {
+  const current = localStorage.getItem(RECORDS_KEY) || '{}';
+  if (current !== expectedRaw) throw Error('Los datos cambiaron en otra pestaña. Actualiza antes de guardar.');
+  const value = JSON.stringify(safeRecords(next));
+  localStorage.setItem(RECORDS_KEY, value);
+  localStorage.setItem('ugc-sync-dirty-v1', 'yes');
+  return value;
+}
+
+function openStudioModule(module) {
+  const value = MODULES[module] || module;
+  const at = Date.now();
+  try {
+    sessionStorage.setItem('ugc-active', value);
+    localStorage.setItem('ugc-navigation-v2:ugc-active', JSON.stringify({ value, at }));
+    localStorage.setItem('ugc-resume-v1', JSON.stringify({ module: value, scroll: 0, at }));
+  } catch {}
+  location.href = '../';
+}
+
+function metricCard(value, label, tone, action) {
+  const button = make('button', 'metric-card ' + tone);
+  button.type = 'button';
+  button.append(make('strong', '', String(value)), make('span', '', label));
+  if (action) button.addEventListener('click', action);
+  return button;
+}
+
+const emptyState = copy => make('p', 'empty-state', copy);
+
+function renderAgendaList(host, items, emptyCopy) {
+  host.replaceChildren();
+  if (!items.length) { host.append(emptyState(emptyCopy)); return; }
+  for (const item of items) {
+    const button = make('button', 'agenda-item');
+    button.type = 'button';
+    const copy = make('span');
+    copy.append(make('strong', '', item.title), make('small', '', `${item.module} · ${item.state}`));
+    button.append(make('time', '', readableDate(item.date)), copy, make('span', 'agenda-arrow', '→'));
+    button.addEventListener('click', () => openStudioModule(item.module));
+    host.append(button);
+  }
+}
+
+function readPreferences() {
+  try { return { compact: false, ...JSON.parse(localStorage.getItem(CONTROL_PREFS_KEY) || '{}') }; }
+  catch { return { compact: false }; }
+}
+
+function exportRecords(records, status) {
+  const payload = { format: 'tech-ugc-control-center-records', version: 1, createdAt: new Date().toISOString(), records: safeRecords(records) };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+  const link = make('a');
+  link.href = url;
+  link.download = `tech-ugc-records-${todayInNewYork()}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  localStorage.setItem(BACKUP_KEY, new Date().toISOString());
+  status.textContent = 'Respaldo de registros descargado. Guárdalo en Archivos.';
+}
+
+function mount() {
+  const root = document.querySelector('#control-app');
+  const status = document.querySelector('#global-status');
+  const prefs = readPreferences();
+  let current = readRecords();
+  let snapshot = buildControlSnapshot(current.records);
+  let currentView = 'overview';
+
+  const setStatus = copy => { status.textContent = copy; clearTimeout(setStatus.timer); setStatus.timer = setTimeout(() => { status.textContent = ''; }, 3200); };
+  const buttons = [...document.querySelectorAll('[data-view]')];
+  const showView = id => {
+    currentView = id;
+    for (const panel of document.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== id;
+    for (const button of buttons) button.setAttribute('aria-current', button.dataset.view === id ? 'page' : 'false');
+    try { sessionStorage.setItem('ugc-control-view', id); } catch {}
+    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  buttons.forEach(button => button.addEventListener('click', () => showView(button.dataset.view)));
+
+  const overview = document.querySelector('[data-panel="overview"]');
+  const todayPanel = document.querySelector('[data-panel="today"]');
+  const projectsPanel = document.querySelector('[data-panel="projects"]');
+  const systemPanel = document.querySelector('[data-panel="system"]');
+
+  function renderOverview() {
+    overview.replaceChildren();
+    const hero = make('section', 'control-hero');
+    const heroCopy = make('div', 'hero-copy');
+    heroCopy.append(make('p', 'eyebrow', 'DAILIN CREATES · CONTROL CENTER'), make('h1', '', 'Todo lo importante, en una sola vista.'), make('p', '', 'Este panel usa únicamente los registros guardados en este dispositivo. No necesita Neon ni Cloudflare.'));
+    const primary = make('button', 'primary-action', snapshot.counts.overdue ? `${snapshot.counts.overdue} pendientes vencidos` : snapshot.counts.today ? `${snapshot.counts.today} para hoy` : 'Tu día está al día');
+    primary.type = 'button'; primary.addEventListener('click', () => showView('today'));
+    hero.append(heroCopy, primary); overview.append(hero);
+
+    const metrics = make('section', 'metrics-grid');
+    metrics.append(
+      metricCard(snapshot.counts.today, 'Para hoy', 'blue', () => showView('today')),
+      metricCard(snapshot.counts.campaigns, 'Campañas activas', 'lime', () => showView('projects')),
+      metricCard(snapshot.counts.replies, 'Esperando respuesta', 'ivory', () => openStudioModule('CRM')),
+      metricCard(snapshot.counts.deliveries, 'Entregas abiertas', 'lavender', () => openStudioModule('Entregas'))
+    );
+    overview.append(metrics);
+
+    const split = make('div', 'control-split');
+    const priorities = make('section', 'panel-card');
+    priorities.append(make('div', 'section-heading'), make('div', 'agenda-list'));
+    priorities.firstChild.append(make('div'), make('button', 'text-action', 'Ver agenda'));
+    priorities.firstChild.firstChild.append(make('p', 'eyebrow', 'NEXT UP'), make('h2', '', 'Lo próximo'));
+    priorities.firstChild.lastChild.type = 'button'; priorities.firstChild.lastChild.addEventListener('click', () => showView('today'));
+    renderAgendaList(priorities.lastChild, [...snapshot.overdue, ...snapshot.dueToday, ...snapshot.upcoming].slice(0, 6), 'No hay fechas pendientes registradas.');
+
+    const finance = make('section', 'panel-card finance-card');
+    finance.append(make('p', 'eyebrow', 'MONEY SNAPSHOT'), make('h2', '', money(snapshot.collected)), make('p', '', 'Cobrado registrado'), make('div', 'finance-row'));
+    finance.lastChild.append(make('span', '', 'Pendiente'), make('strong', '', money(snapshot.pending)));
+    const financeButton = make('button', 'secondary-action', 'Abrir ingresos'); financeButton.type = 'button'; financeButton.addEventListener('click', () => openStudioModule('Ingresos')); finance.append(financeButton);
+    split.append(priorities, finance); overview.append(split);
+
+    const quick = make('section', 'panel-card quick-panel');
+    quick.append(make('div', 'section-heading'));
+    quick.firstChild.append(make('div'));
+    quick.firstChild.firstChild.append(make('p', 'eyebrow', 'QUICK CAPTURE'), make('h2', '', 'Añade una tarea sin salir de aquí'));
+    const form = make('form', 'quick-form');
+    const title = make('input'); title.name = 'title'; title.placeholder = 'Ej. Grabar video para Canva'; title.maxLength = 240; title.required = true; title.setAttribute('aria-label', 'Nueva tarea');
+    const date = make('input'); date.type = 'date'; date.name = 'date'; date.setAttribute('aria-label', 'Fecha de la tarea');
+    const priority = make('select'); priority.name = 'priority'; priority.setAttribute('aria-label', 'Prioridad');
+    for (const value of ['Normal', 'Alta', 'Baja']) { const option = make('option', '', value); option.value = value; priority.append(option); }
+    const save = make('button', 'primary-action', 'Guardar tarea'); save.type = 'submit';
+    form.append(title, date, priority, save);
+    form.addEventListener('submit', event => {
+      event.preventDefault(); save.disabled = true;
+      try {
+        const next = addQuickTask(current.records, title.value, date.value, priority.value);
+        current.raw = saveRecords(current.raw, next); current.records = next; snapshot = buildControlSnapshot(next);
+        title.value = ''; date.value = ''; priority.value = 'Normal'; setStatus('Tarea guardada en este dispositivo.'); renderAll();
+      } catch (error) { setStatus(error.message); }
+      finally { save.disabled = false; }
+    });
+    quick.append(form); overview.append(quick);
+  }
+
+  function renderToday() {
+    todayPanel.replaceChildren();
+    const heading = make('section', 'page-heading'); heading.append(make('p', 'eyebrow', snapshot.today), make('h1', '', 'Hoy y lo próximo'), make('p', '', 'Prioridades construidas con Tareas, Calendario, Campañas y Entregas.')); todayPanel.append(heading);
+    for (const [title, items, copy, tone] of [
+      ['Vencidos', snapshot.overdue, 'No hay vencidos.', 'danger'],
+      ['Para hoy', snapshot.dueToday, 'No hay compromisos para hoy.', 'today'],
+      ['Próximos', snapshot.upcoming, 'No hay fechas próximas registradas.', 'future']
+    ]) {
+      const section = make('section', `panel-card agenda-section ${tone}`); section.append(make('div', 'section-heading'), make('div', 'agenda-list'));
+      section.firstChild.append(make('h2', '', title), make('span', 'count-pill', String(items.length)));
+      renderAgendaList(section.lastChild, items, copy); todayPanel.append(section);
+    }
+  }
+
+  function projectList(title, records, module, subtitle) {
+    const section = make('section', 'panel-card project-section');
+    const heading = make('div', 'section-heading'); heading.append(make('div'));
+    heading.firstChild.append(make('p', 'eyebrow', subtitle), make('h2', '', title));
+    const open = make('button', 'text-action', 'Abrir'); open.type = 'button'; open.addEventListener('click', () => openStudioModule(module)); heading.append(open); section.append(heading);
+    const list = make('div', 'project-list');
+    if (!records.length) list.append(emptyState('No hay registros activos.'));
+    for (const record of records.slice(0, 8)) {
+      const item = make('button', 'project-item'); item.type = 'button';
+      const titleValue = record.Título || record.Marca || record.Cliente || 'Sin título';
+      item.append(make('span', 'project-dot'), make('span'));
+      item.lastChild.append(make('strong', '', titleValue), make('small', '', [record.Marca, record.Estado, record['Fecha de entrega']].filter(Boolean).join(' · ') || 'Registro activo'));
+      item.addEventListener('click', () => openStudioModule(module)); list.append(item);
+    }
+    section.append(list); return section;
+  }
+
+  function renderProjects() {
+    projectsPanel.replaceChildren();
+    const heading = make('section', 'page-heading'); heading.append(make('p', 'eyebrow', 'WORKFLOW'), make('h1', '', 'Proyectos y marcas'), make('p', '', 'Campañas, producción, respuestas y entregas abiertas.')); projectsPanel.append(heading);
+    const grid = make('div', 'project-grid');
+    grid.append(
+      projectList('Campañas activas', snapshot.activeCampaigns, 'Campañas', 'CAMPAIGNS'),
+      projectList('En producción', snapshot.inProduction, 'Producción', 'PRODUCTION'),
+      projectList('Esperando respuesta', snapshot.awaitingReply, 'CRM', 'OUTREACH'),
+      projectList('Entregas abiertas', snapshot.deliveries, 'Entregas', 'DELIVERY')
+    );
+    projectsPanel.append(grid);
+  }
+
+  function renderSystem() {
+    systemPanel.replaceChildren();
+    const heading = make('section', 'page-heading'); heading.append(make('p', 'eyebrow', 'GITHUB · LOCAL FIRST'), make('h1', '', 'Sistema y respaldo'), make('p', '', 'El Centro de Control funciona con GitHub Pages, localStorage e IndexedDB del Studio.')); systemPanel.append(heading);
+    const grid = make('div', 'system-grid');
+    const state = make('section', 'panel-card');
+    state.append(make('h2', '', 'Estado de este dispositivo'), make('div', 'status-list'));
+    const total = Object.values(current.records).reduce((sum, list) => sum + list.length, 0);
+    const lastBackup = localStorage.getItem(BACKUP_KEY);
+    for (const [label, value, ok] of [
+      ['Registros disponibles', String(total), total > 0],
+      ['Conexión', navigator.onLine ? 'Online' : 'Offline', true],
+      ['Almacenamiento', 'En este dispositivo', true],
+      ['Último respaldo', lastBackup ? new Date(lastBackup).toLocaleString('es-US') : 'Pendiente', Boolean(lastBackup)]
+    ]) { const row = make('div', 'status-row'); row.append(make('span', ok ? 'status-dot ok' : 'status-dot warn'), make('span', '', label), make('strong', '', value)); state.lastChild.append(row); }
+    const backup = make('button', 'primary-action', 'Descargar respaldo de registros'); backup.type = 'button'; backup.addEventListener('click', () => exportRecords(current.records, status)); state.append(backup, make('p', 'fine-print', 'Para incluir fotos y videos usa Ajustes → Copias de seguridad dentro del Studio.'));
+
+    const github = make('section', 'panel-card'); github.append(make('h2', '', 'GitHub'), make('p', '', 'Código, historial y despliegues del Studio.'));
+    for (const [label, href] of [
+      ['Abrir repositorio', 'https://github.com/thelaunchera/tech-ugc-studio'],
+      ['Ver Actions', 'https://github.com/thelaunchera/tech-ugc-studio/actions'],
+      ['Ver cambios recientes', 'https://github.com/thelaunchera/tech-ugc-studio/commits/main']
+    ]) { const link = make('a', 'system-link', label); link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer'; github.append(link); }
+    const localTools = make('section', 'panel-card'); localTools.append(make('h2', '', 'Accesos directos'));
+    for (const [label, module] of [['Ajustes y copias', 'Ajustes'], ['Biblioteca', 'Biblioteca'], ['Tareas', 'Tareas'], ['Volver al Studio', 'Dashboard']]) { const button = make('button', 'system-link', label); button.type = 'button'; button.addEventListener('click', () => openStudioModule(module)); localTools.append(button); }
+    grid.append(state, github, localTools); systemPanel.append(grid);
+  }
+
+  function renderAll() {
+    document.body.dataset.compact = String(Boolean(prefs.compact));
+    renderOverview(); renderToday(); renderProjects(); renderSystem(); showView(currentView);
+    const count = Object.values(current.records).reduce((sum, list) => sum + list.length, 0);
+    document.querySelector('#record-count').textContent = `${count} registros locales`;
+    document.querySelector('#data-state').textContent = count ? 'Datos disponibles en este dispositivo' : 'Este dispositivo todavía no tiene registros';
+  }
+
+  document.querySelector('#open-studio').addEventListener('click', () => openStudioModule('Dashboard'));
+  document.querySelector('#refresh-control').addEventListener('click', () => {
+    current = readRecords(); snapshot = buildControlSnapshot(current.records); renderAll(); setStatus('Centro de control actualizado.');
+  });
+  document.querySelector('#compact-toggle').addEventListener('click', event => {
+    prefs.compact = !prefs.compact; localStorage.setItem(CONTROL_PREFS_KEY, JSON.stringify(prefs)); event.currentTarget.setAttribute('aria-pressed', String(prefs.compact)); renderAll();
+  });
+  document.querySelector('#compact-toggle').setAttribute('aria-pressed', String(prefs.compact));
+  window.addEventListener('storage', event => { if (event.key === RECORDS_KEY) { current = readRecords(); snapshot = buildControlSnapshot(current.records); renderAll(); setStatus('Datos actualizados desde otra pestaña.'); } });
+  window.addEventListener('online', renderAll); window.addEventListener('offline', renderAll);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { const fresh = readRecords(); if (fresh.raw !== current.raw) { current = fresh; snapshot = buildControlSnapshot(current.records); renderAll(); } } });
+  try { currentView = sessionStorage.getItem('ugc-control-view') || 'overview'; localStorage.setItem(CONTROL_OPEN_KEY, new Date().toISOString()); } catch {}
+  if (!['overview', 'today', 'projects', 'system'].includes(currentView)) currentView = 'overview';
+  renderAll(); root.removeAttribute('aria-busy');
+}
+
+if (typeof document !== 'undefined') mount();

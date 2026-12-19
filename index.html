@@ -363,6 +363,9 @@ body.studio-locked{background:#edece4!important;min-height:100vh;min-height:100d
 #studio-entry input{background:#fffefa;color:#263329;border:1px solid #c3c7b9;border-radius:8px;min-height:48px}
 #studio-entry button[type=submit]{background:#34452d;border-color:#34452d;border-radius:8px;min-height:48px}
 #studio-entry .entry-caption{color:#686e63;margin:18px 0 0;font-size:11px}
+#studio-entry .entry-local-control{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:47px;margin:0 0 7px;padding:11px 14px;border:1px solid #aeb6a1;border-radius:8px;background:#f1f4eb;color:#34452d;text-decoration:none;font-weight:700}
+#studio-entry .entry-local-control:focus-visible{outline:2px solid #78825e;outline-offset:3px}
+#studio-entry .entry-local-note{margin:0 0 18px;color:#686e63;font-size:11px;line-height:1.45}
 @media(max-width:650px){body.studio-locked{align-items:flex-start;padding:20px 0}#studio-entry{grid-template-columns:1fr;width:calc(100% - 28px);max-width:460px;border-radius:17px}#studio-entry .entry-editorial{padding:27px 24px}#studio-entry .entry-wordmark{font-size:35px}#studio-entry .entry-rule{margin:22px 0 14px}#studio-entry .entry-editorial h2{font-size:42px}#studio-entry .entry-editorial h2 br{display:none}#studio-entry .entry-editorial h2 em{margin-left:.13em}#studio-entry .entry-intro{margin:12px 0 18px;max-width:36ch}#studio-entry .entry-portfolio{width:100%}#studio-entry .entry-private{padding:26px 24px}}
 </style><style id="compact-record-details-v1">
 #view .record-card{min-width:0;max-width:100%;overflow-wrap:anywhere}
@@ -411,6 +414,14 @@ import {sameRecords,recoveryPlan,workspaceRetryDelay,mayRefreshWorkspace,recover
 import {readPosition,rememberPosition,restoreSelect,safeScroll} from "./studio-view-position.js";
 import {mountPreviewSync} from "./portfolio-preview-sync.js?v=1";
 if("serviceWorker" in navigator && window.isSecureContext)navigator.serviceWorker.register("./studio-sw.js").catch(console.warn);
+{
+ const intro=document.querySelector('#studio-entry .entry-private-intro');
+ if(intro){
+  const link=document.createElement('a');link.className='entry-local-control';link.href='./control-center/';link.append(document.createTextNode('Abrir Centro de Control local'));const arrow=document.createElement('span');arrow.setAttribute('aria-hidden','true');arrow.textContent='→';link.append(arrow);
+  const note=document.createElement('p');note.className='entry-local-note';note.textContent='Funciona con los datos guardados en este dispositivo, sin Neon ni Worker.';
+  intro.after(link,note);
+ }
+}
 // Optional creative modules must not block the private session gate.
 function optionalMount(root,loader,name,args){
  const host=document.createElement('div');

@@ -248,7 +248,7 @@ function saveRecords(expectedRaw, next) {
 
 function openStudioModule(module) {
   const value = MODULES[module] || module;
-  location.href = '../device-studio.html?module=' + encodeURIComponent(value);
+  location.href = '../device-studio.html?v=2&module=' + encodeURIComponent(value);
 }
 
 function metricCard(value, label, tone, action) {
@@ -379,7 +379,7 @@ function mount() {
       box.append(make('summary','',group));
       for(const name of names){
         const link=make('a','system-link',name);
-        link.href='../device-studio.html?module='+encodeURIComponent(name);
+        link.href='../device-studio.html?v=2&module='+encodeURIComponent(name);
         box.append(link);
       }
       directory.append(box);
@@ -589,4 +589,8 @@ function mount() {
   renderAll(); root.removeAttribute('aria-busy');
 }
 
-if (typeof document !== 'undefined') mount();
+if (typeof document !== 'undefined') {
+ const {prepareRecords}=await import('../device-records.js');
+ await prepareRecords();
+ mount();
+}

@@ -11,9 +11,9 @@
     removeItem:k=>raw.removeItem(key(k)),key:i=>keys()[i]??null,
     get length(){return keys().length}
   };
-  Object.defineProperty(window,'localStorage',{value:storage});
+  Object.defineProperty(window,'localStorage',{value:storage,configurable:true});
   const db = indexedDB.open.bind(indexedDB);
-  indexedDB.open = (name,...args)=>db(prefix+name,...args);
+  indexedDB.open = (name,...args)=>db(name==='ugc-device:workspace-v1'?name:prefix+name,...args);
   const read = window.fetch.bind(window);
   window.fetch = async (input, options) => {
     const url = new URL(input instanceof Request ? input.url : input,location.href);

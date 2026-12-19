@@ -248,13 +248,7 @@ function saveRecords(expectedRaw, next) {
 
 function openStudioModule(module) {
   const value = MODULES[module] || module;
-  const at = Date.now();
-  try {
-    sessionStorage.setItem('ugc-active', value);
-    localStorage.setItem('ugc-navigation-v2:ugc-active', JSON.stringify({ value, at }));
-    localStorage.setItem('ugc-resume-v1', JSON.stringify({ module: value, scroll: 0, at }));
-  } catch {}
-  location.href = '../';
+  location.href = '../device-studio.html?module=' + encodeURIComponent(value);
 }
 
 function metricCard(value, label, tone, action) {
@@ -360,9 +354,9 @@ function mount() {
     overview.replaceChildren();
     const hero = make('section', 'control-hero');
     const heroCopy = make('div', 'hero-copy');
-    heroCopy.append(make('p', 'eyebrow', 'DAILIN CREATES · CONTROL CENTER'), make('h1', '', 'Todo lo importante, en una sola vista.'), make('p', '', 'Este panel usa únicamente los registros guardados en este dispositivo. No necesita Neon ni Cloudflare.'));
-    const primary = make('button', 'primary-action', alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'alerta activa' : 'alertas activas'}` : snapshot.counts.today ? `${snapshot.counts.today} para hoy` : hasRecords() ? 'Ver agenda' : 'Importar registros');
-    primary.type = 'button'; primary.addEventListener('click', () => showView(alerts.length ? 'alerts' : hasRecords() ? 'today' : 'system'));
+    heroCopy.append(make('p','eyebrow','DAILIN CREATES · STUDIO LOCAL'),make('h1','','Tu espacio de trabajo'),make('p','','32 módulos · Los archivos y borradores se guardan en este navegador.'));
+    const primary = make('button','primary-action','Abrir Studio completo');
+    primary.type='button';primary.onclick=()=>openStudioModule('Dashboard');
     hero.append(heroCopy, primary); overview.append(hero);
 
     const metrics = make('section', 'metrics-grid');
@@ -372,7 +366,26 @@ function mount() {
       metricCard(snapshot.counts.replies, 'Esperando respuesta', 'ivory', () => openStudioModule('CRM')),
       metricCard(snapshot.counts.deliveries, 'Entregas abiertas', 'lavender', () => openStudioModule('Entregas'))
     );
-    overview.append(metrics);
+    const tools = make('section','panel-card studio-tools');
+    tools.append(make('h2','','Studio completo'));
+    const directory = make('div','studio-directory');
+    for (const [group, names] of Object.entries({
+      'Creación':['Producción','AI Video Lab','AI Voice Studio','Thumbnail Studio','Carousel Studio','Clips','Biblioteca','Brand Kit','Portfolio'],
+      'Marcas y clientes':['CRM','Oportunidades','Inquiries','Creator Inbox','Email Studio','Campañas','Entregas','Contracts','Ingresos'],
+      'Planificación':['Dashboard','Calendario','Tareas','Productos','Tendencias','Ideas','Prompts','Analytics'],
+      'Formación y ajustes':['Creator Academy','Video Skills','Notificaciones','Ajustes','Integraciones','Automatizaciones']
+    })) {
+      const box=make('details');box.open=group==='Creación';
+      box.append(make('summary','',group));
+      for(const name of names){
+        const link=make('a','system-link',name);
+        link.href='../device-studio.html?module='+encodeURIComponent(name);
+        box.append(link);
+      }
+      directory.append(box);
+    }
+    tools.append(directory);
+    overview.append(tools,metrics);
 
     if (alerts.length) {
       const alertPreview = make('section', 'panel-card alert-preview');

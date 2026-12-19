@@ -16,3 +16,15 @@ test('portfolio recovery reads local candidates and never publishes or restores'
  assert.ok(body.includes('URL.createObjectURL'));
  assert.doesNotMatch(body,/fetch\(|\.setItem\(|restore\(|readwrite|ugc-studio-v1/);
 });
+test('emergency owner mode keeps the complete local Studio and portfolio editor available',()=>{
+ const start=html.slice(html.indexOf('function startStudio(session,lock)'),html.indexOf("if(!localOnly)void importPrivateQueue()"));
+ for(const module of ['Dashboard','Calendario','Producción','CRM','Campañas','Portfolio','Ajustes','AI Video Lab'])
+  assert.ok(start.includes("'"+module+"'"),module);
+ assert.doesNotMatch(start,/const allowed=new Set/);
+ assert.match(start,/mountCreatorSettings\(settingsHost,\{frame,localOnly,/);
+ assert.match(start,/if\(!localOnly&&location\.origin==='https:\/\/ugc\.thelaunchera\.com'\)/);
+ const editor=readFileSync(new URL('../creator-settings-panel.js',import.meta.url),'utf8');
+ assert.match(editor,/localOnly=false/);
+ assert.match(editor,/Editor local activo/);
+ assert.match(editor,/Publicar cuando Neon vuelva/);
+});

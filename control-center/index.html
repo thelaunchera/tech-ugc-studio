@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="../assets/brand/icon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="../assets/brand/icon-180.png">
-  <link rel="stylesheet" href="./control-center.css?v=2">
+  <link rel="stylesheet" href="./control-center.css?v=3">
 </head>
 <body>
   <header class="topbar">
@@ -32,6 +32,7 @@
   <nav class="side-nav" aria-label="Centro de Control">
     <button type="button" data-view="overview"><span aria-hidden="true">⌂</span>Resumen</button>
     <button type="button" data-view="today"><span aria-hidden="true">✓</span>Hoy</button>
+    <button type="button" data-view="alerts"><span aria-hidden="true">!</span>Alertas <strong class="nav-alert-count" hidden>0</strong></button>
     <button type="button" data-view="projects"><span aria-hidden="true">◇</span>Proyectos</button>
     <button type="button" data-view="system"><span aria-hidden="true">⚙</span>Sistema</button>
     <div class="nav-note"><span class="status-dot ok"></span><strong id="data-state">Datos locales</strong><small>Sin Neon · Sin Worker</small></div>
@@ -40,16 +41,18 @@
     <div id="global-status" class="toast" role="status" aria-live="polite"></div>
     <div data-panel="overview"></div>
     <div data-panel="today" hidden></div>
+    <div data-panel="alerts" hidden></div>
     <div data-panel="projects" hidden></div>
     <div data-panel="system" hidden></div>
   </main>
   <nav class="mobile-nav" aria-label="Navegación móvil">
     <button type="button" data-view="overview"><span aria-hidden="true">⌂</span><small>Resumen</small></button>
     <button type="button" data-view="today"><span aria-hidden="true">✓</span><small>Hoy</small></button>
+    <button type="button" data-view="alerts"><span aria-hidden="true">!</span><small>Alertas</small><strong class="nav-alert-count" hidden>0</strong></button>
     <button type="button" data-view="projects"><span aria-hidden="true">◇</span><small>Proyectos</small></button>
     <button type="button" data-view="system"><span aria-hidden="true">⚙</span><small>Sistema</small></button>
   </nav>
-  <script type="module" src="./control-center.js?v=2"></script>
-  <script src="./register-sw.js?v=2" defer></script>
+  <script type="module" src="./control-center.js?v=3"></script>
+  <script src="./register-sw.js?v=3" defer></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {addQuickTask, buildControlSnapshot, mergeRecordSets, recordsFromBackup, safeRecords} from '../control-center/control-center.js';
+import {addQuickTask, buildControlSnapshot, buildLocalAlerts, mergeRecordSets, recordsFromBackup, safeRecords} from '../control-center/control-center.js';
 
 test('control snapshot combines local work without remote services', () => {
   const snapshot = buildControlSnapshot({
@@ -57,4 +57,26 @@ test('device transfer keeps local records and only adds missing exact records', 
   assert.equal(merged.records.CRM.length, 2);
   assert.equal(merged.records.Tareas.length, 1);
   assert.equal(merged.records.Campañas[0].Título, 'Eric');
+});
+
+test('local alerts prioritize overdue work, imminent delivery, follow-up and backup', () => {
+  const alerts = buildLocalAlerts({
+    Tareas:[{Título:'Editar reel',Fecha:'2026-12-18',Estado:'Pendiente'}],
+    Entregas:[{Título:'Video Canva','Fecha de entrega':'2026-12-21',Estado:'Pendiente'}],
+    CRM:[{Marca:'Cora',Estado:'Contactada','Fecha de contacto':'2026-12-15'}]
+  }, {today:'2026-12-19',lastBackup:''});
+  assert.equal(alerts.length, 4);
+  assert.equal(alerts[0].level, 'danger');
+  assert.match(alerts[0].title, /Vencido/);
+  assert.ok(alerts.some(alert => /Video Canva/.test(alert.title) && /2 días/.test(alert.detail)));
+  assert.ok(alerts.some(alert => /Cora/.test(alert.title) && alert.module === 'CRM'));
+  assert.ok(alerts.some(alert => /respaldo/i.test(alert.title) && alert.module === 'Sistema'));
+});
+
+test('alerts stay quiet for current records and a recent backup', () => {
+  const alerts = buildLocalAlerts({
+    Tareas:[{Título:'Hoy',Fecha:'2026-12-19',Estado:'Pendiente'}],
+    CRM:[{Marca:'Canva',Estado:'Contactada','Fecha de contacto':'2026-12-18'}]
+  }, {today:'2026-12-19',lastBackup:'2026-12-19T12:00:00Z'});
+  assert.deepEqual(alerts, []);
 });

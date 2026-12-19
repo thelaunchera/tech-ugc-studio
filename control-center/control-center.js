@@ -106,6 +106,53 @@ export function buildControlSnapshot(input, today = todayInNewYork()) {
   };
 }
 
+const dayNumber = value => validDate(value) ? Math.floor(Date.parse(`${value}T12:00:00Z`) / 86400000) : null;
+
+export function buildLocalAlerts(input, options = {}) {
+  const records = safeRecords(input);
+  const today = validDate(options.today) ? options.today : todayInNewYork();
+  const todayNumber = dayNumber(today);
+  const snapshot = buildControlSnapshot(records, today);
+  const alerts = [];
+  const push = alert => alerts.push({ id: canonical(alert), ...alert });
+
+  for (const item of snapshot.overdue) push({
+    level: 'danger', module: item.module, title: `Vencido: ${item.title}`,
+    detail: `${item.module} · ${item.date} · ${item.state}`, date: item.date
+  });
+
+  for (const item of snapshot.upcoming) {
+    const days = dayNumber(item.date) - todayNumber;
+    if (days < 1 || days > 3 || !/^(Campañas|Entregas)$/.test(item.module)) continue;
+    push({
+      level: 'warning', module: item.module, title: `${item.module === 'Entregas' ? 'Entrega' : 'Campaña'} próxima: ${item.title}`,
+      detail: days === 1 ? 'Vence mañana' : `Vence en ${days} días`, date: item.date
+    });
+  }
+
+  for (const record of snapshot.awaitingReply) {
+    const contacted = text(record['Fecha de contacto']);
+    const contactedNumber = dayNumber(contacted);
+    if (contactedNumber === null || todayNumber - contactedNumber < 3) continue;
+    const brand = text(record.Marca || record.Cliente || record.Título) || 'Contacto sin nombre';
+    const days = todayNumber - contactedNumber;
+    push({ level: 'info', module: 'CRM', title: `Seguimiento pendiente: ${brand}`, detail: `Sin respuesta desde hace ${days} días`, date: contacted });
+  }
+
+  const total = Object.values(records).reduce((sum, list) => sum + list.length, 0);
+  if (total > 0) {
+    const backupTime = Date.parse(options.lastBackup || '');
+    const backupDays = Number.isFinite(backupTime) ? Math.floor((Date.parse(`${today}T23:59:59Z`) - backupTime) / 86400000) : null;
+    if (backupDays === null || backupDays >= 7) push({
+      level: 'warning', module: 'Sistema', title: backupDays === null ? 'Crea el primer respaldo' : 'El respaldo necesita actualizarse',
+      detail: backupDays === null ? `${total} registros solo están en este dispositivo` : `Último respaldo hace ${backupDays} días`, date: today
+    });
+  }
+
+  const order = { danger: 0, warning: 1, info: 2 };
+  return alerts.sort((a, b) => order[a.level] - order[b.level] || a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+}
+
 export function addQuickTask(input, title, date = '', priority = 'Normal') {
   const records = safeRecords(structuredClone(input));
   const cleanTitle = text(title);
@@ -233,6 +280,16 @@ function renderAgendaList(host, items, emptyCopy) {
   }
 }
 
+function alertButton(alert, action) {
+  const button = make('button', `alert-item ${alert.level}`);
+  button.type = 'button';
+  const copy = make('span');
+  copy.append(make('strong', '', alert.title), make('small', '', alert.detail));
+  button.append(make('span', 'alert-signal', ''), copy, make('span', 'agenda-arrow', '→'));
+  button.addEventListener('click', action);
+  return button;
+}
+
 function readPreferences() {
   try { return { compact: false, ...JSON.parse(localStorage.getItem(CONTROL_PREFS_KEY) || '{}') }; }
   catch { return { compact: false }; }
@@ -276,6 +333,7 @@ function mount() {
   const prefs = readPreferences();
   let current = readRecords();
   let snapshot = buildControlSnapshot(current.records);
+  let alerts = buildLocalAlerts(current.records, { today: snapshot.today, lastBackup: localStorage.getItem(BACKUP_KEY) });
   let currentView = 'overview';
 
   const setStatus = copy => { status.textContent = copy; clearTimeout(setStatus.timer); setStatus.timer = setTimeout(() => { status.textContent = ''; }, 3200); };
@@ -291,16 +349,18 @@ function mount() {
 
   const overview = document.querySelector('[data-panel="overview"]');
   const todayPanel = document.querySelector('[data-panel="today"]');
+  const alertsPanel = document.querySelector('[data-panel="alerts"]');
   const projectsPanel = document.querySelector('[data-panel="projects"]');
   const systemPanel = document.querySelector('[data-panel="system"]');
+  const openAlert = alert => alert.module === 'Sistema' ? showView('system') : openStudioModule(alert.module);
 
   function renderOverview() {
     overview.replaceChildren();
     const hero = make('section', 'control-hero');
     const heroCopy = make('div', 'hero-copy');
     heroCopy.append(make('p', 'eyebrow', 'DAILIN CREATES · CONTROL CENTER'), make('h1', '', 'Todo lo importante, en una sola vista.'), make('p', '', 'Este panel usa únicamente los registros guardados en este dispositivo. No necesita Neon ni Cloudflare.'));
-    const primary = make('button', 'primary-action', snapshot.counts.overdue ? `${snapshot.counts.overdue} pendientes vencidos` : snapshot.counts.today ? `${snapshot.counts.today} para hoy` : 'Tu día está al día');
-    primary.type = 'button'; primary.addEventListener('click', () => showView('today'));
+    const primary = make('button', 'primary-action', alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'alerta activa' : 'alertas activas'}` : snapshot.counts.today ? `${snapshot.counts.today} para hoy` : 'Tu día está al día');
+    primary.type = 'button'; primary.addEventListener('click', () => showView(alerts.length ? 'alerts' : 'today'));
     hero.append(heroCopy, primary); overview.append(hero);
 
     const metrics = make('section', 'metrics-grid');
@@ -311,6 +371,18 @@ function mount() {
       metricCard(snapshot.counts.deliveries, 'Entregas abiertas', 'lavender', () => openStudioModule('Entregas'))
     );
     overview.append(metrics);
+
+    if (alerts.length) {
+      const alertPreview = make('section', 'panel-card alert-preview');
+      const alertHeading = make('div', 'section-heading');
+      const headingCopy = make('div');
+      headingCopy.append(make('p', 'eyebrow', 'NECESITA ATENCIÓN'), make('h2', '', 'Alertas importantes'));
+      const all = make('button', 'text-action', 'Ver todas'); all.type = 'button'; all.addEventListener('click', () => showView('alerts'));
+      alertHeading.append(headingCopy, all); alertPreview.append(alertHeading);
+      const list = make('div', 'alert-list');
+      alerts.slice(0, 3).forEach(alert => list.append(alertButton(alert, () => openAlert(alert))));
+      alertPreview.append(list); overview.append(alertPreview);
+    }
 
     const split = make('div', 'control-split');
     const priorities = make('section', 'panel-card');
@@ -363,6 +435,21 @@ function mount() {
     }
   }
 
+  function renderAlerts() {
+    alertsPanel.replaceChildren();
+    const heading = make('section', 'page-heading');
+    heading.append(make('p', 'eyebrow', 'LOCAL · PRIVADO'), make('h1', '', 'Alertas que necesitan atención'), make('p', '', 'Se calculan en este dispositivo usando tus fechas, estados y respaldos. No envían datos a ningún servicio.'));
+    alertsPanel.append(heading);
+    const section = make('section', 'panel-card alerts-page');
+    const sectionHeading = make('div', 'section-heading');
+    sectionHeading.append(make('h2', '', alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'alerta activa' : 'alertas activas'}` : 'Todo está al día'), make('span', 'count-pill', String(alerts.length)));
+    section.append(sectionHeading);
+    const list = make('div', 'alert-list');
+    if (!alerts.length) list.append(emptyState('No hay vencidos, entregas inmediatas, seguimientos atrasados ni respaldos pendientes.'));
+    alerts.forEach(alert => list.append(alertButton(alert, () => openAlert(alert))));
+    section.append(list); alertsPanel.append(section);
+  }
+
   function projectList(title, records, module, subtitle) {
     const section = make('section', 'panel-card project-section');
     const heading = make('div', 'section-heading'); heading.append(make('div'));
@@ -410,10 +497,10 @@ function mount() {
     const transferActions = make('div', 'transfer-actions');
     const share = make('button', 'primary-action', 'Compartir con otro dispositivo');
     share.type = 'button';
-    share.addEventListener('click', async () => { share.disabled = true; try { await shareRecords(current.records, setStatus); } finally { share.disabled = false; } });
+    share.addEventListener('click', async () => { share.disabled = true; try { await shareRecords(current.records, setStatus); renderAll(); } finally { share.disabled = false; } });
     const backup = make('button', 'secondary-local-action', 'Descargar respaldo');
     backup.type = 'button';
-    backup.addEventListener('click', () => exportRecords(current.records, setStatus));
+    backup.addEventListener('click', () => { exportRecords(current.records, setStatus); renderAll(); });
     const importLabel = make('label', 'import-control', 'Importar y combinar respaldo');
     const input = make('input');
     input.type = 'file';
@@ -453,11 +540,17 @@ function mount() {
   }
 
   function renderAll() {
+    snapshot = buildControlSnapshot(current.records);
+    alerts = buildLocalAlerts(current.records, { today: snapshot.today, lastBackup: localStorage.getItem(BACKUP_KEY) });
     document.body.dataset.compact = String(Boolean(prefs.compact));
-    renderOverview(); renderToday(); renderProjects(); renderSystem(); showView(currentView);
+    renderOverview(); renderToday(); renderAlerts(); renderProjects(); renderSystem(); showView(currentView);
     const count = Object.values(current.records).reduce((sum, list) => sum + list.length, 0);
     document.querySelector('#record-count').textContent = `${count} registros locales`;
     document.querySelector('#data-state').textContent = count ? 'Datos disponibles en este dispositivo' : 'Este dispositivo todavía no tiene registros';
+    for (const badge of document.querySelectorAll('.nav-alert-count')) {
+      badge.textContent = String(alerts.length);
+      badge.hidden = alerts.length === 0;
+    }
   }
 
   document.querySelector('#open-studio').addEventListener('click', () => openStudioModule('Dashboard'));
@@ -472,7 +565,7 @@ function mount() {
   window.addEventListener('online', renderAll); window.addEventListener('offline', renderAll);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { const fresh = readRecords(); if (fresh.raw !== current.raw) { current = fresh; snapshot = buildControlSnapshot(current.records); renderAll(); } } });
   try { currentView = sessionStorage.getItem('ugc-control-view') || 'overview'; localStorage.setItem(CONTROL_OPEN_KEY, new Date().toISOString()); } catch {}
-  if (!['overview', 'today', 'projects', 'system'].includes(currentView)) currentView = 'overview';
+  if (!['overview', 'today', 'alerts', 'projects', 'system'].includes(currentView)) currentView = 'overview';
   renderAll(); root.removeAttribute('aria-busy');
 }
 

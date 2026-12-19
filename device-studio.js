@@ -1,3 +1,5 @@
+import {prepareRecords} from './device-records.js';
+await prepareRecords();
 import starter from "./starter-data.js";
 import {mountSceneSequence} from "./storyboard-sequence.js";
 import plannedPrompts from "./planned-prompts.js";
@@ -25,7 +27,7 @@ import {mountCollections} from "./creative-collections.js?v=2";
 import {mountCampaignWorkspace} from "./creative-campaign-workspace.js?v=2";
 import {mountCampaignDashboard} from "./campaign-dashboard.js?v=1";
 import {integrationCenter} from "./integration-center.js?v=6";
-import {settingsCenter} from "./settings-center.js?v=backup-5";
+import {settingsCenter} from "./settings-center.js?v=backup-6";
 try{const m=localStorage.getItem('ugc-motion-mode'),d=localStorage.getItem('ugc-workspace-density');document.body.dataset.ugcMotion=['system','subtle','off'].includes(m)?m:'system';document.body.dataset.ugcDensity=['comfortable','compact'].includes(d)?d:'comfortable';const b=localStorage.getItem('ugc-button-style'),h=localStorage.getItem('ugc-dashboard-hero');document.body.dataset.ugcButtons=['soft','pill','square'].includes(b)?b:'soft';document.body.dataset.ugcHero=['glow','solid','editorial','aurora','grid','spotlight'].includes(h)?h:'glow'}catch{}
 
 import {sameRecords,recoveryPlan,workspaceRetryDelay,mayRefreshWorkspace,recoverArchivedContacts} from "./studio-sync-state.js?v=3";
@@ -84,7 +86,7 @@ const nav=document.querySelector('#nav'),view=document.querySelector('#view');
 let lastLocalSnapshot=localStorage.getItem('ugc-studio-v1');let mediaClient=null,queueWorkspace=()=>{},integrationControls=null,refreshRecords=async()=>true,recoveryBusy=()=>false,pauseRecoverySync=()=>{};
 
 const exit=document.querySelector('#studio-signout');
-exit.onclick=()=>{if(confirmLeave())location.assign('./control-center/')};
+exit.onclick=()=>{if(confirmLeave())location.assign('./control-center/?release=6')};
 document.querySelector('main > p.muted').textContent='Studio local · Los cambios se guardan en este navegador. Usa Ajustes para importar una copia completa. El correo, la sincronización y la publicación requieren la cuenta privada.';
 const menu=document.querySelector('#nav-toggle');
 const mobileMenu=window.matchMedia('(max-width:800px)');function setMenu(open){open=Boolean(open&&mobileMenu.matches);document.body.classList.toggle('nav-open',open);menu.setAttribute('aria-expanded',String(open));nav.inert=mobileMenu.matches&&!open;if(open)nav.querySelector('button.active,button')?.focus({preventScroll:true})}

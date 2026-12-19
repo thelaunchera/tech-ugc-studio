@@ -1,5 +1,5 @@
 import {makeControlTabs} from "./studio-control-tabs.js";
-import {backupCenter} from "./backup-center.js?v=backup-2";
+import {backupCenter} from "./backup-center.js?v=backup-3";
 import {accountBackup} from './account-backup.js?v=1';
 import {migrationDiagnostics} from "./migration-diagnostics.js?v=2";
 import {mountRecoveryCenter} from './recovery-center.js';

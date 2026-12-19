@@ -118,6 +118,62 @@ export function addQuickTask(input, title, date = '', priority = 'Normal') {
   return records;
 }
 
+const canonical = value => {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
+  return JSON.stringify(value);
+};
+
+export function recordsFromBackup(raw) {
+  if (typeof raw !== 'string' || raw.length > 10_000_000) throw Error('El archivo no es válido o supera 10 MB.');
+  let payload;
+  try { payload = JSON.parse(raw); }
+  catch { throw Error('El archivo no contiene JSON válido.'); }
+
+  let candidate;
+  if (payload?.format === 'tech-ugc-control-center-records' && payload?.version === 1) candidate = payload.records;
+  else if (payload?.format === 'tech-ugc-backup' && payload?.version === 1 && payload?.records) {
+    const stored = payload.records[RECORDS_KEY];
+    if (typeof stored !== 'string') throw Error('El respaldo completo no contiene los registros del Studio.');
+    try { candidate = JSON.parse(stored); }
+    catch { throw Error('Los registros incluidos en el respaldo no son válidos.'); }
+  } else throw Error('Selecciona un respaldo de Tech UGC Studio compatible.');
+
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) throw Error('El respaldo no contiene colecciones válidas.');
+  const clean = {};
+  let count = 0;
+  for (const [name, list] of Object.entries(candidate)) {
+    if (!/^[\p{L}\p{N} _-]{1,80}$/u.test(name) || !Array.isArray(list)) throw Error('El respaldo contiene una colección inválida.');
+    if (!list.every(row => row && typeof row === 'object' && !Array.isArray(row))) throw Error(`La colección ${name} contiene registros inválidos.`);
+    count += list.length;
+    if (count > 50_000) throw Error('El respaldo contiene demasiados registros.');
+    clean[name] = list;
+  }
+  return clean;
+}
+
+export function mergeRecordSets(currentInput, incomingInput) {
+  const current = safeRecords(currentInput);
+  const incoming = safeRecords(incomingInput);
+  const records = structuredClone(current);
+  const byModule = {};
+  let added = 0;
+  for (const [name, list] of Object.entries(incoming)) {
+    const destination = records[name] || [];
+    const seen = new Set(destination.map(canonical));
+    for (const row of list) {
+      const signature = canonical(row);
+      if (seen.has(signature)) continue;
+      destination.push(structuredClone(row));
+      seen.add(signature);
+      added += 1;
+      byModule[name] = (byModule[name] || 0) + 1;
+    }
+    records[name] = destination;
+  }
+  return { records, added, byModule };
+}
+
 const make = (tag, className, copy) => {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -182,16 +238,36 @@ function readPreferences() {
   catch { return { compact: false }; }
 }
 
-function exportRecords(records, status) {
+function backupFile(records) {
   const payload = { format: 'tech-ugc-control-center-records', version: 1, createdAt: new Date().toISOString(), records: safeRecords(records) };
-  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+  return new File([JSON.stringify(payload, null, 2)], `tech-ugc-records-${todayInNewYork()}.json`, { type: 'application/json' });
+}
+
+function exportRecords(records, setStatus) {
+  const file = backupFile(records);
+  const url = URL.createObjectURL(file);
   const link = make('a');
   link.href = url;
-  link.download = `tech-ugc-records-${todayInNewYork()}.json`;
+  link.download = file.name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   localStorage.setItem(BACKUP_KEY, new Date().toISOString());
-  status.textContent = 'Respaldo de registros descargado. Guárdalo en Archivos.';
+  setStatus('Respaldo descargado. Guárdalo en Archivos.');
+}
+
+async function shareRecords(records, setStatus) {
+  const file = backupFile(records);
+  if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+    try {
+      await navigator.share({ title: 'Tech UGC Studio · Respaldo', text: 'Registros privados para transferir a mi otro dispositivo.', files: [file] });
+      localStorage.setItem(BACKUP_KEY, new Date().toISOString());
+      setStatus('Respaldo compartido. Impórtalo desde Sistema en el otro dispositivo.');
+      return;
+    } catch (error) {
+      if (error?.name === 'AbortError') { setStatus('No se compartió ningún archivo.'); return; }
+    }
+  }
+  exportRecords(records, setStatus);
 }
 
 function mount() {
@@ -331,7 +407,39 @@ function mount() {
       ['Almacenamiento', 'En este dispositivo', true],
       ['Último respaldo', lastBackup ? new Date(lastBackup).toLocaleString('es-US') : 'Pendiente', Boolean(lastBackup)]
     ]) { const row = make('div', 'status-row'); row.append(make('span', ok ? 'status-dot ok' : 'status-dot warn'), make('span', '', label), make('strong', '', value)); state.lastChild.append(row); }
-    const backup = make('button', 'primary-action', 'Descargar respaldo de registros'); backup.type = 'button'; backup.addEventListener('click', () => exportRecords(current.records, status)); state.append(backup, make('p', 'fine-print', 'Para incluir fotos y videos usa Ajustes → Copias de seguridad dentro del Studio.'));
+    const transferActions = make('div', 'transfer-actions');
+    const share = make('button', 'primary-action', 'Compartir con otro dispositivo');
+    share.type = 'button';
+    share.addEventListener('click', async () => { share.disabled = true; try { await shareRecords(current.records, setStatus); } finally { share.disabled = false; } });
+    const backup = make('button', 'secondary-local-action', 'Descargar respaldo');
+    backup.type = 'button';
+    backup.addEventListener('click', () => exportRecords(current.records, setStatus));
+    const importLabel = make('label', 'import-control', 'Importar y combinar respaldo');
+    const input = make('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.addEventListener('change', async () => {
+      const file = input.files?.[0];
+      input.value = '';
+      if (!file) return;
+      try {
+        if (file.size > 10_000_000) throw Error('El archivo supera el límite de 10 MB para registros.');
+        const incoming = recordsFromBackup(await file.text());
+        const merged = mergeRecordSets(current.records, incoming);
+        if (!merged.added) { setStatus('No había registros nuevos para añadir.'); return; }
+        const detail = Object.entries(merged.byModule).map(([name, count]) => `${count} en ${name}`).join(', ');
+        if (!confirm(`Se añadirán ${merged.added} registros (${detail}). No se borrará nada de este dispositivo. ¿Continuar?`)) { setStatus('Importación cancelada.'); return; }
+        localStorage.setItem(`ugc-before-sync-${Date.now()}`, current.raw);
+        current.raw = saveRecords(current.raw, merged.records);
+        current.records = merged.records;
+        snapshot = buildControlSnapshot(current.records);
+        renderAll();
+        setStatus(`${merged.added} registros añadidos sin borrar los existentes.`);
+      } catch (error) { setStatus(error.message || 'No se pudo importar el respaldo.'); }
+    });
+    importLabel.append(input);
+    transferActions.append(share, backup, importLabel);
+    state.append(transferActions, make('p', 'fine-print', 'La importación solo añade registros que faltan y conserva una copia de recuperación. Para incluir fotos y videos usa Ajustes → Copias de seguridad dentro del Studio.'));
 
     const github = make('section', 'panel-card'); github.append(make('h2', '', 'GitHub'), make('p', '', 'Código, historial y despliegues del Studio.'));
     for (const [label, href] of [

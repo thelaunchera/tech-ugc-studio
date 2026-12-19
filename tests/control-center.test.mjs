@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {addQuickTask, buildControlSnapshot, safeRecords} from '../control-center/control-center.js';
+import {addQuickTask, buildControlSnapshot, mergeRecordSets, recordsFromBackup, safeRecords} from '../control-center/control-center.js';
 
 test('control snapshot combines local work without remote services', () => {
   const snapshot = buildControlSnapshot({
@@ -34,4 +34,27 @@ test('quick capture preserves other records and rejects duplicate open tasks', (
 test('unsafe record shapes are ignored', () => {
   assert.deepEqual(safeRecords(null), {});
   assert.deepEqual(safeRecords({Tareas:'bad',CRM:[null,{Marca:'A'}]}), {CRM:[{Marca:'A'}]});
+});
+
+test('imports control center and complete Studio backups', () => {
+  const records = {CRM:[{Marca:'Canva',Estado:'Contactada'}]};
+  assert.deepEqual(recordsFromBackup(JSON.stringify({
+    format:'tech-ugc-control-center-records',version:1,records
+  })), records);
+  assert.deepEqual(recordsFromBackup(JSON.stringify({
+    format:'tech-ugc-backup',version:1,records:{'ugc-studio-v1':JSON.stringify(records)},media:[]
+  })), records);
+  assert.throws(() => recordsFromBackup('{bad'), /JSON válido/);
+  assert.throws(() => recordsFromBackup(JSON.stringify({format:'other'})), /compatible/);
+});
+
+test('device transfer keeps local records and only adds missing exact records', () => {
+  const local = {CRM:[{Marca:'Canva',Estado:'Contactada'}],Tareas:[{Título:'Grabar'}]};
+  const incoming = {CRM:[{Estado:'Contactada',Marca:'Canva'},{Marca:'Cora',Estado:'Aplicada'}],Campañas:[{Título:'Eric'}]};
+  const merged = mergeRecordSets(local, incoming);
+  assert.equal(merged.added, 2);
+  assert.deepEqual(merged.byModule, {CRM:1,'Campañas':1});
+  assert.equal(merged.records.CRM.length, 2);
+  assert.equal(merged.records.Tareas.length, 1);
+  assert.equal(merged.records.Campañas[0].Título, 'Eric');
 });

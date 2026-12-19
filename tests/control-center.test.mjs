@@ -80,3 +80,14 @@ test('alerts stay quiet for current records and a recent backup', () => {
   }, {today:'2026-12-19',lastBackup:'2026-12-19T12:00:00Z'});
   assert.deepEqual(alerts, []);
 });
+
+test('delivery alerts include today and dates beyond the first eight tasks', () => {
+  const records = {
+    Tareas: Array.from({length: 9}, (_, i) => ({Título: String(i), Fecha:'2026-12-20'})),
+    Entregas: ['19','21','22','23'].map(day => ({Título:day,'Fecha de entrega':'2026-12-'+day})),
+    Campañas: [{Título:'Lista',Estado:'Entregada','Fecha de entrega':'2026-12-15'}]
+  };
+  const alerts = buildLocalAlerts(records, {today:'2026-12-19',lastBackup:'2026-12-19T12:00:00Z'});
+  assert.deepEqual(alerts.map(a => a.detail), ['Vence hoy','Vence en 2 días','Vence en 3 días']);
+  assert.equal(buildControlSnapshot(records,'2026-12-19').upcoming.length,12);
+});

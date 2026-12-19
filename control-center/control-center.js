@@ -55,6 +55,7 @@ export function buildControlSnapshot(input, today = todayInNewYork()) {
 
   const dated = [];
   const add = (module, record, title, date, state, priority = 1) => {
+    if (['Campañas', 'Entregas'].includes(module) && /^entregad[oa]$/i.test(text(state))) return;
     if (!text(title) || !validDate(date)) return;
     dated.push({ module, title: text(title), date: text(date), state: text(state) || 'Pendiente', priority });
   };
@@ -66,7 +67,7 @@ export function buildControlSnapshot(input, today = todayInNewYork()) {
   const ordered = dated.sort((a, b) => a.date.localeCompare(b.date) || b.priority - a.priority || a.title.localeCompare(b.title));
   const overdue = ordered.filter(item => item.date < today);
   const dueToday = ordered.filter(item => item.date === today);
-  const upcoming = ordered.filter(item => item.date > today).slice(0, 8);
+  const upcoming = ordered.filter(item => item.date > today);
   const awaitingReply = crm.filter(record => {
     const contacted = validDate(record['Fecha de contacto']) || /contactad|postulad|enviad/i.test(text(record.Estado));
     const hasReply = text(record.Respuesta) || /respond|aceptad|confirmad|rechazad|cerrad|archivad/i.test(text(record.Estado));
@@ -121,12 +122,12 @@ export function buildLocalAlerts(input, options = {}) {
     detail: `${item.module} · ${item.date} · ${item.state}`, date: item.date
   });
 
-  for (const item of snapshot.upcoming) {
+  for (const item of [...snapshot.dueToday, ...snapshot.upcoming]) {
     const days = dayNumber(item.date) - todayNumber;
-    if (days < 1 || days > 3 || !/^(Campañas|Entregas)$/.test(item.module)) continue;
+    if (days < 0 || days > 3 || !/^(Campañas|Entregas)$/.test(item.module)) continue;
     push({
-      level: 'warning', module: item.module, title: `${item.module === 'Entregas' ? 'Entrega' : 'Campaña'} próxima: ${item.title}`,
-      detail: days === 1 ? 'Vence mañana' : `Vence en ${days} días`, date: item.date
+      level: days === 0 ? 'danger' : 'warning', module: item.module, title: `${item.module === 'Entregas' ? 'Entrega' : 'Campaña'} próxima: ${item.title}`,
+      detail: days === 0 ? 'Vence hoy' : days === 1 ? 'Vence mañana' : `Vence en ${days} días`, date: item.date
     });
   }
 
@@ -354,13 +355,14 @@ function mount() {
   const systemPanel = document.querySelector('[data-panel="system"]');
   const openAlert = alert => alert.module === 'Sistema' ? showView('system') : openStudioModule(alert.module);
 
+  const hasRecords = () => Object.values(current.records).some(list => list.length);
   function renderOverview() {
     overview.replaceChildren();
     const hero = make('section', 'control-hero');
     const heroCopy = make('div', 'hero-copy');
     heroCopy.append(make('p', 'eyebrow', 'DAILIN CREATES · CONTROL CENTER'), make('h1', '', 'Todo lo importante, en una sola vista.'), make('p', '', 'Este panel usa únicamente los registros guardados en este dispositivo. No necesita Neon ni Cloudflare.'));
-    const primary = make('button', 'primary-action', alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'alerta activa' : 'alertas activas'}` : snapshot.counts.today ? `${snapshot.counts.today} para hoy` : 'Tu día está al día');
-    primary.type = 'button'; primary.addEventListener('click', () => showView(alerts.length ? 'alerts' : 'today'));
+    const primary = make('button', 'primary-action', alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'alerta activa' : 'alertas activas'}` : snapshot.counts.today ? `${snapshot.counts.today} para hoy` : hasRecords() ? 'Ver agenda' : 'Importar registros');
+    primary.type = 'button'; primary.addEventListener('click', () => showView(alerts.length ? 'alerts' : hasRecords() ? 'today' : 'system'));
     hero.append(heroCopy, primary); overview.append(hero);
 
     const metrics = make('section', 'metrics-grid');
@@ -442,10 +444,15 @@ function mount() {
     alertsPanel.append(heading);
     const section = make('section', 'panel-card alerts-page');
     const sectionHeading = make('div', 'section-heading');
-    sectionHeading.append(make('h2', '', alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'alerta activa' : 'alertas activas'}` : 'Todo está al día'), make('span', 'count-pill', String(alerts.length)));
+    sectionHeading.append(make('h2', '', alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'alerta activa' : 'alertas activas'}` : hasRecords() ? 'Sin alertas activas' : 'Sin registros locales'), make('span', 'count-pill', String(alerts.length)));
     section.append(sectionHeading);
     const list = make('div', 'alert-list');
-    if (!alerts.length) list.append(emptyState('No hay vencidos, entregas inmediatas, seguimientos atrasados ni respaldos pendientes.'));
+    if (!hasRecords()) {
+      list.append(emptyState('Añade una tarea en Resumen o importa un respaldo de tu otro dispositivo para ver tus alertas.'));
+      const restore = make('button', 'secondary-local-action', 'Ir a Sistema');
+      restore.onclick = () => showView('system');
+      list.append(restore);
+    } else if (!alerts.length) list.append(emptyState('No hay alertas para los registros de este dispositivo.'));
     alerts.forEach(alert => list.append(alertButton(alert, () => openAlert(alert))));
     section.append(list); alertsPanel.append(section);
   }
@@ -563,7 +570,7 @@ function mount() {
   document.querySelector('#compact-toggle').setAttribute('aria-pressed', String(prefs.compact));
   window.addEventListener('storage', event => { if (event.key === RECORDS_KEY) { current = readRecords(); snapshot = buildControlSnapshot(current.records); renderAll(); setStatus('Datos actualizados desde otra pestaña.'); } });
   window.addEventListener('online', renderAll); window.addEventListener('offline', renderAll);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { const fresh = readRecords(); if (fresh.raw !== current.raw) { current = fresh; snapshot = buildControlSnapshot(current.records); renderAll(); } } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { const fresh = readRecords(); if (fresh.raw !== current.raw || snapshot.today !== todayInNewYork()) { current = fresh; snapshot = buildControlSnapshot(current.records); renderAll(); } } });
   try { currentView = sessionStorage.getItem('ugc-control-view') || 'overview'; localStorage.setItem(CONTROL_OPEN_KEY, new Date().toISOString()); } catch {}
   if (!['overview', 'today', 'alerts', 'projects', 'system'].includes(currentView)) currentView = 'overview';
   renderAll(); root.removeAttribute('aria-busy');

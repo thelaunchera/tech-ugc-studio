@@ -9,7 +9,20 @@ const p=JSON.parse(await file.text());if(!plain(p)||p.format!=='tech-ugc-backup'
 const expected=new Map();const next=new Map();let added=0;const conflicts=[];
 for(const [k,v] of Object.entries(p.records)){if(!keys.includes(k)||typeof v!=='string')throw Error('Registro de respaldo inválido');const current=localStorage.getItem(k);expected.set(k,current);
 if(k==='ugc-portfolio-release-candidate-v1')continue;
-if(k==='ugc-studio-v1'){const incoming=JSON.parse(v),existing=JSON.parse(current||'{}');if(!plain(incoming)||!plain(existing))throw Error('Colecciones inválidas');const merged=Object.create(null);for(const source of [existing,incoming])for(const [name,rows] of Object.entries(source)){if(!Array.isArray(rows)||!rows.every(plain)||['__proto__','constructor','prototype'].includes(name))throw Error('Colección inválida');const dest=merged[name]||[];const seen=new Set(dest.map(signature));for(const row of rows){const s=signature(row);if(!seen.has(s)){dest.push(row);seen.add(s);if(source===incoming)added++}}merged[name]=dest}next.set(k,JSON.stringify(merged));continue}
+if(k==='ugc-studio-v1'){const incoming=JSON.parse(v),existing=JSON.parse(current||'{}');if(!plain(incoming)||!plain(existing))throw Error('Colecciones inválidas');const merged=Object.create(null);for(const source of [existing,incoming])for(const [name,rows] of Object.entries(source)){if(!Array.isArray(rows)||!rows.every(plain)||['__proto__','constructor','prototype'].includes(name))throw Error('Colección inválida');const dest=merged[name]||[];const seen=new Set(dest.map(signature));for(const row of rows){
+ if(source===incoming&&name==='Producción'&&row.DeviceStoryboard===true&&Array.isArray(row.AnimationScenes)){
+  const previous=dest.find(item=>item.DeviceStoryboard===true&&item.AnimationSeries===row.AnimationSeries&&item.AnimationEpisode===row.AnimationEpisode&&Array.isArray(item.AnimationScenes));
+  if(previous){
+   for(const scene of row.AnimationScenes){
+    const existingScene=previous.AnimationScenes.find(s=>s.id===scene.id);
+    if(!existingScene)previous.AnimationScenes.push(scene);
+    else if(!existingScene.LocalMediaId&&scene.LocalMediaId){existingScene.LocalMediaId=scene.LocalMediaId;existingScene.imageReady=true}
+   }
+   if(!previous.LocalAvatarId&&row.LocalAvatarId)previous.LocalAvatarId=row.LocalAvatarId;
+   continue;
+  }
+ }
+ const s=signature(row);if(!seen.has(s)){dest.push(row);seen.add(s);if(source===incoming)added++}}merged[name]=dest}next.set(k,JSON.stringify(merged));continue}
 if(k==='ugc-portfolio-draft-v1'){const d=JSON.parse(v);if(!plain(d)||!Array.isArray(d.items)||!d.items.every(plain))throw Error('Borrador inválido')}
 if(k==='ugc-notification-preferences-v1'||k==='ugc-integration-links-v1'){if(!plain(JSON.parse(v)))throw Error('Preferencias inválidas')}
 if(k==='ugc-nav-favorites'){const a=JSON.parse(v);if(!Array.isArray(a)||a.length>6||a.some(x=>typeof x!=='string'||x.length>80)||new Set(a).size!==a.length)throw Error('Favoritos inválidos')}const enums={'ugc-theme':['light','dark'],'ugc-motion-mode':['system','subtle','off'],'ugc-workspace-density':['comfortable','compact'],'ugc-button-style':['soft','pill','square'],'ugc-dashboard-hero':['glow','solid','editorial','aurora','grid','spotlight']};if(Object.hasOwn(enums,k)&&!enums[k].includes(v))throw Error('Preferencia inválida');if(current===null)next.set(k,v);else if(current!==v)conflicts.push(k);

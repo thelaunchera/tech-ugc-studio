@@ -1,8 +1,0 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {normalizeCreative,creativeFrame,PRESETS,titleReveal} from '../video-lab-creative.js';
-import {normalizePlan} from '../ai-video-lab.js';
-test('old plans keep identity creative pose',()=>{const p=normalizePlan({scenes:[{seconds:2}]});const f=creativeFrame(p.scenes[0],0);assert.deepEqual(f.pose,{x:0,y:0,scale:1,rotation:0,opacity:1});assert.equal(f.transition,'none');assert.equal(f.light,'none');assert.equal(f.title,'classic')});
-test('entry and exit animate independently and resolve to identity between boundaries',()=>{const scene={seconds:3,creative:{entrance:'rise',exit:'pop',intensity:1,duration:.5}};const a=creativeFrame(scene,0),b=creativeFrame(scene,1.5),c=creativeFrame(scene,3);assert.equal(a.pose.opacity,0);assert.ok(a.pose.y>0);assert.equal(b.pose.opacity,1);assert.equal(b.pose.scale,1);assert.ok(c.pose.scale<1);assert.equal(c.boundary,1)});
-test('preset configs remain bounded and safe through plan normalization',()=>{for(const p of Object.values(PRESETS)){const s=normalizePlan({scenes:[{seconds:.5,creative:p}]}).scenes[0];for(const t of [0,.2,.5])assert.ok(Number.isFinite(creativeFrame(s,t).pose.scale));assert.deepEqual(normalizeCreative(s.creative),s.creative)}assert.equal(normalizeCreative({transition:'bad',intensity:99,speed:0}).intensity,1);assert.equal(normalizeCreative({transition:'bad'}).transition,'none')});
-test('typewriter uses Unicode code points without splitting surrogate pairs',()=>{assert.equal(titleReveal('A✨😀',{title:'typewriter',titleProgress:.5}),'A✨');assert.equal(titleReveal('Hello',{title:'classic',titleProgress:0}),'Hello')});

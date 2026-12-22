@@ -1,2 +1,0 @@
-# Canva owner connection
-Existing Worker declares tech-ugc-studio in Wrangler. Verify domain route and secrets location before activation. Apply additive SQL on dedicated UGC database and verify role permissions. Owner-only PKCE and separate one-use browser binding, encrypted token storage and bounded approved PPTX import. Return route is safe navigation only; signed correlation restoration is pending. Frontend PR #95 remains separate. No new resources. Real OAuth and import pending.
